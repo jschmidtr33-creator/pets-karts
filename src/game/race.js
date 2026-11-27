@@ -13,18 +13,18 @@ const fwd = (h, out = new V3()) => out.set(Math.sin(h), 0, Math.cos(h));
 const LAPS = 3, HALF = ROAD_W / 2, OFF = HALF + 1.9, WALL = HALF + 10;
 
 export const ITEM_INFO = {
-  croqueta: { name: 'Croqueta Turbo', make: IT.croquetaTurbo, col: '#ff7a1a' },
-  triple: { name: 'Triple Croqueta', make: IT.tripleCroqueta, col: '#ffb020' },
-  dorada: { name: 'Croqueta Dorada', make: IT.croquetaDorada, col: '#ffd23f' },
-  hueso: { name: 'Hueso Bumerán', make: IT.boneBoomerang, col: '#1e8fd6' },
-  estambre: { name: 'Bola de Estambre', make: () => IT.yarnBall(), col: '#ff3d7f' },
-  burbuja: { name: 'Escudo Burbuja', make: () => IT.bubbleShield(0.9), col: '#19a89c' },
-  iman: { name: 'Imán de Patitas', make: IT.magnet, col: '#e8242c' },
-  ladrido: { name: 'Súper Ladrido', make: IT.megaphone, col: '#8b5cf6' },
-  lodo: { name: 'Charco de Lodo', make: IT.mudPuddle, col: '#7a5530' },
-  raton: { name: 'Ratón de Cuerda', make: IT.windupMouse, col: '#6f7684' },
-  falsa: { name: 'Caja Falsa', make: IT.fakeBox, col: '#d7263d' },
-  pelos: { name: 'Bola de Pelos', make: IT.hairball, col: '#b08a5a' }
+  croqueta: { name: 'Nitro', make: IT.nitroItem, col: '#d7261e' },
+  triple: { name: 'Triple Nitro', make: IT.tripleNitro, col: '#ff6a00' },
+  dorada: { name: 'Nitro Dorado', make: IT.goldNitro, col: '#d99a00' },
+  hueso: { name: 'Bumerán', make: IT.boomerang, col: '#1e6bd6' },
+  estambre: { name: 'Misil Rastreador', make: IT.missile, col: '#b3140a' },
+  burbuja: { name: 'Escudo', make: () => IT.bubbleShield(0.9), col: '#169c90' },
+  iman: { name: 'Imán', make: IT.magnet, col: '#c81e1e' },
+  ladrido: { name: 'Onda Sónica', make: IT.megaphone, col: '#6b3fd6' },
+  lodo: { name: 'Mancha de Aceite', make: IT.oilSlick, col: '#2a2f3a' },
+  raton: { name: 'Mina Rodante', make: IT.mine, col: '#4a5260' },
+  falsa: { name: 'Caja Falsa', make: IT.fakeBox, col: '#b3140a' },
+  pelos: { name: 'Abrojos', make: IT.caltrops, col: '#5a6270' }
 };
 const DIST_N = 8;
 const DIST = {
@@ -107,14 +107,14 @@ export class Race {
     for (const u of [0.13, 0.37, 0.61, 0.85]) for (let i = 0; i < 4; i++) { const lat = (i - 1.5) * 4.6; const g = new THREE.Group(); g.add(this._goodBox()); g.position.copy(this.td.place(u, lat)).setY(1.6); this.scene.add(g); this.boxes.push({ g, active: true, t: 0, pos: g.position.clone() }); }
   }
   _goodBox() {
-    if (!this._boxTpl) { const tex = (() => { const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'); const gr = g.createLinearGradient(0, 0, 256, 256); ['#ff3d7f', '#ffc93c', '#19d3c5', '#8b5cf6'].forEach((col, i) => gr.addColorStop(i / 3, col)); g.fillStyle = gr; g.fillRect(0, 0, 256, 256); g.fillStyle = '#fff'; g.font = 'italic 900 190px "Exo 2", Arial Black, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('?', 128, 140); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
+    if (!this._boxTpl) { const tex = (() => { const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'); const gr = g.createLinearGradient(0, 0, 256, 256); ['#ff3d7f', '#ffc93c', '#19d3c5', '#8b5cf6'].forEach((col, i) => gr.addColorStop(i / 3, col)); g.fillStyle = gr; g.fillRect(0, 0, 256, 256); g.fillStyle = '#fff'; g.font = '800 190px "Barlow Condensed", Arial Narrow, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('?', 128, 140); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
       const grp = new THREE.Group(); grp.add(new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.1, 1.1), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false, color: new THREE.Color(1.5, 1.5, 1.5) })));
       grp.add(new THREE.Mesh(new THREE.BoxGeometry(1.7, 1.7, 1.7), new THREE.MeshPhysicalMaterial({ color: 0xffffff, transparent: true, opacity: 0.35, roughness: 0.02, clearcoat: 1, iridescence: 1, depthWrite: false })));
       this._boxTpl = grp; }
     return this._boxTpl.clone();
   }
   _placeCoins() {
-    const coinTpl = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'); const gr = g.createRadialGradient(55, 50, 5, 64, 64, 64); gr.addColorStop(0, '#fff3b0'); gr.addColorStop(0.6, '#ffc93c'); gr.addColorStop(1, '#d48a00'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128); g.fillStyle = '#c27a00'; g.beginPath(); g.ellipse(64, 80, 24, 20, 0, 0, 7); g.fill(); for (const [x, y] of [[33, 53], [51, 33], [77, 33], [95, 53]]) { g.beginPath(); g.ellipse(x, y, 10, 13, 0, 0, 7); g.fill(); } const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
+    const coinTpl = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'); const gr = g.createRadialGradient(55, 50, 5, 64, 64, 64); gr.addColorStop(0, '#fff3b0'); gr.addColorStop(0.6, '#ffc93c'); gr.addColorStop(1, '#d48a00'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128); g.fillStyle = '#8a4f00'; g.beginPath(); g.moveTo(72, 18); g.lineTo(38, 72); g.lineTo(60, 72); g.lineTo(52, 112); g.lineTo(90, 54); g.lineTo(68, 54); g.closePath(); g.fill(); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
     const face = new THREE.MeshStandardMaterial({ map: coinTpl, metalness: 0.8, roughness: 0.25, emissive: 0x6a4200, emissiveIntensity: 0.7 }); const rim = new THREE.MeshStandardMaterial({ color: 0xffc94a, metalness: 1, roughness: 0.2, emissive: 0x4a3000 });
     const geo = new THREE.CylinderGeometry(0.7, 0.7, 0.15, 20); geo.rotateX(Math.PI / 2);
     const spots = []; for (const [u, lat] of [[0.05, -6.5], [0.22, 5.5], [0.29, -3], [0.45, 4], [0.53, -6], [0.69, 0], [0.77, 6.5], [0.93, -4]]) for (let k = 0; k < 5; k++) spots.push(this.td.place(u + k * 0.0035, lat).setY(1.1));
@@ -241,14 +241,14 @@ export class Race {
     else if (it === 'dorada') { k.golden = 7.5; k.boost = 1 * k.stats.turbo; if (k.isPlayer) audio.sfx('boost'); done(); }
     else if (it === 'burbuja') { k.shield = 8; audio.sfx('shield'); done(); }
     else if (it === 'iman') { k.magnet = 5; if (k.isPlayer) audio.sfx('magnet'); const ahead = this.karts.find(o => o.place === k.place - 1); if (ahead && ahead.pos.distanceTo(k.pos) < 45) { ahead.slow = 2; k.boost = Math.max(k.boost, 1.1); } done(); }
-    else if (it === 'ladrido') { audio.sfx('bark'); const ring = new THREE.Mesh(new THREE.TorusGeometry(1, 0.25, 8, 48), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, 1, 3.4), toneMapped: false, transparent: true })); ring.rotation.x = Math.PI / 2; ring.position.copy(k.pos).setY(1.2); this.scene.add(ring); this.waves.push({ m: ring, t: 0 }); for (const o of this.karts) if (o !== k && o.pos.distanceTo(k.pos) < 26) this._hit(o, 'spin'); done(); }
+    else if (it === 'ladrido') { audio.sfx('sonic'); const ring = new THREE.Mesh(new THREE.TorusGeometry(1, 0.25, 8, 48), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, 1, 3.4), toneMapped: false, transparent: true })); ring.rotation.x = Math.PI / 2; ring.position.copy(k.pos).setY(1.2); this.scene.add(ring); this.waves.push({ m: ring, t: 0 }); for (const o of this.karts) if (o !== k && o.pos.distanceTo(k.pos) < 26) this._hit(o, 'spin'); done(); }
     else if (it === 'hueso' || it === 'estambre') {
       const m = ITEM_INFO[it].make(); m.scale.setScalar(it === 'hueso' ? 1.3 : 1.2); this.scene.add(m);
       const target = it === 'estambre' ? this.karts.find(o => o.place === k.place - 1) : null;
       this.projectiles.push({ type: it, m, owner: k, pos: k.pos.clone().addScaledVector(f, 3).setY(1.1), vel: f.clone().multiplyScalar(it === 'hueso' ? 78 : 60), t: 0, target, idx: k.idx }); audio.sfx('throw'); done();
     } else { // trampas: se sueltan detrás
-      const m = ITEM_INFO[it].make(); const pos = k.pos.clone().addScaledVector(f, -4); m.position.copy(pos); if (it === 'lodo') m.scale.set(2.6, 1, 2.2); if (it === 'raton') m.scale.setScalar(1.3); if (it === 'falsa') { m.position.y = 1.4; m.scale.setScalar(1.4); } if (it === 'pelos') { m.position.y = 0.6; } this.scene.add(m);
-      this.hazards.push({ type: it, m, pos, owner: k, t: 0, hits: it === 'lodo' ? 3 : 1, idx: k.idx }); audio.sfx(it === 'raton' ? 'squeak' : 'throw'); done();
+      const m = ITEM_INFO[it].make(); const pos = k.pos.clone().addScaledVector(f, -4); m.position.copy(pos); if (it === 'lodo') m.scale.set(2.6, 1, 2.2); if (it === 'raton') m.scale.setScalar(1.4); if (it === 'falsa') { m.position.y = 1.4; m.scale.setScalar(1.4); } if (it === 'pelos') { m.position.y = 0.6; } this.scene.add(m);
+      this.hazards.push({ type: it, m, pos, owner: k, t: 0, hits: it === 'lodo' ? 3 : 1, idx: k.idx }); audio.sfx('throw'); done();
     }
     if (k.isPlayer) this.events.push({ type: 'used' });
   }

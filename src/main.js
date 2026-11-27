@@ -1,7 +1,9 @@
-import '@fontsource/exo-2/700.css';
-import '@fontsource/exo-2/800.css';
-import '@fontsource/exo-2/900-italic.css';
-import '@fontsource/exo-2/800-italic.css';
+import '@fontsource/barlow-condensed/600.css';
+import '@fontsource/barlow-condensed/700.css';
+import '@fontsource/barlow-condensed/800.css';
+import '@fontsource/barlow/500.css';
+import '@fontsource/barlow/600.css';
+import '@fontsource/barlow/700.css';
 import './ui/style.css';
 import { THREE, makeRenderer, studioEnv, makeKart, bakeKart, makeCharacter, glow, canvasTex, placeOnTrack } from './engine/engine.js';
 import { buildWorld } from './engine/world.js';
@@ -23,7 +25,7 @@ const isTouch = matchMedia('(pointer: coarse)').matches;
 const fmtT = (t) => { if (t == null) return '—'; const m = Math.floor(t / 60), s = t - m * 60; return `${m}:${s.toFixed(2).padStart(5, '0')}`; };
 
 // ---------- íconos SVG ----------
-const paw = (c = '#fff', s = 26) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="${c}" aria-hidden="true"><ellipse cx="12" cy="16" rx="5.2" ry="4.4"/><ellipse cx="5.2" cy="10" rx="2.2" ry="2.8"/><ellipse cx="9.3" cy="5.6" rx="2.2" ry="2.9"/><ellipse cx="14.7" cy="5.6" rx="2.2" ry="2.9"/><ellipse cx="18.8" cy="10" rx="2.2" ry="2.8"/></svg>`;
+const paw = (c = '#ffb81c', s = 26) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.5" fill="${c}" stroke="rgba(0,0,0,.35)" stroke-width="1.2"/><path d="M13.2 4.5 7.5 13h4l-1.2 6.5L16.5 11h-4z" fill="#0b0f17"/></svg>`;
 const star = (c = '#ffb81c', s = 22) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6 6.6.8-4.9 4.5 1.3 6.5L12 17l-5.9 3.3 1.3-6.5L2.5 9.3l6.6-.8z" fill="${c}" stroke="#0b0f17" stroke-width="1.6" stroke-linejoin="round"/></svg>`;
 const lock = (s = 40) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2.5" fill="#0b0f17"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/><circle cx="12" cy="16" r="1.4" fill="#fff"/></svg>`;
 const trophy = (s = 120) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10v4a5 5 0 0 1-10 0z" fill="#ffb81c" stroke="#0b0f17" stroke-width="1.3"/><path d="M7 5H4a3 3 0 0 0 3 4M17 5h3a3 3 0 0 1-3 4" fill="none" stroke="#ffb81c" stroke-width="1.6"/><path d="M10.5 12h3l.5 4h-4z" fill="#ff8a00"/><rect x="7.5" y="16" width="9" height="3" rx="1" fill="#ffb81c" stroke="#0b0f17" stroke-width="1.2"/><rect x="6" y="19" width="12" height="2.4" rx="1" fill="#8b5cf6" stroke="#0b0f17" stroke-width="1.2"/></svg>`;
@@ -63,14 +65,14 @@ function snap(key, build, camPos, look, fov = 30) {
 }
 const portrait = (id) => snap('p' + id, () => { const c = makeCharacter(id); c.rotation.y = 0.25; return c; }, [0.4, 1.15, 3.6], [0, 0.85, 0]);
 const itemIcon = (id) => snap('i' + id, () => { const o = ITEM_INFO[id].make(); o.rotation.x += 0.25; o.rotation.y -= 0.5; return o; }, [0, 0.15, 4.0], [0, 0, 0], 32);
-const kartIcon = (body, locked) => snap('k' + body + locked, () => { const k = makeKart(S.char || 'luna', { body, noDriver: true, silhouette: locked }); k.rotation.y = -0.6; return k; }, [3.5, 3.2, 6.5], [0, 0.8, 0], 34);
+const kartIcon = (body, locked) => snap('k' + body + locked, () => { const k = makeKart(S.char || 'kiara', { body, noDriver: true, silhouette: locked }); k.rotation.y = -0.6; return k; }, [3.5, 3.2, 6.5], [0, 0.8, 0], 34);
 
 // ---------- escenas de menú ----------
 let menuWorld = null, menuScene = null; const menuCam = new THREE.PerspectiveCamera(44, 1, 0.1, 5000);
 function buildMenuScene() {
   menuScene = new THREE.Scene(); const t = D.TRACKS[0]; const curve = new THREE.CatmullRomCurve3(t.pts.map(([x, z]) => new V3(x * 1.25, 0, z * 1.25)), true, 'centripetal');
   menuWorld = buildWorld(menuScene, renderer, { theme: 'park', curve, treeCount: quality === 'baja' ? 220 : 420, grass: quality === 'baja' ? 3000 : 6000, shadowSize: quality === 'baja' ? 1024 : 2048, banners: [0.035, 0.2, 0.42, 0.7], sunElev: 22, sunAz: 120 });
-  for (const [id, u, lat] of [['luna', 0.985, -3.2], ['rocco', 0.985, 3.2], ['kira', 0.972, -6], ['wally', 0.972, 0], ['bella', 0.972, 6], ['otto', 0.96, -3.2], ['mishi', 0.96, 3.2]]) { const k = bakeKart(makeKart(id)); placeOnTrack(k, curve, u, lat); menuScene.add(k); }
+  for (const [id, u, lat] of [['kiara', 0.985, -3.2], ['michi', 0.985, 3.2], ['volt', 0.972, -6], ['draco', 0.972, 0], ['zorg', 0.972, 6], ['nova', 0.96, -3.2], ['tibu', 0.96, 3.2]]) { const k = bakeKart(makeKart(id)); placeOnTrack(k, curve, u, lat); menuScene.add(k); }
   const f = placeOnTrack(new THREE.Object3D(), curve, 0.004, 0); menuWorld.aimSun(f.p); menuWorld.focus = f;
 }
 let studio = null;
@@ -138,14 +140,14 @@ document.addEventListener('click', (e) => { if (e.target.closest('[data-music]')
 // ---------- pantallas ----------
 function showBoot() {
   app.view = 'boot';
-  screen(`<div class="shade"></div><div class="logo"><div class="row"><div class="paw" style="transform:rotate(-12deg)">${paw('#ff3b30', 90)}</div><div class="bung big w">PETS</div><div class="bung pink w">KARTS</div></div><div class="bung" style="margin-top:10px;font-size:clamp(14px,1.8vw,24px);letter-spacing:6px;text-shadow:0 3px 0 #0b0f17">GRAN PREMIO DE MASCOTAS</div></div>
+  screen(`<div class="shade"></div><div class="logo"><div class="row"><div class="paw" style="transform:rotate(-12deg)">${paw('#ff3b30', 90)}</div><div class="bung big w">RACE</div><div class="bung pink w">KARTS</div></div><div class="bung" style="margin-top:10px;font-size:clamp(14px,1.8vw,24px);letter-spacing:6px;text-shadow:0 3px 0 #0b0f17">GRAN PREMIO</div></div>
   <div class="press">${isTouch ? 'TOCA PARA EMPEZAR' : 'PRESIONA CUALQUIER TECLA'}</div>`);
   const go = () => { removeEventListener('keydown', go); removeEventListener('pointerdown', go); audio.init(); audio.setVolumes(S.settings.music, S.settings.sfx); audio.playMusic('menu'); audio.sfx('select'); showTitle(); };
   setTimeout(() => { addEventListener('keydown', go); addEventListener('pointerdown', go); }, 200);
 }
 function showTitle() {
   app.view = 'title'; app.mode = 'menu'; audio.playMusic('menu');
-  screen(`<div class="shade"></div><div class="logo"><div class="row"><div class="paw" style="transform:rotate(-12deg)">${paw('#ff3b30', 90)}</div><div class="bung big w">PETS</div><div class="bung pink w">KARTS</div></div><div class="bung" style="margin-top:10px;font-size:clamp(14px,1.8vw,24px);letter-spacing:6px;text-shadow:0 3px 0 #0b0f17">GRAN PREMIO DE MASCOTAS</div></div>
+  screen(`<div class="shade"></div><div class="logo"><div class="row"><div class="paw" style="transform:rotate(-12deg)">${paw('#ff3b30', 90)}</div><div class="bung big w">RACE</div><div class="bung pink w">KARTS</div></div><div class="bung" style="margin-top:10px;font-size:clamp(14px,1.8vw,24px);letter-spacing:6px;text-shadow:0 3px 0 #0b0f17">GRAN PREMIO</div></div>
   <div class="hrow" style="position:absolute;right:max(14px,env(safe-area-inset-right));top:max(12px,env(safe-area-inset-top));justify-content:flex-end">${musicBtn()}${chipsHtml()}</div>
   <div class="menu"><button class="btn primary" id="adv" data-sfx>MODO AVENTURA</button><button class="btn" id="free" data-sfx>CARRERA LIBRE</button><button class="btn" id="gar" data-sfx>GARAJE</button><button class="btn" id="opt" data-sfx>OPCIONES</button><button class="btn" id="onl" data-sfx>ONLINE <span class="pill" style="background:#19d3c5;color:#0b0f17;margin-left:6px">PRONTO</span></button></div>`);
   on('#adv', () => { audio.sfx('select'); showMap(); }); on('#free', () => { audio.sfx('select'); showSelect(() => showTrackPick()); }); on('#gar', () => { audio.sfx('select'); showGarage(); }); on('#opt', () => { audio.sfx('select'); showOptions(); });
@@ -169,7 +171,7 @@ function showMap() {
   on('[data-cup]', (el) => { audio.sfx('select'); const cup = el.dataset.cup; showSelect(() => startCup(cup)); });
 }
 function showSelect(next) {
-  app.view = 'select'; let sel = D.charUnlocked(S.char) ? S.char : 'luna'; let body = D.kartUnlocked(D.KARTS.find(k => k.id === S.kart)) ? S.kart : 'classic';
+  app.view = 'select'; let sel = D.charUnlocked(S.char) ? S.char : 'kiara'; let body = D.kartUnlocked(D.KARTS.find(k => k.id === S.kart)) ? S.kart : 'classic';
   if (!studio) studio = buildStudio(); studio.offset = innerWidth > 900 ? [0.22, 0.12] : [0, 0.2]; studio.set(sel, body);
   const render = () => {
     const c = D.CHARS[sel]; const st = D.finalStats(sel, body); const lab = [['Velocidad', st.vel, '#ff3b30'], ['Aceleración', st.acc, '#ffb81c'], ['Manejo', st.man, '#3ad6ff'], ['Peso', st.peso, '#b388ff']];
@@ -179,7 +181,7 @@ function showSelect(next) {
     <div class="info-desk dark"><div style="display:flex;align-items:center;justify-content:space-between;gap:8px"><span class="bung" style="font-size:34px">${c.name}</span><span class="pill" style="background:#ff3b30">${c.vibe}</span></div>
       <div style="font-weight:900;font-size:16px;color:#e8edf5;margin-bottom:10px">${c.breed} · Kart ${D.KARTS.find(k => k.id === body).name}</div>${statsHtml}
       <div style="display:flex;gap:10px;margin-top:14px"><button class="btn" data-bk data-sfx>←</button><button class="btn primary" data-ok style="flex:1" data-sfx>¡LISTO!</button></div></div></div></main>
-    <footer><div class="info-mob dark"><img src="${portrait(sel)}" alt="" style="width:52px;height:52px;border-radius:50%;background:${hex(c.kart[0])}"><div style="flex:1;min-width:0"><div class="bung" style="font-size:18px;line-height:1.1">${c.name} <span class="pill" style="background:#ff3b30;font-family:'Exo 2';font-size:11px;vertical-align:middle">${c.vibe}</span></div><div style="font-weight:800;font-size:12px;color:#e8edf5">${c.breed}</div></div><button class="btn" data-bk style="padding:12px 14px" data-sfx>←</button><button class="btn primary" data-ok style="padding:12px 18px" data-sfx>¡LISTO!</button></div></footer></div>`);
+    <footer><div class="info-mob dark"><img src="${portrait(sel)}" alt="" style="width:52px;height:52px;border-radius:50%;background:${hex(c.kart[0])}"><div style="flex:1;min-width:0"><div class="bung" style="font-size:18px;line-height:1.1">${c.name} <span class="pill" style="background:#ff3b30;font-family:Barlow;font-size:11px;vertical-align:middle">${c.vibe}</span></div><div style="font-weight:800;font-size:12px;color:#e8edf5">${c.breed}</div></div><button class="btn" data-bk style="padding:12px 14px" data-sfx>←</button><button class="btn primary" data-ok style="padding:12px 18px" data-sfx>¡LISTO!</button></div></footer></div>`);
     on('[data-c]', (el) => { const id = el.dataset.c; if (!D.charUnlocked(id)) { audio.sfx('wrong'); toast(D.CHAR_UNLOCK[id].text + ' para desbloquear'); return; } sel = id; const v = SPECIES_VOICE[id]; audio.voice(v[0], v[1]); studio.set(sel, body); render(); });
     on('[data-bk]', () => { audio.sfx('back'); showTitle(); });
     on('[data-ok]', () => { audio.sfx('select'); S.char = sel; S.kart = body; D.persist(); next(); });
@@ -226,7 +228,7 @@ function showOptions() {
   ui.querySelector('#fx').addEventListener('input', (e) => { S.settings.sfx = +e.target.value; audio.setVolumes(S.settings.music, S.settings.sfx); audio.sfx('coin'); D.persist(); });
   on('[data-q]', (el) => { quality = S.settings.quality = el.dataset.q; S.settings.qualityChosen = true; D.persist(); setQuality(quality); showOptions(); });
   on('#ok', () => { audio.sfx('back'); showTitle(); });
-  on('#reset', () => { if (confirmReset()) { localStorage.removeItem('petskarts.save.v1'); location.reload(); } });
+  on('#reset', () => { if (confirmReset()) { localStorage.removeItem('racekarts.save.v1'); location.reload(); } });
 }
 let resetArmed = 0; function confirmReset() { if (Date.now() - resetArmed < 3000) return true; resetArmed = Date.now(); toast('Toca otra vez para borrar todo el progreso', '#d7263d'); return false; }
 
@@ -251,7 +253,7 @@ function buildHud() {
   const r = app.race;
   screen(`<div id="hud">
     <div class="itembox glass" id="hItem"><span class="pill" id="hItemN" style="display:none"></span></div>
-    <div class="coins glass">${paw('#ffc93c', 26)}<span class="bung" id="hCoins" style="font-size:24px;-webkit-text-stroke:2px #0b0f17;paint-order:stroke fill;text-shadow:0 3px 0 #0b0f17">×00</span></div>
+    <div class="coins glass">${paw('#ffc93c', 26)}<span class="bung" id="hCoins" style="font-size:24px;text-shadow:0 2px 8px rgba(0,0,0,.6)">×00</span></div>
     <div class="rank" id="hRank"></div>
     <div class="lapt"><div class="bung outline" style="font-size:clamp(24px,3vw,40px)" id="hLap">VUELTA 1/3</div><div class="bung" id="hTime" style="font-size:clamp(16px,1.8vw,26px);margin-top:2px;text-shadow:0 3px 0 #0b0f17">0:00.00</div><div style="font-weight:900;font-size:14px;margin-top:4px;text-shadow:0 2px 0 #0b0f17">${app.track.name}</div></div>
     <div class="mini glass"><canvas id="hMini" width="240" height="240"></canvas></div>
@@ -260,7 +262,7 @@ function buildHud() {
     <canvas id="hSpeed" style="position:absolute;inset:0;width:100%;height:100%"></canvas>
     <div class="feed" id="hFeed"></div><div id="hCenter"></div>
     <div class="hrow" style="position:absolute;right:clamp(14px,2.4vw,36px);top:clamp(110px,11vw,150px);pointer-events:auto"><button class="btn mbtn" data-music aria-label="Música">${S.settings.music > 0 ? '♪ SÍ' : '♪ NO'}</button><button class="btn" id="hPause" style="padding:8px 14px;font-size:14px" aria-label="Pausa">II</button></div>
-  </div>${touchControls()}<div class="rotate"><div style="font-size:64px;transform:rotate(90deg)">📱</div><div class="bung" style="font-size:24px">GIRA TU CELULAR</div><div style="font-weight:900">Pets Karts se juega con el celular en horizontal</div></div>`);
+  </div>${touchControls()}<div class="rotate"><div style="font-size:64px;transform:rotate(90deg)">📱</div><div class="bung" style="font-size:24px">GIRA TU CELULAR</div><div style="font-weight:900">Race Karts se juega con el celular en horizontal</div></div>`);
   hudEls = { item: ui.querySelector('#hItem'), itemN: ui.querySelector('#hItemN'), coins: ui.querySelector('#hCoins'), rank: ui.querySelector('#hRank'), lap: ui.querySelector('#hLap'), time: ui.querySelector('#hTime'), mini: ui.querySelector('#hMini'), charge: ui.querySelector('#hCharge'), chargeI: ui.querySelector('#hChargeI'), place: ui.querySelector('#hPlace'), placeO: ui.querySelector('#hPlaceO'), feed: ui.querySelector('#hFeed'), center: ui.querySelector('#hCenter'), speed: ui.querySelector('#hSpeed') };
   speedLines = Array.from({ length: 48 }, () => ({ a: Math.random() * Math.PI * 2, r: Math.random(), w: 1 + Math.random() * 2.5, l: 0.2 + Math.random() * 0.25 }));
   on('#hPause', () => togglePause()); bindTouch(); lastHud = {};
@@ -342,7 +344,7 @@ function showCupEnd() {
   audio.playMusic('menu'); audio.sfx(myRank <= 3 ? 'finish' : 'lap');
   const top = table.slice(0, 3); const pod = [1, 0, 2].map(i => top[i]).filter(Boolean);
   screen(`<div style="position:absolute;inset:0;background:radial-gradient(1000px 600px at 50% 20%,#4a2a8a,#0b0f17)"></div>
-  <div style="position:absolute;left:0;right:0;top:3vh;text-align:center"><div class="bung big" style="font-size:clamp(36px,5vw,80px)">${myRank <= 3 ? '¡' + cup.name.toUpperCase() + '!' : cup.name.toUpperCase()}</div><div class="sub" style="margin-top:6px">${myRank === 1 ? '¡Campeona de la copa!' : myRank <= 3 ? 'Terminaste en el podio · Premio: ' + cup.prize : `Quedaste en el lugar ${myRank}. Termina en el podio para ganar la copa.`}</div></div>
+  <div style="position:absolute;left:0;right:0;top:3vh;text-align:center"><div class="bung big" style="font-size:clamp(36px,5vw,80px)">${myRank <= 3 ? '¡' + cup.name.toUpperCase() + '!' : cup.name.toUpperCase()}</div><div class="sub" style="margin-top:6px">${myRank === 1 ? '¡Campeón de la copa!' : myRank <= 3 ? 'Terminaste en el podio · Premio: ' + cup.prize : `Quedaste en el lugar ${myRank}. Termina en el podio para ganar la copa.`}</div></div>
   <div style="position:absolute;left:50%;transform:translateX(-50%);top:clamp(140px,22vh,220px);display:flex;align-items:flex-end;gap:clamp(8px,2vw,24px)">${pod.map(([id, pts]) => { const rank = table.findIndex(x => x[0] === id) + 1; const h = [0, 200, 150, 110][rank]; return `<div style="display:flex;flex-direction:column;align-items:center;width:clamp(110px,14vw,200px)">${rank === 1 ? trophy(80) : ''}<img src="${portrait(id)}" style="width:100%;" alt=""><div style="width:100%;height:${h}px;border-radius:16px 16px 0 0;background:${['', '#ffc93c', '#cfd6e6', '#ff9a5a'][rank]};border:4px solid #0b0f17;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#0b0f17"><span class="bung" style="font-size:48px">${rank}</span><span style="font-weight:900">${D.CHARS[id].name} · ${pts}</span></div></div>`; }).join('')}</div>
   <div style="position:absolute;left:0;right:0;bottom:4vh;display:flex;justify-content:center;gap:14px"><button class="btn primary" id="mp">MODO AVENTURA</button><button class="btn" id="mn">MENÚ</button></div>`);
   for (const n of newOnes) setTimeout(() => { audio.sfx('unlock'); toast('¡Desbloqueaste ' + n + '!', '#ffb81c'); }, 700);
@@ -365,17 +367,17 @@ function frame(now) {
 
 // ---------- arranque ----------
 async function boot() {
-  await Promise.all([document.fonts.load('italic 900 40px "Exo 2"'), document.fonts.load('800 20px "Exo 2"')]).catch(() => {});
+  await Promise.all([document.fonts.load('800 40px "Barlow Condensed"'), document.fonts.load('600 20px Barlow')]).catch(() => {});
   audio.setVolumes(S.settings.music, S.settings.sfx);
   if (params.has('thumb')) return renderThumb(params.get('thumb'));
   const l = loading('Preparando la pista…'); await new Promise(r => setTimeout(r, 30)); buildMenuScene(); l.remove();
   requestAnimationFrame(frame);
-  if (params.has('auto')) { const t = D.TRACKS.find(x => x.id === params.get('auto')) || D.TRACKS[0]; S.char = params.get('char') || 'luna'; startRace(t); return; }
+  if (params.has('auto')) { const t = D.TRACKS.find(x => x.id === params.get('auto')) || D.TRACKS[0]; S.char = params.get('char') || 'kiara'; startRace(t); return; }
   showBoot();
 }
 // miniaturas para el mapa (se generan con un script al compilar)
 function renderThumb(id) {
-  const t = D.TRACKS.find(x => x.id === id); const scene = new THREE.Scene(); const race = new Race({ renderer, scene, track: t, playerChar: 'luna', playerKart: 'classic', upgrades: S.upgrades, quality: 'alta' });
+  const t = D.TRACKS.find(x => x.id === id); const scene = new THREE.Scene(); const race = new Race({ renderer, scene, track: t, playerChar: 'kiara', playerKart: 'classic', upgrades: S.upgrades, quality: 'alta' });
   race.state = 'race'; race.raceStart = 0; const pu = 0.08; for (const [i, k] of race.karts.entries()) { const u = pu + (7 - i) * 0.005 * (i % 2 ? 1 : 1.2); const ii = race.td.at(Math.round(u * race.td.N)); k.pos.copy(race.td.p[ii]).addScaledVector(race.td.n[ii], ((i % 3) - 1) * 4); k.heading = race.td.heading(ii); k.idx = ii; }
   race._syncMeshes(0); const p = race.player; const ii = p.idx; const back = race.td.p[race.td.at(ii - Math.round(11 * race.td.perUnit))]; race.camera.position.copy(back).setY(5.5); race.camera.lookAt(race.td.p[race.td.at(ii + Math.round(16 * race.td.perUnit))].clone().setY(1.5)); race.world.aimSun(p.pos);
   draw(scene, race.camera); window.__done = true;

@@ -149,7 +149,7 @@ export class GameAudio {
       case 'squeak': this._tone('sine', 1800, t, 0.12, 0.12, d, { slide: 2600 }); this._tone('sine', 2200, t + 0.13, 0.1, 0.1, d, { slide: 1700 }); break;
       case 'slip': this._tone('sine', 900, t, 0.5, 0.1, d, { slide: 200 }); break;
       case 'magnet': this._tone('sine', 200, t, 0.6, 0.15, d, { slide: 900, vib: true }); break;
-      case 'bark': this.voice('dog', 1); this.voice('dog', 1, 0.22); break;
+      case 'sonic': this._tone('sawtooth', 80, t, 0.6, 0.3, d, { slide: 40, lp: 900 }); this._noise(t, 0.5, 0.3, d, 'lowpass', 1200, 1, { sweep: 200 }); break;
       case 'lap': [72, 76, 79, 84].forEach((n, k) => this._tone('square', mtof(n), t + k * 0.08, 0.12, 0.13, d)); break;
       case 'final': [67, 72, 76, 79, 84, 88].forEach((n, k) => this._tone('square', mtof(n), t + k * 0.07, 0.14, 0.13, d, { lp: 3500 })); break;
       case 'finish': [[72, 0], [76, 0.12], [79, 0.24], [84, 0.36], [79, 0.56], [84, 0.68]].forEach(([n, o]) => { this._tone('square', mtof(n), t + o, 0.2, 0.14, d, { verb: true }); this._tone('triangle', mtof(n - 12), t + o, 0.2, 0.2, d); }); break;
@@ -165,6 +165,9 @@ export class GameAudio {
     if (kind === 'dog') { formant(520 / size, 260 / size, 0.16, 900 / size, 0.5); this._noise(t, 0.06, 0.12, d, 'bandpass', 1500 / size, 1); }
     else if (kind === 'cat') { const o = c.createOscillator(), g = c.createGain(), bp = c.createBiquadFilter(); o.type = 'sawtooth'; bp.type = 'bandpass'; bp.frequency.setValueAtTime(900, t); bp.frequency.linearRampToValueAtTime(2200, t + 0.25); bp.frequency.linearRampToValueAtTime(1100, t + 0.55); bp.Q.value = 4; o.frequency.setValueAtTime(600 * size, t); o.frequency.linearRampToValueAtTime(820 * size, t + 0.2); o.frequency.linearRampToValueAtTime(560 * size, t + 0.55); o.connect(bp); bp.connect(g); g.connect(d); this._env(g, t, 0.05, 0.45, 0.55); o.start(t); o.stop(t + 0.65); }
     else if (kind === 'bunny') { this._tone('sine', 1400, t, 0.08, 0.15, d, { slide: 2000 }); this._tone('sine', 1600, t + 0.1, 0.08, 0.15, d, { slide: 2300 }); }
+    else if (kind === 'robot') { [0, 7, 12, 7].forEach((n, k) => this._tone('square', 440 * size * Math.pow(2, n / 12), t + k * 0.07, 0.06, 0.08, d, { lp: 2500 })); }
+    else if (kind === 'alien') { const o = c.createOscillator(), g = c.createGain(), l = c.createOscillator(), lg = c.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(500 * size, t); o.frequency.exponentialRampToValueAtTime(900 * size, t + 0.4); l.frequency.value = 18; lg.gain.value = 120; l.connect(lg); lg.connect(o.frequency); o.connect(g); g.connect(d); this._env(g, t, 0.02, 0.25, 0.45); o.start(t); o.stop(t + 0.5); l.start(t); l.stop(t + 0.5); }
+    else if (kind === 'growl') { formant(140 / size, 90 / size, 0.4, 500 / size, 0.5); this._noise(t, 0.35, 0.15, d, 'lowpass', 600 / size, 2); }
     else if (kind === 'otter') { for (let k = 0; k < 3; k++) this._tone('square', 1500 + k * 200, t + k * 0.07, 0.05, 0.08, d, { slide: 2400, lp: 3000 }); }
   }
 
@@ -188,4 +191,4 @@ export class GameAudio {
   stopEngine() { const e = this.engine; if (!e) return; const t = this.ctx.currentTime; e.g.gain.setTargetAtTime(0, t, 0.05); e.ng.gain.setTargetAtTime(0, t, 0.05); setTimeout(() => { try { e.o1.stop(); e.o2.stop(); e.ns.stop(); } catch { /* ya detenido */ } }, 300); this.engine = null; }
 }
 export const audio = new GameAudio();
-export const SPECIES_VOICE = { luna: ['cat', 1.25], rocco: ['dog', 0.75], wally: ['dog', 1.1], coco: ['bunny', 1], otto: ['otter', 1], kira: ['dog', 0.95], mishi: ['cat', 1], bella: ['dog', 1.5], max: ['dog', 0.85], sombra: ['cat', 0.85], bruno: ['dog', 0.65], nube: ['cat', 1.1], kiara: ['dog', 0.72] };
+export const SPECIES_VOICE = { kiara: ['dog', 0.72], michi: ['cat', 1], volt: ['robot', 1], zorg: ['alien', 1], nova: ['robot', 1.4], draco: ['growl', 0.8], ronin: ['growl', 1.3], tibu: ['growl', 0.7], bao: ['growl', 1.1], catrina: ['alien', 0.7], yeti: ['growl', 0.55] };

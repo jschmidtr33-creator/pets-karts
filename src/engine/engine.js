@@ -67,7 +67,7 @@ function numberTex(n, bg) {
   return canvasTex(256, 256, (g, w, h) => {
     g.fillStyle = '#ffffff'; g.beginPath(); g.arc(128, 128, 118, 0, 7); g.fill();
     g.lineWidth = 14; g.strokeStyle = bg; g.stroke();
-    g.fillStyle = '#141018'; g.font = 'italic 900 150px "Exo 2", Arial Black, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(n), 128, 140);
+    g.fillStyle = '#141018'; g.font = '800 150px "Barlow Condensed", Arial Narrow, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(n), 128, 140);
   });
 }
 function wheel(r, w, hub) {

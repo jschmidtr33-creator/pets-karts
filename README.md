@@ -1,6 +1,6 @@
-# Pets Karts 🐾
+# Race Karts
 
-**¡La carrera más peluda!** Juego de karts 3D en el navegador con perros, gatos, nutrias y conejos.
+Juego de carreras de karts 3D en el navegador: derrapes, turbos, premios y trampas.
 
 ## Cómo se juega
 
@@ -16,16 +16,16 @@
 
 - **Mini-turbo:** mantén el derrape en una curva. La chispa pasa de azul a naranja y luego a rosa; al soltar, sale el turbo.
 - **Salida turbo:** acelera justo cuando aparece el "1".
-- **Monedas de patita:** cada una suma un poco de velocidad máxima (hasta 10). Si te golpean, pierdes 3.
+- **Monedas:** cada una suma un poco de velocidad máxima (hasta 10). Si te golpean, pierdes 3.
 
 ## Contenido
 
-- 13 pilotos: Luna, Kiara (San Bernardo), Rocco, Profe Wally, Coco, Otto, Kira, Mishi, Bella, Max, Bruno, Sombra* y Nube*.
+- 11 pilotos: Kiara (San Bernardo), Michi (gato callejero), Volt (robot), Zorg (alienígena), Nova (astronauta), Draco (dragón), Ronin (ninja), Tibu (tiburón), Bao (panda), Catrina* (calavera) y Yeti*.
 - 5 karts: Clásico, Buggy Garra*, Bólido*, Burbuja* y Lowrider*.
-- 10 pistas en 4 copas: Croqueta, Hueso*, Estambre* y Arcoíris*.
-- 8 premios (Croqueta Turbo, Triple Croqueta, Croqueta Dorada, Hueso Bumerán, Bola de Estambre, Escudo Burbuja, Imán de Patitas y Súper Ladrido) y 4 trampas (Charco de Lodo, Ratón de Cuerda, Caja Falsa y Bola de Pelos).
-- Garaje con mejoras de motor, llantas, turbo, derrape y peso, que se pagan con patitas.
-- Música y efectos 100% sintetizados con Web Audio, todos originales.
+- 10 pistas en 4 copas: Turbo, Nitro*, Rayo* y Leyenda*.
+- 8 premios (Nitro, Triple Nitro, Nitro Dorado, Bumerán, Misil Rastreador, Escudo, Imán y Onda Sónica) y 4 trampas (Mancha de Aceite, Mina Rodante, Caja Falsa y Abrojos).
+- Garaje con mejoras de motor, llantas, turbo, derrape y peso, que se pagan con monedas.
+- Música épica y efectos 100% sintetizados con Web Audio, todos originales.
 
 \* Se desbloquean en el Modo Aventura. Las estrellas por pista son 3 por ganar, 2 por podio y 1 por quedar entre los 5 primeros.
 
@@ -49,7 +49,7 @@ El repo ya trae `railway.json`: compila con `npm ci && npm run build`, arranca c
 ## Estructura
 
 ```
-src/engine/   modelos 3D (pets.js, engine.js), mundo y pistas (world.js), premios (items.js)
+src/engine/   modelos 3D: pilotos (pets.js), karts (engine.js), efectos (fx.js), mundo y pistas (world.js), premios (items.js)
 src/game/     datos y progreso (data.js), lógica de carrera, IA y física (race.js)
 src/audio/    música y efectos sintetizados (audio.js)
 src/ui/       estilos
