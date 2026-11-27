@@ -55,7 +55,7 @@ export function blobShadow() {
 // Gradación de color: colores más vivos, un poco de contraste y viñeta (estilo caricatura)
 export function gradePass() {
   return new ShaderPass({
-    uniforms: { tDiffuse: { value: null }, sat: { value: 1.22 }, contrast: { value: 1.06 }, vig: { value: 0.32 } },
+    uniforms: { tDiffuse: { value: null }, sat: { value: 1.07 }, contrast: { value: 1.12 }, vig: { value: 0.34 } },
     vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
     fragmentShader: `uniform sampler2D tDiffuse; uniform float sat, contrast, vig; varying vec2 vUv;
       void main(){ vec4 c = texture2D(tDiffuse, vUv); float l = dot(c.rgb, vec3(0.2126,0.7152,0.0722));

@@ -107,7 +107,7 @@ export class Race {
     for (const u of [0.13, 0.37, 0.61, 0.85]) for (let i = 0; i < 4; i++) { const lat = (i - 1.5) * 4.6; const g = new THREE.Group(); g.add(this._goodBox()); g.position.copy(this.td.place(u, lat)).setY(1.6); this.scene.add(g); this.boxes.push({ g, active: true, t: 0, pos: g.position.clone() }); }
   }
   _goodBox() {
-    if (!this._boxTpl) { const tex = (() => { const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'); const gr = g.createLinearGradient(0, 0, 256, 256); ['#ff3d7f', '#ffc93c', '#19d3c5', '#8b5cf6'].forEach((col, i) => gr.addColorStop(i / 3, col)); g.fillStyle = gr; g.fillRect(0, 0, 256, 256); g.fillStyle = '#fff'; g.font = '900 190px Bungee, Arial Black'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('?', 128, 140); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
+    if (!this._boxTpl) { const tex = (() => { const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'); const gr = g.createLinearGradient(0, 0, 256, 256); ['#ff3d7f', '#ffc93c', '#19d3c5', '#8b5cf6'].forEach((col, i) => gr.addColorStop(i / 3, col)); g.fillStyle = gr; g.fillRect(0, 0, 256, 256); g.fillStyle = '#fff'; g.font = 'italic 900 190px "Exo 2", Arial Black, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('?', 128, 140); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
       const grp = new THREE.Group(); grp.add(new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.1, 1.1), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false, color: new THREE.Color(1.5, 1.5, 1.5) })));
       grp.add(new THREE.Mesh(new THREE.BoxGeometry(1.7, 1.7, 1.7), new THREE.MeshPhysicalMaterial({ color: 0xffffff, transparent: true, opacity: 0.35, roughness: 0.02, clearcoat: 1, iridescence: 1, depthWrite: false })));
       this._boxTpl = grp; }
@@ -129,13 +129,14 @@ export class Race {
   // ---------- bucle ----------
   update(dt, input) {
     if (this.paused) return; dt = Math.min(dt, 1 / 20); this.time += dt; this.events.length = 0;
-    if (this.state === 'intro') { this.countdown -= dt; const c = Math.ceil(this.countdown - 0.2); if (c !== this._lastC && c <= 3 && c >= 1) { audio.sfx('count', 0); this._lastC = c; this.events.push({ type: 'count', n: c }); }
+    if (this.state === 'intro') { this.countdown -= dt; const c = Math.ceil(this.countdown - 0.2); if (c !== this._lastC && c <= 3 && c >= 1) { audio.sfx('count', 0); this._lastC = c; this.events.push({ type: 'count', n: c }); const L = this.world.startLights || []; L.forEach((m, i) => { if (i < 4 - c) m.color.setRGB(4, 0.25, 0.15); }); }
       if (input.up && this.countdown < 1.6) this.player.rocket += dt; if (input.up && this.countdown > 2.3) this.player.rocketBad = true;
-      if (this.countdown <= 0.2) { this.state = 'race'; this.raceStart = this.time; audio.sfx('count', 1); this.events.push({ type: 'go' }); audio.startEngine(); const p = this.player; if (p.rocket > 0.2 && p.rocket < 1.2 && !p.rocketBad) { p.boost = 1.1; p.speed = 30; audio.sfx('boost'); this.events.push({ type: 'msg', text: '¡SALIDA TURBO!' }); }
+      if (this.countdown <= 0.2) { this.state = 'race'; this.raceStart = this.time; audio.sfx('count', 1); (this.world.startLights || []).forEach(m => m.color.setRGB(0.3, 4, 0.8)); this.events.push({ type: 'go' }); audio.startEngine(); const p = this.player; if (p.rocket > 0.2 && p.rocket < 1.2 && !p.rocketBad) { p.boost = 1.1; p.speed = 30; audio.sfx('boost'); this.events.push({ type: 'msg', text: '¡SALIDA TURBO!' }); }
         for (const k of this.karts) if (!k.isPlayer && rnd() < 0.4) { k.boost = 0.6 + rnd() * 0.4; } } }
     const racing = this.state === 'race' || this.state === 'finished';
     for (const k of this.karts) { if (racing) { const inp = k.isPlayer && !k.finished ? input : this._ai(k, dt); this._kartPhysics(k, inp, dt); } }
-    if (racing) { this._collideKarts(); this._pickups(dt); this._updateHazards(dt); this._updateProjectiles(dt); this._ranking(); }
+    if (racing) { this._collideKarts(); this._pickups(dt); this._updateHazards(dt); this._updateProjectiles(dt); }
+    this._ranking();
     this._fx(dt); this._syncMeshes(dt); this._camera(dt); const vh = (window.innerHeight || 800) * this.renderer.getPixelRatio(); this.smoke.update(dt, vh); this.glowS.update(dt, vh); this.starsP.update(dt, vh);
     if (this.state === 'finished') { this.finishT += dt; if (this.finishT > 5 && !this.done) { this.done = true; this.events.push({ type: 'results' }); } }
     const p = this.player; audio.updateEngine(clamp(Math.abs(p.speed) / 50, 0, 1), p.boost > 0, p.drift !== 0, p.offroad);
@@ -348,10 +349,10 @@ export class Race {
     const p = this.player; const cam = this.camera;
     if (this.state === 'intro') { this.introT += dt; const a = Math.min(1, this.introT / 3.4); const e = a * a * (3 - 2 * a); const ang = p.heading + Math.PI * (1 - e); fwd(ang, tmpV); const want = tmpV2.copy(p.pos).addScaledVector(tmpV, -(9 + 7 * (1 - e))); want.y = 3.6 + 2 * (1 - e); this.camPos.lerp(want, 1 - Math.exp(-dt * 5)); fwd(p.heading, tmpV); this.camLook.copy(p.pos).addScaledVector(tmpV, 6 * e).setY(1.4); }
     else if (this.state === 'finished') { this.orbit = (this.orbit || 0) + dt * 0.4; const ang = p.heading + Math.PI + this.orbit; fwd(ang, tmpV); const want = tmpV2.copy(p.pos).addScaledVector(tmpV, 9); want.y = 3.2; this.camPos.lerp(want, 1 - Math.exp(-dt * 2)); this.camLook.copy(p.pos).setY(1.5); }
-    else { const h = p.heading + p.visDrift * 0.45 + (p.spin > 0 ? 0 : 0); fwd(h, tmpV); const back = 8.8 + (p.boost > 0 ? 1.4 : 0); const want = tmpV2.copy(p.pos).addScaledVector(tmpV, -back); want.y = 3.5 + p.y * 0.5; this.camPos.lerp(want, 1 - Math.exp(-dt * 7)); const look = p.pos.clone().addScaledVector(tmpV, 7); look.y = 1.4; this.camLook.lerp(look, 1 - Math.exp(-dt * 10)); }
+    else { const h = p.heading + p.visDrift * 0.45 + (p.spin > 0 ? 0 : 0); fwd(h, tmpV); const back = 7.6 + (p.boost > 0 ? 1.2 : 0); const want = tmpV2.copy(p.pos).addScaledVector(tmpV, -back); want.y = 2.95 + p.y * 0.5; this.camPos.lerp(want, 1 - Math.exp(-dt * 7)); const look = p.pos.clone().addScaledVector(tmpV, 9); look.y = 1.55; this.camLook.lerp(look, 1 - Math.exp(-dt * 10)); }
     cam.position.copy(this.camPos); cam.lookAt(this.camLook);
     if (this.shake > 0) { this.shake = Math.max(0, this.shake - dt); const s = this.shake * 0.6; cam.position.x += (Math.random() - 0.5) * s; cam.position.y += (Math.random() - 0.5) * s; cam.rotation.z += (Math.random() - 0.5) * s * 0.05; }
-    const fov = 64 + clamp(Math.abs(p.speed) / 50, 0, 1) * 6 + (p.boost > 0 ? 8 : 0); cam.fov += (fov - cam.fov) * Math.min(1, dt * 4); cam.updateProjectionMatrix();
+    const fov = 66 + clamp(Math.abs(p.speed) / 50, 0, 1) * 8 + (p.boost > 0 ? 9 : 0); cam.fov += (fov - cam.fov) * Math.min(1, dt * 4); cam.updateProjectionMatrix();
   }
   results() {
     this._ranking(); const res = this.order.map((k, i) => ({ id: k.id, place: i + 1, time: k.finished ? k.finishTime : null, isPlayer: k.isPlayer }));

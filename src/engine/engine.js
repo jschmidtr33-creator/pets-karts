@@ -67,7 +67,7 @@ function numberTex(n, bg) {
   return canvasTex(256, 256, (g, w, h) => {
     g.fillStyle = '#ffffff'; g.beginPath(); g.arc(128, 128, 118, 0, 7); g.fill();
     g.lineWidth = 14; g.strokeStyle = bg; g.stroke();
-    g.fillStyle = '#141018'; g.font = '900 150px Bungee, Arial Black, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(n), 128, 140);
+    g.fillStyle = '#141018'; g.font = 'italic 900 150px "Exo 2", Arial Black, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(n), 128, 140);
   });
 }
 function wheel(r, w, hub) {
@@ -179,16 +179,16 @@ import { mergeGeometries as _mg } from 'three/addons/utils/BufferGeometryUtils.j
 function _prep(o, rel, keepUv, keepColor) { let g = o.geometry.clone(); if (g.index) g = g.toNonIndexed(); for (const k of Object.keys(g.attributes)) if (!(k === 'position' || k === 'normal' || (keepUv && k === 'uv') || (keepColor && k === 'color'))) g.deleteAttribute(k); if (keepColor && !g.attributes.color) { const n = g.attributes.position.count; g.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(n * 3).fill(1), 3)); } if (!g.attributes.normal) g.computeVertexNormals(); if (keepUv && !g.attributes.uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2)); g.applyMatrix4(rel); g.clearGroups(); return g; }
 // Fusiona todas las mallas simples de un grupo en 3 mallas (mate, metálica, brillante) con color por vértice.
 export function bakeGroup(group, opts = {}) {
-  group.updateMatrixWorld(true); const inv = group.matrixWorld.clone().invert(); const B = { matte: [], metal: [], glow: [] }; const rm = [];
+  group.updateMatrixWorld(true); const inv = group.matrixWorld.clone().invert(); const B = { matte: [], paint: [], metal: [], glow: [] }; const rm = [];
   group.traverse(o => { if (!o.isMesh || o.userData.keep || o.isInstancedMesh) return; const m = o.material; if (Array.isArray(m) || m.map || (m.transparent && !m.isMeshBasicMaterial)) return; if (opts.skip && opts.skip(o)) return;
     const g = _prep(o, new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld), false); const c = m.color || new THREE.Color(1, 1, 1); const n = g.attributes.position.count; const arr = new Float32Array(n * 3); for (let i = 0; i < n; i++) { arr[i * 3] = c.r; arr[i * 3 + 1] = c.g; arr[i * 3 + 2] = c.b; } g.setAttribute('color', new THREE.BufferAttribute(arr, 3));
-    (m.isMeshBasicMaterial ? B.glow : (m.metalness > 0.6 ? B.metal : B.matte)).push(g); rm.push(o); });
+    (m.isMeshBasicMaterial ? B.glow : m.metalness > 0.6 ? B.metal : (m.clearcoat > 0.5 ? B.paint : B.matte)).push(g); rm.push(o); });
   rm.forEach(o => o.parent.remove(o));
-  const mats = { matte: _bakeMats.matte, metal: _bakeMats.metal, glow: _bakeMats.glow }; const out = [];
-  for (const k in B) if (B[k].length) { const mesh = new THREE.Mesh(_mg(B[k]), mats[k]); mesh.castShadow = k !== 'glow' && opts.shadow !== false; mesh.receiveShadow = k === 'matte'; mesh.userData.keep = true; group.add(mesh); out.push(mesh); }
+  const mats = _bakeMats; const out = [];
+  for (const k in B) if (B[k].length) { const mesh = new THREE.Mesh(_mg(B[k]), mats[k]); mesh.castShadow = k !== 'glow' && opts.shadow !== false; mesh.receiveShadow = k === 'matte' || k === 'paint'; mesh.userData.keep = true; group.add(mesh); out.push(mesh); }
   return out;
 }
-const _bakeMats = { matte: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0.08 }), metal: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.18, metalness: 1 }), glow: new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }) };
+const _bakeMats = { paint: new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.32, metalness: 0.2, clearcoat: 1, clearcoatRoughness: 0.06 }), matte: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, metalness: 0.02 }), metal: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.18, metalness: 1 }), glow: new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }) };
 // Kart listo para jugar: ruedas delanteras separadas (para girar) y el resto fusionado.
 export function bakeKart(k) {
   const front = k.children.filter(o => o !== k.userData.chassis && o.type === 'Group' && o.position.z > 0.5);

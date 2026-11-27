@@ -1,6 +1,7 @@
-import '@fontsource/bungee';
-import '@fontsource/nunito/800.css';
-import '@fontsource/nunito/900.css';
+import '@fontsource/exo-2/700.css';
+import '@fontsource/exo-2/800.css';
+import '@fontsource/exo-2/900-italic.css';
+import '@fontsource/exo-2/800-italic.css';
 import './ui/style.css';
 import { THREE, makeRenderer, studioEnv, makeKart, bakeKart, makeCharacter, glow, canvasTex, placeOnTrack } from './engine/engine.js';
 import { buildWorld } from './engine/world.js';
@@ -23,9 +24,9 @@ const fmtT = (t) => { if (t == null) return '—'; const m = Math.floor(t / 60),
 
 // ---------- íconos SVG ----------
 const paw = (c = '#fff', s = 26) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="${c}" aria-hidden="true"><ellipse cx="12" cy="16" rx="5.2" ry="4.4"/><ellipse cx="5.2" cy="10" rx="2.2" ry="2.8"/><ellipse cx="9.3" cy="5.6" rx="2.2" ry="2.9"/><ellipse cx="14.7" cy="5.6" rx="2.2" ry="2.9"/><ellipse cx="18.8" cy="10" rx="2.2" ry="2.8"/></svg>`;
-const star = (c = '#ffd23f', s = 22) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6 6.6.8-4.9 4.5 1.3 6.5L12 17l-5.9 3.3 1.3-6.5L2.5 9.3l6.6-.8z" fill="${c}" stroke="#1b1035" stroke-width="1.6" stroke-linejoin="round"/></svg>`;
-const lock = (s = 40) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2.5" fill="#1b1035"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/><circle cx="12" cy="16" r="1.4" fill="#fff"/></svg>`;
-const trophy = (s = 120) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10v4a5 5 0 0 1-10 0z" fill="#ffd23f" stroke="#1b1035" stroke-width="1.3"/><path d="M7 5H4a3 3 0 0 0 3 4M17 5h3a3 3 0 0 1-3 4" fill="none" stroke="#ffd23f" stroke-width="1.6"/><path d="M10.5 12h3l.5 4h-4z" fill="#ffb21f"/><rect x="7.5" y="16" width="9" height="3" rx="1" fill="#ffd23f" stroke="#1b1035" stroke-width="1.2"/><rect x="6" y="19" width="12" height="2.4" rx="1" fill="#8b5cf6" stroke="#1b1035" stroke-width="1.2"/></svg>`;
+const star = (c = '#ffb81c', s = 22) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6 6.6.8-4.9 4.5 1.3 6.5L12 17l-5.9 3.3 1.3-6.5L2.5 9.3l6.6-.8z" fill="${c}" stroke="#0b0f17" stroke-width="1.6" stroke-linejoin="round"/></svg>`;
+const lock = (s = 40) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2.5" fill="#0b0f17"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/><circle cx="12" cy="16" r="1.4" fill="#fff"/></svg>`;
+const trophy = (s = 120) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10v4a5 5 0 0 1-10 0z" fill="#ffb81c" stroke="#0b0f17" stroke-width="1.3"/><path d="M7 5H4a3 3 0 0 0 3 4M17 5h3a3 3 0 0 1-3 4" fill="none" stroke="#ffb81c" stroke-width="1.6"/><path d="M10.5 12h3l.5 4h-4z" fill="#ff8a00"/><rect x="7.5" y="16" width="9" height="3" rx="1" fill="#ffb81c" stroke="#0b0f17" stroke-width="1.2"/><rect x="6" y="19" width="12" height="2.4" rx="1" fill="#8b5cf6" stroke="#0b0f17" stroke-width="1.2"/></svg>`;
 
 // ---------- render principal ----------
 const weakDevice = isTouch || (navigator.hardwareConcurrency || 8) <= 4 || (navigator.deviceMemory || 8) <= 4;
@@ -72,13 +73,13 @@ function buildMenuScene() {
 let studio = null;
 function buildStudio() {
   const sc = new THREE.Scene(); sc.environment = studioEnv(renderer); sc.environmentIntensity = 0.45;
-  const bg = canvasTex(64, 512, (g, w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#2a1458'); gr.addColorStop(0.55, '#6a2a8c'); gr.addColorStop(1, '#ff5fa2'); g.fillStyle = gr; g.fillRect(0, 0, w, h); });
+  const bg = canvasTex(64, 512, (g, w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#06080c'); gr.addColorStop(0.55, '#141b27'); gr.addColorStop(1, '#3a2414'); g.fillStyle = gr; g.fillRect(0, 0, w, h); });
   sc.add(new THREE.Mesh(new THREE.SphereGeometry(200, 48, 24), new THREE.MeshBasicMaterial({ map: bg, side: THREE.BackSide })));
-  const floor = new THREE.Mesh(new THREE.CircleGeometry(120, 64), new THREE.MeshPhysicalMaterial({ color: 0x2a1650, roughness: 0.25, clearcoat: 1 })); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; sc.add(floor);
-  const plat = new THREE.Mesh(new THREE.CylinderGeometry(5.2, 5.6, 0.6, 80), new THREE.MeshPhysicalMaterial({ color: 0x8f78d8, roughness: 0.2, clearcoat: 1 })); plat.position.y = 0.3; plat.receiveShadow = true; sc.add(plat);
-  for (const [R, c] of [[5.45, [0.4, 3, 3]], [5.95, [3, 0.5, 1.6]]]) { const t = new THREE.Mesh(new THREE.TorusGeometry(R, 0.07, 12, 140), glow(...c)); t.rotation.x = Math.PI / 2; t.position.y = R < 5.6 ? 0.62 : 0.05; sc.add(t); }
+  const floor = new THREE.Mesh(new THREE.CircleGeometry(120, 64), new THREE.MeshPhysicalMaterial({ color: 0x14181f, roughness: 0.22, clearcoat: 1 })); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; sc.add(floor);
+  const plat = new THREE.Mesh(new THREE.CylinderGeometry(5.2, 5.6, 0.6, 80), new THREE.MeshPhysicalMaterial({ color: 0x2a2f3a, roughness: 0.25, metalness: 0.6, clearcoat: 1 })); plat.position.y = 0.3; plat.receiveShadow = true; sc.add(plat);
+  for (const [R, c] of [[5.45, [3.2, 1.6, 0.2]], [5.95, [3, 0.3, 0.2]]]) { const t = new THREE.Mesh(new THREE.TorusGeometry(R, 0.07, 12, 140), glow(...c)); t.rotation.x = Math.PI / 2; t.position.y = R < 5.6 ? 0.62 : 0.05; sc.add(t); }
   const key = new THREE.DirectionalLight(0xfff0e6, 2.3); key.position.set(6, 12, 8); key.castShadow = true; key.shadow.mapSize.set(1024, 1024); const ks = key.shadow.camera; ks.left = ks.bottom = -8; ks.right = ks.top = 8; sc.add(key);
-  const r1 = new THREE.PointLight(0xff5fa2, 120, 30); r1.position.set(-6, 4, -5); sc.add(r1); const r2 = new THREE.PointLight(0x3ad6ff, 120, 30); r2.position.set(6, 3, -6); sc.add(r2); sc.add(new THREE.HemisphereLight(0xffd6f0, 0x2a1650, 0.3));
+  const r1 = new THREE.PointLight(0xff7a2e, 120, 30); r1.position.set(-6, 4, -5); sc.add(r1); const r2 = new THREE.PointLight(0x5aa8ff, 120, 30); r2.position.set(6, 3, -6); sc.add(r2); sc.add(new THREE.HemisphereLight(0xdfe6f0, 0x14181f, 0.3));
   const cam = new THREE.PerspectiveCamera(30, 1, 0.1, 500); const pivot = new THREE.Group(); pivot.position.y = 0.6; sc.add(pivot);
   let cur = null; const st = { scene: sc, cam, offset: [0, 0],
     set(id, body, driver = true) { if (cur) pivot.remove(cur); cur = bakeKart(makeKart(id, { body, noDriver: !driver })); pivot.add(cur); },
@@ -121,9 +122,9 @@ function bindTouch() {
 const app = { mode: 'menu', view: 'boot', race: null, gp: null, menuT: 0 };
 function screen(html, cls = '') { ui.innerHTML = `<div class="scr ${cls}">${html}</div>`; ui.querySelectorAll('[data-sfx]').forEach(b => b.addEventListener('pointerenter', () => audio.sfx('click'))); return ui.firstChild; }
 function on(sel, fn) { ui.querySelectorAll(sel).forEach(el => el.addEventListener('click', (e) => { audio.init(); fn(el, e); })); }
-function toast(text, col = '#ff4f9a') { const t = document.createElement('div'); t.className = 'toast dark'; t.style.borderColor = col; t.textContent = text; ui.appendChild(t); setTimeout(() => t.remove(), 2600); }
-const chipsHtml = () => `<div class="chips"><div class="chip dark">${star('#ffd23f', 22)}<span>${D.totalStars()}/${D.MAX_STARS}</span></div><div class="chip dark">${paw('#ffc93c', 22)}<span>${S.paws.toLocaleString('es')}</span></div></div>`;
-function loading(text = 'Cargando pista…') { const d = document.createElement('div'); d.className = 'scr modal'; d.style.background = 'rgba(15,8,35,.88)'; d.innerHTML = `<div style="text-align:center"><div style="animation:pulse 1s infinite">${paw('#ff4f9a', 72)}</div><div class="bung" style="font-size:28px;margin-top:10px">${text}</div></div>`; ui.appendChild(d); return d; }
+function toast(text, col = '#ff3b30') { const t = document.createElement('div'); t.className = 'toast dark'; t.style.borderColor = col; t.textContent = text; ui.appendChild(t); setTimeout(() => t.remove(), 2600); }
+const chipsHtml = () => `<div class="chips"><div class="chip dark">${star('#ffb81c', 22)}<span>${D.totalStars()}/${D.MAX_STARS}</span></div><div class="chip dark">${paw('#ffc93c', 22)}<span>${S.paws.toLocaleString('es')}</span></div></div>`;
+function loading(text = 'Cargando pista…') { const d = document.createElement('div'); d.className = 'scr modal'; d.style.background = 'rgba(6,8,12,.88)'; d.innerHTML = `<div style="text-align:center"><div style="animation:pulse 1s infinite">${paw('#ff3b30', 72)}</div><div class="bung" style="font-size:28px;margin-top:10px">${text}</div></div>`; ui.appendChild(d); return d; }
 
 // ---------- música sí/no ----------
 const musicLabel = () => (S.settings.music > 0 ? '♪ MÚSICA: SÍ' : '♪ MÚSICA: NO');
@@ -134,16 +135,16 @@ document.addEventListener('click', (e) => { if (e.target.closest('[data-music]')
 // ---------- pantallas ----------
 function showBoot() {
   app.view = 'boot';
-  screen(`<div class="shade"></div><div class="logo"><div class="row"><div class="paw" style="transform:rotate(-12deg)">${paw('#ff4f9a', 90)}</div><div class="bung big w">PETS</div><div class="bung pink w">KARTS</div></div><div class="bung" style="margin-top:10px;font-size:clamp(14px,1.8vw,24px);letter-spacing:6px;text-shadow:0 3px 0 #1b1035">¡LA CARRERA MÁS PELUDA!</div></div>
+  screen(`<div class="shade"></div><div class="logo"><div class="row"><div class="paw" style="transform:rotate(-12deg)">${paw('#ff3b30', 90)}</div><div class="bung big w">PETS</div><div class="bung pink w">KARTS</div></div><div class="bung" style="margin-top:10px;font-size:clamp(14px,1.8vw,24px);letter-spacing:6px;text-shadow:0 3px 0 #0b0f17">GRAN PREMIO DE MASCOTAS</div></div>
   <div class="press">${isTouch ? 'TOCA PARA EMPEZAR' : 'PRESIONA CUALQUIER TECLA'}</div>`);
   const go = () => { removeEventListener('keydown', go); removeEventListener('pointerdown', go); audio.init(); audio.setVolumes(S.settings.music, S.settings.sfx); audio.playMusic('menu'); audio.sfx('select'); showTitle(); };
   setTimeout(() => { addEventListener('keydown', go); addEventListener('pointerdown', go); }, 200);
 }
 function showTitle() {
   app.view = 'title'; app.mode = 'menu'; audio.playMusic('menu');
-  screen(`<div class="shade"></div><div class="logo"><div class="row"><div class="paw" style="transform:rotate(-12deg)">${paw('#ff4f9a', 90)}</div><div class="bung big w">PETS</div><div class="bung pink w">KARTS</div></div><div class="bung" style="margin-top:10px;font-size:clamp(14px,1.8vw,24px);letter-spacing:6px;text-shadow:0 3px 0 #1b1035">¡LA CARRERA MÁS PELUDA!</div></div>
+  screen(`<div class="shade"></div><div class="logo"><div class="row"><div class="paw" style="transform:rotate(-12deg)">${paw('#ff3b30', 90)}</div><div class="bung big w">PETS</div><div class="bung pink w">KARTS</div></div><div class="bung" style="margin-top:10px;font-size:clamp(14px,1.8vw,24px);letter-spacing:6px;text-shadow:0 3px 0 #0b0f17">GRAN PREMIO DE MASCOTAS</div></div>
   <div class="hrow" style="position:absolute;right:max(14px,env(safe-area-inset-right));top:max(12px,env(safe-area-inset-top));justify-content:flex-end">${musicBtn()}${chipsHtml()}</div>
-  <div class="menu"><button class="btn primary" id="adv" data-sfx>MODO AVENTURA</button><button class="btn" id="free" data-sfx>CARRERA LIBRE</button><button class="btn" id="gar" data-sfx>GARAJE</button><button class="btn" id="opt" data-sfx>OPCIONES</button><button class="btn" id="onl" data-sfx>ONLINE <span class="pill" style="background:#19d3c5;color:#1b1035;margin-left:6px">PRONTO</span></button></div>`);
+  <div class="menu"><button class="btn primary" id="adv" data-sfx>MODO AVENTURA</button><button class="btn" id="free" data-sfx>CARRERA LIBRE</button><button class="btn" id="gar" data-sfx>GARAJE</button><button class="btn" id="opt" data-sfx>OPCIONES</button><button class="btn" id="onl" data-sfx>ONLINE <span class="pill" style="background:#19d3c5;color:#0b0f17;margin-left:6px">PRONTO</span></button></div>`);
   on('#adv', () => { audio.sfx('select'); showMap(); }); on('#free', () => { audio.sfx('select'); showSelect(() => showTrackPick()); }); on('#gar', () => { audio.sfx('select'); showGarage(); }); on('#opt', () => { audio.sfx('select'); showOptions(); });
   on('#onl', () => { audio.sfx('wrong'); toast('El multijugador online llega en la próxima actualización'); });
   ui.querySelector('#adv').focus();
@@ -153,12 +154,12 @@ function showMap() {
   const rows = D.CUPS.map(c => { const open = D.cupUnlocked(c.id); const trks = D.TRACKS.filter(t => t.cup === c.id); const got = trks.reduce((a, t) => a + (S.stars[t.id] || 0), 0);
     return `<div class="cuprow"><button class="cupc dark" data-cup="${c.id}" style="border-color:${c.col};${open ? '' : 'opacity:.75'}" ${open ? '' : 'disabled'} data-sfx>
       <span class="bung" style="font-size:19px;color:${c.col};line-height:1.1">${c.name}</span>
-      <span style="font-weight:900;font-size:14px">${got}/${trks.length * 3} <span style="color:#ffd23f">★</span> ${S.cupsWon[c.id] ? '· ' + trophy(18) : ''}</span>
-      <span style="font-weight:800;font-size:12.5px;color:#d9ccff">Premio: ${c.prize}</span>
-      ${open ? `<span class="btn primary" style="padding:8px 12px;font-size:14px;text-align:center;margin-top:6px">JUGAR COPA</span>` : `<span style="display:flex;align-items:center;gap:6px;font-weight:900;color:#ffd23f">${lock(22)} ${c.stars} ★</span>`}</button>
-      ${trks.map(t => `<div class="trk ${open ? '' : 'locked'}"><img src="./thumbs/${t.id}.jpg" alt="" loading="lazy"><div class="cap"><span class="bung" style="font-size:17px">${t.name}</span>${open ? `<span style="display:flex;gap:2px">${[0, 1, 2].map(i => star(i < (S.stars[t.id] || 0) ? '#ffd23f' : 'rgba(255,255,255,.25)', 20)).join('')}</span>` : ''}</div>${open ? '' : `<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:8px;padding-bottom:26px">${lock(36)}<span class="bung" style="color:#ffd23f">${c.stars} ★</span></div>`}</div>`).join('')}</div>`; }).join('');
-  screen(`<div style="position:absolute;inset:0;background:rgba(27,16,53,.55);backdrop-filter:blur(6px)"></div><div class="layout">
-  <header><span class="bung outline title" style="color:#ffd23f">MODO AVENTURA</span><div class="hrow">${musicBtn()}${chipsHtml()}</div></header>
+      <span style="font-weight:900;font-size:14px">${got}/${trks.length * 3} <span style="color:#ffb81c">★</span> ${S.cupsWon[c.id] ? '· ' + trophy(18) : ''}</span>
+      <span style="font-weight:800;font-size:12.5px;color:#aab4c8">Premio: ${c.prize}</span>
+      ${open ? `<span class="btn primary" style="padding:8px 12px;font-size:14px;text-align:center;margin-top:6px">JUGAR COPA</span>` : `<span style="display:flex;align-items:center;gap:6px;font-weight:900;color:#ffb81c">${lock(22)} ${c.stars} ★</span>`}</button>
+      ${trks.map(t => `<div class="trk ${open ? '' : 'locked'}"><img src="./thumbs/${t.id}.jpg" alt="" loading="lazy"><div class="cap"><span class="bung" style="font-size:17px">${t.name}</span>${open ? `<span style="display:flex;gap:2px">${[0, 1, 2].map(i => star(i < (S.stars[t.id] || 0) ? '#ffb81c' : 'rgba(255,255,255,.25)', 20)).join('')}</span>` : ''}</div>${open ? '' : `<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:8px;padding-bottom:26px">${lock(36)}<span class="bung" style="color:#ffb81c">${c.stars} ★</span></div>`}</div>`).join('')}</div>`; }).join('');
+  screen(`<div style="position:absolute;inset:0;background:rgba(11,15,23,.55);backdrop-filter:blur(6px)"></div><div class="layout">
+  <header><span class="bung outline title" style="color:#ffb81c">MODO AVENTURA</span><div class="hrow">${musicBtn()}${chipsHtml()}</div></header>
   <div class="sub">Gana estrellas en cada pista (3 por ganar, 2 por podio, 1 por quedar entre los 5 primeros) para abrir nuevas copas, karts y pilotos.</div>
   <main>${rows}</main><footer><button class="btn" id="bk" data-sfx>← VOLVER</button></footer></div>`);
   on('#bk', () => { audio.sfx('back'); showTitle(); });
@@ -168,14 +169,14 @@ function showSelect(next) {
   app.view = 'select'; let sel = D.charUnlocked(S.char) ? S.char : 'luna'; let body = D.kartUnlocked(D.KARTS.find(k => k.id === S.kart)) ? S.kart : 'classic';
   if (!studio) studio = buildStudio(); studio.offset = innerWidth > 900 ? [0.22, 0.12] : [0, 0.2]; studio.set(sel, body);
   const render = () => {
-    const c = D.CHARS[sel]; const st = D.finalStats(sel, body); const lab = [['Velocidad', st.vel, '#ff4f9a'], ['Aceleración', st.acc, '#ffd23f'], ['Manejo', st.man, '#3ad6ff'], ['Peso', st.peso, '#b388ff']];
+    const c = D.CHARS[sel]; const st = D.finalStats(sel, body); const lab = [['Velocidad', st.vel, '#ff3b30'], ['Aceleración', st.acc, '#ffb81c'], ['Manejo', st.man, '#3ad6ff'], ['Peso', st.peso, '#b388ff']];
     const statsHtml = lab.map(([n, v, col]) => `<div class="stat"><b>${n}</b><div class="bar"><i style="width:${Math.max(6, Math.min(100, v * 20))}%;background:${col}"></i></div></div>`).join('');
-    screen(`<div class="layout"><header><span class="bung outline title" style="color:#ffd23f">ELIGE TU PILOTO</span><div class="hrow">${musicBtn()}${chipsHtml()}</div></header>
-    <main><div class="selmain"><div class="chargrid">${D.CHAR_ORDER.map(id => { const ch = D.CHARS[id]; const open = D.charUnlocked(id); return `<button class="card ${id === sel ? 'sel' : ''} ${open ? '' : 'locked'}" data-c="${id}" style="background:linear-gradient(170deg,${hex(ch.kart[0])} 0%,#1b1035 105%)" data-sfx><img src="${portrait(id)}" alt=""><div class="cap">${open ? `<div class="bung" style="font-size:14px;line-height:1.1">${ch.name}</div><div style="font-weight:800;font-size:11px;color:#d9ccff">${ch.breed}</div>` : `<div style="font-weight:900;font-size:11px;color:#ffd23f">${D.CHAR_UNLOCK[id].text}</div>`}</div>${open ? '' : `<div class="lockov" style="background:rgba(15,8,35,.45)">${lock(30)}</div>`}</button>`; }).join('')}</div>
-    <div class="info-desk dark"><div style="display:flex;align-items:center;justify-content:space-between;gap:8px"><span class="bung" style="font-size:34px">${c.name}</span><span class="pill" style="background:#ff4f9a">${c.vibe}</span></div>
-      <div style="font-weight:900;font-size:16px;color:#ffd6ea;margin-bottom:10px">${c.breed} · Kart ${D.KARTS.find(k => k.id === body).name}</div>${statsHtml}
+    screen(`<div class="layout"><header><span class="bung outline title" style="color:#ffb81c">ELIGE TU PILOTO</span><div class="hrow">${musicBtn()}${chipsHtml()}</div></header>
+    <main><div class="selmain"><div class="chargrid">${D.CHAR_ORDER.map(id => { const ch = D.CHARS[id]; const open = D.charUnlocked(id); return `<button class="card ${id === sel ? 'sel' : ''} ${open ? '' : 'locked'}" data-c="${id}" style="background:linear-gradient(170deg,${hex(ch.kart[0])} 0%,#0b0f17 105%)" data-sfx><img src="${portrait(id)}" alt=""><div class="cap">${open ? `<div class="bung" style="font-size:14px;line-height:1.1">${ch.name}</div><div style="font-weight:800;font-size:11px;color:#aab4c8">${ch.breed}</div>` : `<div style="font-weight:900;font-size:11px;color:#ffb81c">${D.CHAR_UNLOCK[id].text}</div>`}</div>${open ? '' : `<div class="lockov" style="background:rgba(6,8,12,.45)">${lock(30)}</div>`}</button>`; }).join('')}</div>
+    <div class="info-desk dark"><div style="display:flex;align-items:center;justify-content:space-between;gap:8px"><span class="bung" style="font-size:34px">${c.name}</span><span class="pill" style="background:#ff3b30">${c.vibe}</span></div>
+      <div style="font-weight:900;font-size:16px;color:#e8edf5;margin-bottom:10px">${c.breed} · Kart ${D.KARTS.find(k => k.id === body).name}</div>${statsHtml}
       <div style="display:flex;gap:10px;margin-top:14px"><button class="btn" data-bk data-sfx>←</button><button class="btn primary" data-ok style="flex:1" data-sfx>¡LISTO!</button></div></div></div></main>
-    <footer><div class="info-mob dark"><img src="${portrait(sel)}" alt="" style="width:52px;height:52px;border-radius:50%;background:${hex(c.kart[0])}"><div style="flex:1;min-width:0"><div class="bung" style="font-size:18px;line-height:1.1">${c.name} <span class="pill" style="background:#ff4f9a;font-family:Nunito;font-size:11px;vertical-align:middle">${c.vibe}</span></div><div style="font-weight:800;font-size:12px;color:#ffd6ea">${c.breed}</div></div><button class="btn" data-bk style="padding:12px 14px" data-sfx>←</button><button class="btn primary" data-ok style="padding:12px 18px" data-sfx>¡LISTO!</button></div></footer></div>`);
+    <footer><div class="info-mob dark"><img src="${portrait(sel)}" alt="" style="width:52px;height:52px;border-radius:50%;background:${hex(c.kart[0])}"><div style="flex:1;min-width:0"><div class="bung" style="font-size:18px;line-height:1.1">${c.name} <span class="pill" style="background:#ff3b30;font-family:'Exo 2';font-size:11px;vertical-align:middle">${c.vibe}</span></div><div style="font-weight:800;font-size:12px;color:#e8edf5">${c.breed}</div></div><button class="btn" data-bk style="padding:12px 14px" data-sfx>←</button><button class="btn primary" data-ok style="padding:12px 18px" data-sfx>¡LISTO!</button></div></footer></div>`);
     on('[data-c]', (el) => { const id = el.dataset.c; if (!D.charUnlocked(id)) { audio.sfx('wrong'); toast(D.CHAR_UNLOCK[id].text + ' para desbloquear'); return; } sel = id; const v = SPECIES_VOICE[id]; audio.voice(v[0], v[1]); studio.set(sel, body); render(); });
     on('[data-bk]', () => { audio.sfx('back'); showTitle(); });
     on('[data-ok]', () => { audio.sfx('select'); S.char = sel; S.kart = body; D.persist(); next(); });
@@ -184,8 +185,8 @@ function showSelect(next) {
 }
 function showTrackPick() {
   app.view = 'tracks'; studio && (studio.offset = [0, 0]);
-  screen(`<div style="position:absolute;inset:0;background:rgba(27,16,53,.6);backdrop-filter:blur(6px)"></div><div class="layout"><header><span class="bung outline title" style="color:#19d3c5">CARRERA LIBRE</span><div class="hrow">${musicBtn()}${chipsHtml()}</div></header>
-  <main><div class="cards" style="grid-template-columns:repeat(auto-fill,minmax(260px,1fr))">${D.TRACKS.map(t => { const open = D.trackUnlocked(t); return `<button class="trk ${open ? '' : 'locked'}" data-t="${t.id}" style="max-width:none" data-sfx><img src="./thumbs/${t.id}.jpg" alt=""><div class="cap"><span class="bung" style="font-size:17px">${t.name}</span><span style="display:flex;gap:2px">${[0, 1, 2].map(i => star(i < (S.stars[t.id] || 0) ? '#ffd23f' : 'rgba(255,255,255,.25)', 18)).join('')}</span></div>${open ? '' : `<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding-bottom:26px">${lock(36)}</div>`}</button>`; }).join('')}</div></main><footer><button class="btn" id="bk" data-sfx>← VOLVER</button></footer></div>`);
+  screen(`<div style="position:absolute;inset:0;background:rgba(11,15,23,.6);backdrop-filter:blur(6px)"></div><div class="layout"><header><span class="bung outline title" style="color:#19d3c5">CARRERA LIBRE</span><div class="hrow">${musicBtn()}${chipsHtml()}</div></header>
+  <main><div class="cards" style="grid-template-columns:repeat(auto-fill,minmax(260px,1fr))">${D.TRACKS.map(t => { const open = D.trackUnlocked(t); return `<button class="trk ${open ? '' : 'locked'}" data-t="${t.id}" style="max-width:none" data-sfx><img src="./thumbs/${t.id}.jpg" alt=""><div class="cap"><span class="bung" style="font-size:17px">${t.name}</span><span style="display:flex;gap:2px">${[0, 1, 2].map(i => star(i < (S.stars[t.id] || 0) ? '#ffb81c' : 'rgba(255,255,255,.25)', 18)).join('')}</span></div>${open ? '' : `<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding-bottom:26px">${lock(36)}</div>`}</button>`; }).join('')}</div></main><footer><button class="btn" id="bk" data-sfx>← VOLVER</button></footer></div>`);
   on('#bk', () => { audio.sfx('back'); showTitle(); });
   on('[data-t]', (el) => { const t = D.TRACKS.find(x => x.id === el.dataset.t); if (!D.trackUnlocked(t)) { audio.sfx('wrong'); toast('Consigue más estrellas en Modo Aventura'); return; } audio.sfx('select'); app.gp = null; startRace(t); });
 }
@@ -197,10 +198,10 @@ function showGarage() {
     <main><div class="dark gpanel">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span class="bung" style="font-size:26px">${k.name}</span>${S.kart === body ? '<span class="pill" style="background:#2fbf71">EQUIPADO</span>' : ''}</div>
       <div style="font-weight:900;font-size:15px;color:#bfefff;margin:2px 0 10px">${k.desc}</div>
-      ${D.UPGRADES.map(u => { const lv = S.upgrades[u.id]; const cost = D.upgradeCost(lv); const max = lv >= 5; return `<div class="stat"><b style="width:80px">${u.name}</b><div style="display:flex;gap:4px;flex:1">${[0, 1, 2, 3, 4].map(i => `<div style="flex:1;height:15px;border-radius:5px;background:${i < lv ? u.col : 'rgba(255,255,255,.14)'};box-shadow:${i < lv ? '0 0 8px ' + u.col : 'none'}"></div>`).join('')}</div><button class="up" data-u="${u.id}" ${max || S.paws < cost ? 'disabled' : ''} style="display:flex;align-items:center;gap:4px;padding:5px 9px;border-radius:12px;background:${max ? '#2fbf71' : '#ffd23f'};color:#1b1035;font-weight:900;font-size:13px;min-width:78px;justify-content:center;opacity:${!max && S.paws < cost ? .5 : 1}" title="${u.desc}" data-sfx>${max ? 'MÁX' : paw('#1b1035', 14) + cost}</button></div>`; }).join('')}
+      ${D.UPGRADES.map(u => { const lv = S.upgrades[u.id]; const cost = D.upgradeCost(lv); const max = lv >= 5; return `<div class="stat"><b style="width:80px">${u.name}</b><div style="display:flex;gap:4px;flex:1">${[0, 1, 2, 3, 4].map(i => `<div style="flex:1;height:15px;border-radius:5px;background:${i < lv ? u.col : 'rgba(255,255,255,.14)'};box-shadow:${i < lv ? '0 0 8px ' + u.col : 'none'}"></div>`).join('')}</div><button class="up" data-u="${u.id}" ${max || S.paws < cost ? 'disabled' : ''} style="display:flex;align-items:center;gap:4px;padding:5px 9px;border-radius:12px;background:${max ? '#2fbf71' : '#ffb81c'};color:#0b0f17;font-weight:900;font-size:13px;min-width:78px;justify-content:center;opacity:${!max && S.paws < cost ? .5 : 1}" title="${u.desc}" data-sfx>${max ? 'MÁX' : paw('#0b0f17', 14) + cost}</button></div>`; }).join('')}
       <div style="margin-top:10px;padding:10px 12px;border-radius:14px;background:rgba(25,211,197,.15);border:2px dashed #19d3c5;font-weight:900;font-size:14px">Velocidad ${(st.vel).toFixed(1)} · Aceleración ${(st.acc).toFixed(1)} · Turbo +${Math.round((st.turbo - 1) * 100)}%</div>
       ${D.kartUnlocked(k) && S.kart !== body ? '<button class="btn teal" id="eq" style="width:100%;margin-top:12px" data-sfx>EQUIPAR</button>' : ''}</div></main>
-    <footer class="gfoot"><button class="btn" id="bk" data-sfx>← VOLVER</button><div class="kartrow">${D.KARTS.map(x => { const open = D.kartUnlocked(x); return `<button class="card ${x.id === body ? 'sel' : ''}" data-k="${x.id}" style="background:${open ? 'linear-gradient(170deg,#1f6f8b,#10233f)' : 'linear-gradient(170deg,#2a2440,#120a22)'}" data-sfx><img src="${kartIcon(x.id, !open)}" alt="" style="position:absolute;left:50%;top:-8%;transform:translateX(-50%);width:88%"><div class="cap"><div class="bung" style="font-size:13px">${x.name}</div><div style="font-weight:900;font-size:11px;color:${open ? '#9ff2e9' : '#ffd23f'}">${open ? (S.kart === x.id ? 'Equipado' : 'Desbloqueado') : x.unlock.text}</div></div>${open ? '' : `<div style="position:absolute;left:50%;top:28%;transform:translateX(-50%)">${lock(34)}</div>`}</button>`; }).join('')}</div></footer></div>`);
+    <footer class="gfoot"><button class="btn" id="bk" data-sfx>← VOLVER</button><div class="kartrow">${D.KARTS.map(x => { const open = D.kartUnlocked(x); return `<button class="card ${x.id === body ? 'sel' : ''}" data-k="${x.id}" style="background:${open ? 'linear-gradient(170deg,#1f6f8b,#10233f)' : 'linear-gradient(170deg,#2a2440,#120a22)'}" data-sfx><img src="${kartIcon(x.id, !open)}" alt="" style="position:absolute;left:50%;top:-8%;transform:translateX(-50%);width:88%"><div class="cap"><div class="bung" style="font-size:13px">${x.name}</div><div style="font-weight:900;font-size:11px;color:${open ? '#9ff2e9' : '#ffb81c'}">${open ? (S.kart === x.id ? 'Equipado' : 'Desbloqueado') : x.unlock.text}</div></div>${open ? '' : `<div style="position:absolute;left:50%;top:28%;transform:translateX(-50%)">${lock(34)}</div>`}</button>`; }).join('')}</div></footer></div>`);
     on('[data-k]', (el) => { body = el.dataset.k; audio.sfx('click'); studio.set(S.char, body); render(); });
     on('#eq', () => { S.kart = body; D.persist(); audio.sfx('buy'); render(); });
     on('[data-u]', (el) => { const id = el.dataset.u; const cost = D.upgradeCost(S.upgrades[id]); if (S.paws < cost || S.upgrades[id] >= 5) { audio.sfx('wrong'); return; } S.paws -= cost; S.upgrades[id]++; D.persist(); audio.sfx('buy'); render(); });
@@ -210,12 +211,12 @@ function showGarage() {
 }
 function showOptions() {
   app.view = 'options';
-  screen(`<div class="modal"><div class="dark" style="width:min(560px,92vw);padding:24px 28px"><div class="bung" style="font-size:32px;color:#ffd23f;margin-bottom:10px">OPCIONES</div>
+  screen(`<div class="modal"><div class="dark" style="width:min(560px,92vw);padding:24px 28px"><div class="bung" style="font-size:32px;color:#ffb81c;margin-bottom:10px">OPCIONES</div>
     <div class="stat"><b>Música</b>${musicBtn()}</div>
     <label class="stat"><b>Volumen música</b><input class="slider" type="range" min="0" max="1" step="0.05" value="${S.settings.music}" id="mu"></label>
     <label class="stat"><b>Efectos</b><input class="slider" type="range" min="0" max="1" step="0.05" value="${S.settings.sfx}" id="fx"></label>
     <div class="stat"><b>Gráficos</b><button class="btn ${quality === 'alta' ? 'primary' : ''}" data-q="alta" style="padding:8px 14px" data-sfx>ALTA</button><button class="btn ${quality === 'baja' ? 'primary' : ''}" data-q="baja" style="padding:8px 14px" data-sfx>RÁPIDA</button></div>
-    <div style="margin-top:14px;font-weight:900;font-size:14.5px;line-height:1.7;color:#e6dcff"><div class="bung" style="font-size:18px;color:#fff">CONTROLES</div>
+    <div style="margin-top:14px;font-weight:900;font-size:14.5px;line-height:1.7;color:#c9d2e0"><div class="bung" style="font-size:18px;color:#fff">CONTROLES</div>
       Flechas o WASD: manejar · Espacio o Shift: saltar y derrapar (mantén para cargar el mini-turbo) · E, X o Enter: usar premio · Esc o P: pausa · M: silenciar música<br>Control: stick para girar, A o RT acelera, LB/RB derrape, B o X premio. En celular aparecen botones en pantalla.<br>Truco: acelera justo cuando dice "1" para una salida turbo.</div>
     <div style="display:flex;gap:10px;margin-top:16px"><button class="btn primary" id="ok" data-sfx>LISTO</button><button class="btn" id="reset" data-sfx style="margin-left:auto;font-size:13px">BORRAR PROGRESO</button></div></div></div>`);
   ui.querySelector('#mu').addEventListener('input', (e) => { S.settings.music = +e.target.value; audio.setVolumes(S.settings.music, S.settings.sfx); D.persist(); });
@@ -247,11 +248,11 @@ function buildHud() {
   const r = app.race;
   screen(`<div id="hud">
     <div class="itembox glass" id="hItem"><span class="pill" id="hItemN" style="display:none"></span></div>
-    <div class="coins glass">${paw('#ffc93c', 26)}<span class="bung" id="hCoins" style="font-size:24px;-webkit-text-stroke:2px #1b1035;paint-order:stroke fill;text-shadow:0 3px 0 #1b1035">×00</span></div>
+    <div class="coins glass">${paw('#ffc93c', 26)}<span class="bung" id="hCoins" style="font-size:24px;-webkit-text-stroke:2px #0b0f17;paint-order:stroke fill;text-shadow:0 3px 0 #0b0f17">×00</span></div>
     <div class="rank" id="hRank"></div>
-    <div class="lapt"><div class="bung outline" style="font-size:clamp(24px,3vw,40px)" id="hLap">VUELTA 1/3</div><div class="bung" id="hTime" style="font-size:clamp(16px,1.8vw,26px);margin-top:2px;text-shadow:0 3px 0 #1b1035">0:00.00</div><div style="font-weight:900;font-size:14px;margin-top:4px;text-shadow:0 2px 0 #1b1035">${app.track.name}</div></div>
+    <div class="lapt"><div class="bung outline" style="font-size:clamp(24px,3vw,40px)" id="hLap">VUELTA 1/3</div><div class="bung" id="hTime" style="font-size:clamp(16px,1.8vw,26px);margin-top:2px;text-shadow:0 3px 0 #0b0f17">0:00.00</div><div style="font-weight:900;font-size:14px;margin-top:4px;text-shadow:0 2px 0 #0b0f17">${app.track.name}</div></div>
     <div class="mini glass"><canvas id="hMini" width="240" height="240"></canvas></div>
-    <div class="chargebar" id="hCharge" style="opacity:0"><div class="bung" style="font-size:16px;letter-spacing:2px;text-shadow:0 2px 0 #1b1035">MINI-TURBO</div><div class="bar"><i id="hChargeI" style="width:0%"></i></div></div>
+    <div class="chargebar" id="hCharge" style="opacity:0"><div class="bung" style="font-size:16px;letter-spacing:2px;text-shadow:0 2px 0 #0b0f17">MINI-TURBO</div><div class="bar"><i id="hChargeI" style="width:0%"></i></div></div>
     <div class="place"><div class="bung big p" id="hPlace">12</div><div class="o" id="hPlaceO">º/12</div></div>
     <canvas id="hSpeed" style="position:absolute;inset:0;width:100%;height:100%"></canvas>
     <div class="feed" id="hFeed"></div><div id="hCenter"></div>
@@ -265,10 +266,10 @@ function buildHud() {
   const mp = (p) => [(p.x - mnx) * sc + 20, (p.z - mnz) * sc + 20]; miniBg = { mp };
   const c = document.createElement('canvas'); c.width = c.height = 240; const g = c.getContext('2d'); g.lineJoin = 'round';
   const path = () => { g.beginPath(); td.p.forEach((p, i) => { const [x, y] = mp(p); i ? g.lineTo(x, y) : g.moveTo(x, y); }); g.closePath(); };
-  path(); g.strokeStyle = 'rgba(27,16,53,.55)'; g.lineWidth = 16; g.stroke(); path(); g.strokeStyle = '#fff'; g.lineWidth = 8; g.stroke(); miniBg.c = c;
+  path(); g.strokeStyle = 'rgba(11,15,23,.55)'; g.lineWidth = 16; g.stroke(); path(); g.strokeStyle = '#fff'; g.lineWidth = 8; g.stroke(); miniBg.c = c;
 }
 function center(text, cls = 'big', dur = 1100) { if (!hudEls) return; hudEls.center.innerHTML = `<div class="center bung ${cls} pop">${text}</div>`; clearTimeout(msgTimer); msgTimer = setTimeout(() => { if (hudEls) hudEls.center.innerHTML = ''; }, dur); }
-function feed(text, col = '#ff4f9a') { if (!hudEls) return; const d = document.createElement('div'); d.className = 'dark'; d.style.borderColor = col; d.textContent = text; hudEls.feed.appendChild(d); setTimeout(() => d.remove(), 2800); while (hudEls.feed.children.length > 3) hudEls.feed.firstChild.remove(); }
+function feed(text, col = '#ff3b30') { if (!hudEls) return; const d = document.createElement('div'); d.className = 'dark'; d.style.borderColor = col; d.textContent = text; hudEls.feed.appendChild(d); setTimeout(() => d.remove(), 2800); while (hudEls.feed.children.length > 3) hudEls.feed.firstChild.remove(); }
 let rouletteI = 0, speedLines = [], speedI = 0;
 function drawSpeed(dt, h) {
   const c = hudEls.speed; const W = innerWidth, H = innerHeight; if (c.width !== W) { c.width = W; c.height = H; } const g = c.getContext('2d'); g.clearRect(0, 0, W, H);
@@ -285,7 +286,7 @@ function updateHud(dt) {
   // premio
   const itemKey = h.item === 'roulette' ? 'roulette' : (h.item || '') + h.count + (h.golden ? 'g' : '');
   if (h.item === 'roulette') { rouletteI += dt; if (rouletteI > 0.08) { rouletteI = 0; const ids = Object.keys(ITEM_INFO); const id = ids[(Math.random() * ids.length) | 0]; hudEls.item.querySelector('img')?.remove(); const im = new Image(); im.src = itemIcon(id); hudEls.item.prepend(im); hudEls.itemN.style.display = 'none'; } }
-  else if (itemKey !== lastHud.item) { hudEls.item.querySelectorAll('img,.cnt').forEach(e => e.remove()); if (h.item) { const im = new Image(); im.src = itemIcon(h.item); hudEls.item.prepend(im); hudEls.itemN.style.display = ''; hudEls.itemN.textContent = ITEM_INFO[h.item].name.toUpperCase(); hudEls.itemN.style.background = ITEM_INFO[h.item].col; if (h.count > 1) { const c = document.createElement('div'); c.className = 'cnt'; c.textContent = h.count; hudEls.item.appendChild(c); } } else if (h.golden) { const im = new Image(); im.src = itemIcon('dorada'); im.style.opacity = '.6'; hudEls.item.prepend(im); hudEls.itemN.style.display = ''; hudEls.itemN.textContent = '¡TURBO ILIMITADO!'; hudEls.itemN.style.background = '#ffb21f'; } else hudEls.itemN.style.display = 'none'; }
+  else if (itemKey !== lastHud.item) { hudEls.item.querySelectorAll('img,.cnt').forEach(e => e.remove()); if (h.item) { const im = new Image(); im.src = itemIcon(h.item); hudEls.item.prepend(im); hudEls.itemN.style.display = ''; hudEls.itemN.textContent = ITEM_INFO[h.item].name.toUpperCase(); hudEls.itemN.style.background = ITEM_INFO[h.item].col; if (h.count > 1) { const c = document.createElement('div'); c.className = 'cnt'; c.textContent = h.count; hudEls.item.appendChild(c); } } else if (h.golden) { const im = new Image(); im.src = itemIcon('dorada'); im.style.opacity = '.6'; hudEls.item.prepend(im); hudEls.itemN.style.display = ''; hudEls.itemN.textContent = '¡TURBO ILIMITADO!'; hudEls.itemN.style.background = '#ff8a00'; } else hudEls.itemN.style.display = 'none'; }
   lastHud = { coins: h.coins, lap, place: h.place, item: itemKey };
   // mini-turbo
   hudEls.charge.style.opacity = h.drift >= 0 ? 1 : 0; if (h.drift >= 0) { const pct = Math.min(100, h.charge / 3 * 100); hudEls.chargeI.style.width = pct + '%'; hudEls.chargeI.style.background = ['#ffffff', '#3ab4ff', '#ff8a1f', '#ff4fd0'][h.drift]; }
@@ -295,17 +296,17 @@ function updateHud(dt) {
   const g = hudEls.mini.getContext('2d'); g.clearRect(0, 0, 240, 240); g.drawImage(miniBg.c, 0, 0); for (const k of [...r.karts].reverse()) { const [x, y] = miniBg.mp(k.pos); g.beginPath(); g.arc(x, y, k.isPlayer ? 8 : 5.5, 0, 7); g.fillStyle = hex(D.CHARS[k.id].kart[0]); g.fill(); g.lineWidth = k.isPlayer ? 3 : 2; g.strokeStyle = '#fff'; g.stroke(); }
   // eventos
   for (const e of r.events) {
-    if (e.type === 'count') center(String(e.n), 'big', 900);
-    else if (e.type === 'go') center('¡YA!', 'pink', 900);
+    if (e.type === 'count') center(String(e.n), 'pink', 900);
+    else if (e.type === 'go') center('¡YA!', 'big', 900);
     else if (e.type === 'msg') center(e.text, 'big', 1400);
     else if (e.type === 'feed') feed(e.text);
-    else if (e.type === 'finish') { center(e.place <= 3 ? '¡META!' : 'META', e.place === 1 ? 'big' : 'pink', 3500); if (hudEls.charge) hudEls.charge.style.opacity = 0; }
+    else if (e.type === 'finish') { const ord = `${e.place}º LUGAR`; hudEls.center.innerHTML = `<div class="center pop" style="display:flex;flex-direction:column;align-items:center;gap:0"><div class="bung big" style="font-size:clamp(70px,13vw,190px);line-height:1">FIN</div><div class="bung ${e.place <= 3 ? 'big' : 'pink'}" style="font-size:clamp(34px,5.5vw,84px);line-height:1.1">${ord}</div></div>`; clearTimeout(msgTimer); if (hudEls.charge) hudEls.charge.style.opacity = 0; }
     else if (e.type === 'results') showResults();
   }
 }
 function togglePause() {
   const r = app.race; if (!r || r.state === 'finished') return; r.paused = !r.paused;
-  if (r.paused) { audio.sfx('back'); audio.updateEngine(0, false, false, false); const d = document.createElement('div'); d.className = 'scr modal'; d.id = 'pauseM'; d.innerHTML = `<div class="dark" style="padding:26px 30px;display:flex;flex-direction:column;gap:12px;min-width:280px;text-align:center"><div class="bung" style="font-size:36px;color:#ffd23f">PAUSA</div><button class="btn primary" id="pc">CONTINUAR</button><button class="btn" id="pr">REINICIAR</button><button class="btn" id="pq">SALIR AL MENÚ</button></div>`; ui.appendChild(d);
+  if (r.paused) { audio.sfx('back'); audio.updateEngine(0, false, false, false); const d = document.createElement('div'); d.className = 'scr modal'; d.id = 'pauseM'; d.innerHTML = `<div class="dark" style="padding:26px 30px;display:flex;flex-direction:column;gap:12px;min-width:280px;text-align:center"><div class="bung" style="font-size:36px;color:#ffb81c">PAUSA</div><button class="btn primary" id="pc">CONTINUAR</button><button class="btn" id="pr">REINICIAR</button><button class="btn" id="pq">SALIR AL MENÚ</button></div>`; ui.appendChild(d);
     d.querySelector('#pc').onclick = () => togglePause(); d.querySelector('#pr').onclick = () => { d.remove(); r.paused = false; startRace(app.track); }; d.querySelector('#pq').onclick = () => { d.remove(); exitRace(); }; d.querySelector('#pc').focus(); }
   else { audio.sfx('select'); document.getElementById('pauseM')?.remove(); }
 }
@@ -319,12 +320,12 @@ function showResults() {
   const gp = app.gp; if (gp) { res.list.forEach(x => gp.points[x.id] = (gp.points[x.id] || 0) + D.POINTS[x.place - 1]); gp.history.push(me.place); }
   const after = snapshotUnlocks(); const newOnes = after.filter(x => !before.includes(x));
   audio.playMusic('menu');
-  screen(`<div style="position:absolute;inset:0;background:rgba(27,16,53,.55)"></div><div class="layout" style="align-items:center">
-  <header style="flex-direction:column;justify-content:center"><div class="bung ${me.place <= 3 ? 'big' : 'pink'}" style="font-size:clamp(40px,6vw,90px);line-height:1">${me.place === 1 ? '¡GANASTE!' : me.place <= 3 ? '¡PODIO!' : me.place + 'º LUGAR'}</div>
-  <div class="hrow" style="justify-content:center"><div class="chip dark">${[0, 1, 2].map(i => star(i < stars ? '#ffd23f' : 'rgba(255,255,255,.25)', 24)).join('')}<span style="margin-left:4px">${stars > prevStars ? '¡NUEVO RÉCORD!' : t.name}</span></div><div class="chip dark">${paw('#ffc93c', 22)}<span>+${paws}</span></div></div></header>
+  screen(`<div style="position:absolute;inset:0;background:rgba(11,15,23,.55)"></div><div class="layout" style="align-items:center">
+  <header style="flex-direction:column;justify-content:center"><div class="bung ${me.place <= 3 ? 'big' : 'pink'}" style="font-size:clamp(40px,6vw,90px);line-height:1">${me.place === 1 ? 'FIN · ¡1º LUGAR!' : 'FIN · ' + me.place + 'º LUGAR'}</div>
+  <div class="hrow" style="justify-content:center"><div class="chip dark">${[0, 1, 2].map(i => star(i < stars ? '#ffb81c' : 'rgba(255,255,255,.25)', 24)).join('')}<span style="margin-left:4px">${stars > prevStars ? '¡NUEVO RÉCORD!' : t.name}</span></div><div class="chip dark">${paw('#ffc93c', 22)}<span>+${paws}</span></div></div></header>
   <main style="width:min(720px,100%)"><div class="dark res" style="width:100%">${res.list.map(x => `<div class="r ${x.isPlayer ? 'me' : ''}"><span class="bung" style="width:30px">${x.place}</span><img src="${portrait(x.id)}" style="background:${hex(D.CHARS[x.id].kart[0])}" alt=""><span style="flex:1">${D.CHARS[x.id].name}</span><span style="opacity:.85">${x.time != null ? fmtT(x.time) : ''}</span>${gp ? `<span class="bung" style="width:64px;text-align:right">+${D.POINTS[x.place - 1]}</span>` : ''}</div>`).join('')}</div></main>
   <footer style="justify-content:center">${gp ? `<button class="btn primary" id="nx">${gp.i < gp.tracks.length - 1 ? 'SIGUIENTE PISTA' : 'VER RESULTADOS DE LA COPA'}</button>` : `<button class="btn primary" id="again">REVANCHA</button><button class="btn" id="menu">MENÚ</button>`}</footer></div>`);
-  for (const n of newOnes) setTimeout(() => { audio.sfx('unlock'); toast('¡Desbloqueaste ' + n + '!', '#ffd23f'); }, 600);
+  for (const n of newOnes) setTimeout(() => { audio.sfx('unlock'); toast('¡Desbloqueaste ' + n + '!', '#ffb81c'); }, 600);
   if (me.place <= 3) audio.voice(...SPECIES_VOICE[S.char]);
   on('#again', () => { audio.sfx('select'); startRace(t); }); on('#menu', () => { audio.sfx('back'); exitRace(); });
   on('#nx', () => { audio.sfx('select'); gp.i++; if (gp.i < gp.tracks.length) startRace(gp.tracks[gp.i]); else showCupEnd(); });
@@ -337,11 +338,11 @@ function showCupEnd() {
   const before = snapshotUnlocks(); if (myRank <= 3) S.cupsWon[gp.cup] = true; S.paws += [300, 200, 120][myRank - 1] || 0; D.persist(); const newOnes = snapshotUnlocks().filter(x => !before.includes(x));
   audio.playMusic('menu'); audio.sfx(myRank <= 3 ? 'finish' : 'lap');
   const top = table.slice(0, 3); const pod = [1, 0, 2].map(i => top[i]).filter(Boolean);
-  screen(`<div style="position:absolute;inset:0;background:radial-gradient(1000px 600px at 50% 20%,#4a2a8a,#1b1035)"></div>
+  screen(`<div style="position:absolute;inset:0;background:radial-gradient(1000px 600px at 50% 20%,#4a2a8a,#0b0f17)"></div>
   <div style="position:absolute;left:0;right:0;top:3vh;text-align:center"><div class="bung big" style="font-size:clamp(36px,5vw,80px)">${myRank <= 3 ? '¡' + cup.name.toUpperCase() + '!' : cup.name.toUpperCase()}</div><div class="sub" style="margin-top:6px">${myRank === 1 ? '¡Campeona de la copa!' : myRank <= 3 ? 'Terminaste en el podio · Premio: ' + cup.prize : `Quedaste en el lugar ${myRank}. Termina en el podio para ganar la copa.`}</div></div>
-  <div style="position:absolute;left:50%;transform:translateX(-50%);top:clamp(140px,22vh,220px);display:flex;align-items:flex-end;gap:clamp(8px,2vw,24px)">${pod.map(([id, pts]) => { const rank = table.findIndex(x => x[0] === id) + 1; const h = [0, 200, 150, 110][rank]; return `<div style="display:flex;flex-direction:column;align-items:center;width:clamp(110px,14vw,200px)">${rank === 1 ? trophy(80) : ''}<img src="${portrait(id)}" style="width:100%;" alt=""><div style="width:100%;height:${h}px;border-radius:16px 16px 0 0;background:${['', '#ffc93c', '#cfd6e6', '#ff9a5a'][rank]};border:4px solid #1b1035;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#1b1035"><span class="bung" style="font-size:48px">${rank}</span><span style="font-weight:900">${D.CHARS[id].name} · ${pts}</span></div></div>`; }).join('')}</div>
+  <div style="position:absolute;left:50%;transform:translateX(-50%);top:clamp(140px,22vh,220px);display:flex;align-items:flex-end;gap:clamp(8px,2vw,24px)">${pod.map(([id, pts]) => { const rank = table.findIndex(x => x[0] === id) + 1; const h = [0, 200, 150, 110][rank]; return `<div style="display:flex;flex-direction:column;align-items:center;width:clamp(110px,14vw,200px)">${rank === 1 ? trophy(80) : ''}<img src="${portrait(id)}" style="width:100%;" alt=""><div style="width:100%;height:${h}px;border-radius:16px 16px 0 0;background:${['', '#ffc93c', '#cfd6e6', '#ff9a5a'][rank]};border:4px solid #0b0f17;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#0b0f17"><span class="bung" style="font-size:48px">${rank}</span><span style="font-weight:900">${D.CHARS[id].name} · ${pts}</span></div></div>`; }).join('')}</div>
   <div style="position:absolute;left:0;right:0;bottom:4vh;display:flex;justify-content:center;gap:14px"><button class="btn primary" id="mp">MODO AVENTURA</button><button class="btn" id="mn">MENÚ</button></div>`);
-  for (const n of newOnes) setTimeout(() => { audio.sfx('unlock'); toast('¡Desbloqueaste ' + n + '!', '#ffd23f'); }, 700);
+  for (const n of newOnes) setTimeout(() => { audio.sfx('unlock'); toast('¡Desbloqueaste ' + n + '!', '#ffb81c'); }, 700);
   app.gp = null; on('#mp', () => { audio.sfx('select'); showMap(); }); on('#mn', () => { audio.sfx('back'); showTitle(); });
 }
 
@@ -359,7 +360,7 @@ function frame(now) {
 
 // ---------- arranque ----------
 async function boot() {
-  await Promise.all([document.fonts.load('900 40px Bungee'), document.fonts.load('900 20px Nunito')]).catch(() => {});
+  await Promise.all([document.fonts.load('italic 900 40px "Exo 2"'), document.fonts.load('800 20px "Exo 2"')]).catch(() => {});
   audio.setVolumes(S.settings.music, S.settings.sfx);
   if (params.has('thumb')) return renderThumb(params.get('thumb'));
   const l = loading('Preparando la pista…'); await new Promise(r => setTimeout(r, 30)); buildMenuScene(); l.remove();
