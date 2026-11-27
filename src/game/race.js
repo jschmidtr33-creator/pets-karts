@@ -1,0 +1,327 @@
+// Lógica de carrera: física arcade, IA, premios, trampas, vueltas y efectos.
+import { THREE, makeKart, ROAD_W, glow, rnd } from '../engine/engine.js';
+import { buildWorld } from '../engine/world.js';
+import * as IT from '../engine/items.js';
+import { CHARS, CHAR_ORDER, finalStats } from './data.js';
+import { audio } from '../audio/audio.js';
+
+const V3 = THREE.Vector3; const tmpV = new V3(), tmpV2 = new V3();
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+const wrapA = (a) => { while (a > Math.PI) a -= Math.PI * 2; while (a < -Math.PI) a += Math.PI * 2; return a; };
+const fwd = (h, out = new V3()) => out.set(Math.sin(h), 0, Math.cos(h));
+const LAPS = 3, HALF = ROAD_W / 2, OFF = HALF + 1.9, WALL = HALF + 10;
+
+export const ITEM_INFO = {
+  croqueta: { name: 'Croqueta Turbo', make: IT.croquetaTurbo, col: '#ff7a1a' },
+  triple: { name: 'Triple Croqueta', make: IT.tripleCroqueta, col: '#ffb020' },
+  dorada: { name: 'Croqueta Dorada', make: IT.croquetaDorada, col: '#ffd23f' },
+  hueso: { name: 'Hueso Bumerán', make: IT.boneBoomerang, col: '#1e8fd6' },
+  estambre: { name: 'Bola de Estambre', make: () => IT.yarnBall(), col: '#ff3d7f' },
+  burbuja: { name: 'Escudo Burbuja', make: () => IT.bubbleShield(0.9), col: '#19a89c' },
+  iman: { name: 'Imán de Patitas', make: IT.magnet, col: '#e8242c' },
+  ladrido: { name: 'Súper Ladrido', make: IT.megaphone, col: '#8b5cf6' },
+  lodo: { name: 'Charco de Lodo', make: IT.mudPuddle, col: '#7a5530' },
+  raton: { name: 'Ratón de Cuerda', make: IT.windupMouse, col: '#6f7684' },
+  falsa: { name: 'Caja Falsa', make: IT.fakeBox, col: '#d7263d' },
+  pelos: { name: 'Bola de Pelos', make: IT.hairball, col: '#b08a5a' }
+};
+const DIST = {
+  front: { lodo: 3, falsa: 2, pelos: 2, raton: 1.5, croqueta: 2, hueso: 2, burbuja: 1.5 },
+  mid: { croqueta: 3, triple: 1.5, hueso: 2, estambre: 2, lodo: 1.5, raton: 1.5, burbuja: 1.5, iman: 1.2, pelos: 1, falsa: 1 },
+  back: { triple: 3, dorada: 2, estambre: 3, ladrido: 2, iman: 2, burbuja: 1.5, croqueta: 2 }
+};
+function rollItem(place, n) { const t = DIST[place <= 2 ? 'front' : place <= Math.ceil(n / 2) ? 'mid' : 'back']; const tot = Object.values(t).reduce((a, b) => a + b, 0); let r = Math.random() * tot; for (const k in t) { r -= t[k]; if (r <= 0) return k; } return 'croqueta'; }
+
+// ---------- partículas ----------
+class Particles {
+  constructor(scene, max, mat) {
+    this.max = max; this.list = []; this.mesh = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), mat, max);
+    this.mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(max * 3), 3); this.mesh.frustumCulled = false; this.mesh.count = 0; scene.add(this.mesh);
+    this.m = new THREE.Matrix4(); this.q = new THREE.Quaternion(); this.s = new V3();
+  }
+  emit(pos, vel, life, color, size, grav = 0, drag = 0) { if (this.list.length >= this.max) this.list.shift(); this.list.push({ p: pos.clone(), v: vel.clone(), life, l0: life, c: color, size, grav, drag }); }
+  update(dt) {
+    let n = 0; const keep = [];
+    for (const a of this.list) { a.life -= dt; if (a.life <= 0) continue; a.v.y -= a.grav * dt; if (a.drag) a.v.multiplyScalar(1 - a.drag * dt); a.p.addScaledVector(a.v, dt); const k = a.life / a.l0; const s = a.size * (0.3 + 0.7 * k); this.s.set(s, s, s); this.m.compose(a.p, this.q, this.s); this.mesh.setMatrixAt(n, this.m); this.mesh.setColorAt(n, a.c); n++; keep.push(a); }
+    this.list = keep; this.mesh.count = n; this.mesh.instanceMatrix.needsUpdate = true; if (this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true;
+  }
+}
+
+// ---------- muestreo de la pista ----------
+class TrackData {
+  constructor(curve) {
+    this.N = 1600; this.L = curve.getLength(); this.p = []; this.t = []; this.n = [];
+    for (let i = 0; i < this.N; i++) { const u = i / this.N; const p = curve.getPointAt(u), t = curve.getTangentAt(u); this.p.push(p); this.t.push(t); this.n.push(new V3(-t.z, 0, t.x).normalize()); }
+    this.perUnit = this.N / this.L;
+  }
+  nearest(pos, hint = -1) {
+    let best = 1e18, bi = 0; const N = this.N;
+    if (hint < 0) { for (let i = 0; i < N; i += 2) { const d = this.p[i].distanceToSquared(pos); if (d < best) { best = d; bi = i; } } hint = bi; best = 1e18; }
+    for (let k = -50; k <= 50; k++) { const i = (hint + k + N) % N; const dx = this.p[i].x - pos.x, dz = this.p[i].z - pos.z; const d = dx * dx + dz * dz; if (d < best) { best = d; bi = i; } }
+    const lat = (pos.x - this.p[bi].x) * this.n[bi].x + (pos.z - this.p[bi].z) * this.n[bi].z;
+    return { idx: bi, lat };
+  }
+  at(i) { i = ((i % this.N) + this.N) % this.N; return i; }
+  place(u, lat) { const i = this.at(Math.round(u * this.N)); return this.p[i].clone().addScaledVector(this.n[i], lat); }
+  heading(i) { const t = this.t[this.at(i)]; return Math.atan2(t.x, t.z); }
+}
+
+export class Race {
+  constructor({ renderer, scene, track, playerChar, playerKart, upgrades, quality = 'alta', rivals }) {
+    this.renderer = renderer; this.scene = scene; this.trackDef = track; this.time = 0; this.state = 'intro'; this.countdown = 4.2; this.paused = false;
+    const curve2 = new THREE.CatmullRomCurve3(track.pts.map(([x, z]) => new V3(x * 1.6, 0, z * 1.6)), true, 'centripetal');
+    this.world = buildWorld(scene, renderer, { theme: track.theme, curve: curve2, treeCount: quality === 'baja' ? 300 : 600, shadowSize: quality === 'baja' ? 1024 : 2048, banners: [0.2, 0.45, 0.72], ads: [0.045, 0.13, 0.25, 0.47, 0.62, 0.88, 0.955] });
+    this.curve = curve2; this.td = new TrackData(curve2);
+    this.glowP = new Particles(scene, 900, new THREE.MeshBasicMaterial({ toneMapped: false }));
+    this.solidP = new Particles(scene, 500, new THREE.MeshStandardMaterial({ roughness: 0.6 }));
+    this.karts = []; this.objects = []; this.boxes = []; this.coins = []; this.pads = []; this.hazards = []; this.projectiles = []; this.waves = []; this.events = [];
+    // parrilla de salida
+    const ids = [playerChar, ...(rivals || CHAR_ORDER.filter(c => c !== playerChar))].slice(0, 12);
+    ids.forEach((id, i) => {
+      const isP = i === 0; const row = Math.floor((11 - i) / 2); const lane = ((11 - i) % 2 ? 1 : -1) * 3.6;
+      const body = isP ? playerKart : ['classic', 'classic', 'buggy', 'bolido', 'burbuja', 'lowrider'][(i * 7) % 6];
+      const k = this._makeKart(id, body, isP, isP ? finalStats(id, playerKart, upgrades) : finalStats(id, body, { motor: 1, llantas: 1, turbo: 1, derrape: 1, peso: 1 }));
+      const u = 1 - (row * 7 + 6) / this.td.L; const i0 = this.td.at(Math.round(u * this.td.N));
+      k.pos.copy(this.td.p[i0]).addScaledVector(this.td.n[i0], lane); k.heading = this.td.heading(i0); k.idx = i0;
+      k.ai.lane = lane * 0.7; k.ai.skill = 0.93 + (i / 12) * 0.08 + rnd() * 0.02; this.karts.push(k);
+    });
+    this.player = this.karts[0]; this.player.isPlayer = true;
+    this._placeBoxes(); this._placeCoins(); this._placePads();
+    this.camPos = new V3(); this.camLook = new V3(); this.camera = new THREE.PerspectiveCamera(64, 16 / 9, 0.1, 5000); this.introT = 0;
+    this._syncMeshes(0);
+    const p = this.player; fwd(p.heading, tmpV); this.camPos.copy(p.pos).addScaledVector(tmpV, 14).setY(4); this.camLook.copy(p.pos).setY(1.5);
+  }
+
+  _makeKart(id, body, isPlayer, stats) {
+    const mesh = makeKart(id, { body }); this.scene.add(mesh);
+    const fl = []; for (const s of [-1, 1]) { const f = IT.flame(1.3); f.rotation.x = -Math.PI / 2 - 0.35; f.position.set(s * 0.38, 1.25, -2.25); f.visible = false; mesh.userData.chassis.add(f); fl.push(f); }
+    const shield = IT.bubbleShield(2.7); shield.position.y = 1.7; shield.visible = false; mesh.add(shield);
+    const front = mesh.children.filter(o => o !== mesh.userData.chassis && o.position.z > 0.5 && o.type === 'Group');
+    return { id, isPlayer, mesh, flames: fl, shieldMesh: shield, front, stats, pos: new V3(), heading: 0, speed: 0, y: 0, vy: 0, visDrift: 0, drift: 0, driftCharge: 0, driftStage: 0, boost: 0, spin: 0, spinAng: 0, slide: 0, slow: 0, shield: 0, golden: 0, magnet: 0, coins: 0, item: null, count: 0, roulette: 0, idx: 0, lap: 0, passedHalf: true, progress: 0, place: 1, finished: false, finishTime: 0, offroad: false, steer: 0, wallT: 0, rocket: 0,
+      ai: { lane: 0, skill: 1, itemT: 0, laneT: rnd() * 10, driftHold: 0, stuck: 0 } };
+  }
+  _placeBoxes() {
+    for (const u of [0.13, 0.37, 0.61, 0.85]) for (let i = 0; i < 4; i++) { const lat = (i - 1.5) * 3.4; const g = new THREE.Group(); g.add(this._goodBox()); g.position.copy(this.td.place(u, lat)).setY(1.6); this.scene.add(g); this.boxes.push({ g, active: true, t: 0, pos: g.position.clone() }); }
+  }
+  _goodBox() {
+    if (!this._boxTpl) { const tex = (() => { const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'); const gr = g.createLinearGradient(0, 0, 256, 256); ['#ff3d7f', '#ffc93c', '#19d3c5', '#8b5cf6'].forEach((col, i) => gr.addColorStop(i / 3, col)); g.fillStyle = gr; g.fillRect(0, 0, 256, 256); g.fillStyle = '#fff'; g.font = '900 190px Bungee, Arial Black'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('?', 128, 140); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
+      const grp = new THREE.Group(); grp.add(new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.1, 1.1), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false, color: new THREE.Color(1.5, 1.5, 1.5) })));
+      grp.add(new THREE.Mesh(new THREE.BoxGeometry(1.7, 1.7, 1.7), new THREE.MeshPhysicalMaterial({ color: 0xffffff, transparent: true, opacity: 0.35, roughness: 0.02, clearcoat: 1, iridescence: 1, depthWrite: false })));
+      this._boxTpl = grp; }
+    return this._boxTpl.clone();
+  }
+  _placeCoins() {
+    const coinTpl = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'); const gr = g.createRadialGradient(55, 50, 5, 64, 64, 64); gr.addColorStop(0, '#fff3b0'); gr.addColorStop(0.6, '#ffc93c'); gr.addColorStop(1, '#d48a00'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128); g.fillStyle = '#c27a00'; g.beginPath(); g.ellipse(64, 80, 24, 20, 0, 0, 7); g.fill(); for (const [x, y] of [[33, 53], [51, 33], [77, 33], [95, 53]]) { g.beginPath(); g.ellipse(x, y, 10, 13, 0, 0, 7); g.fill(); } const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
+    const face = new THREE.MeshStandardMaterial({ map: coinTpl, metalness: 0.8, roughness: 0.25, emissive: 0x6a4200, emissiveIntensity: 0.7 }); const rim = new THREE.MeshStandardMaterial({ color: 0xffc94a, metalness: 1, roughness: 0.2, emissive: 0x4a3000 });
+    const geo = new THREE.CylinderGeometry(0.7, 0.7, 0.15, 24);
+    for (const [u, lat] of [[0.05, -4.5], [0.22, 4], [0.29, -2], [0.45, 3], [0.53, -4], [0.69, 0], [0.77, 4.5], [0.93, -3]]) for (let k = 0; k < 5; k++) { const m = new THREE.Mesh(geo, [rim, face, face]); m.rotation.x = Math.PI / 2; const pos = this.td.place(u + k * 0.0035, lat).setY(1.1); m.position.copy(pos); this.scene.add(m); this.coins.push({ m, pos, active: true, t: 0 }); }
+  }
+  _placePads() {
+    const tex = (() => { const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'); for (let k = 0; k < 3; k++) { const y = 200 - k * 75; g.fillStyle = k % 2 ? '#ffd23f' : '#ff7a1a'; g.beginPath(); g.moveTo(20, y); g.lineTo(128, y - 70); g.lineTo(236, y); g.lineTo(236, y + 34); g.lineTo(128, y - 36); g.lineTo(20, y + 34); g.fill(); } const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
+    for (const [u, lat] of [[0.1, 3.5], [0.33, -3.5], [0.57, 0], [0.8, 3.5]]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(5, 6), new THREE.MeshBasicMaterial({ map: tex, transparent: true, toneMapped: false, color: new THREE.Color(2.2, 2.2, 2.2), depthWrite: false })); const i = this.td.at(Math.round(u * this.td.N)); m.position.copy(this.td.place(u, lat)).setY(0.09); m.rotation.set(0, this.td.heading(i), 0); m.rotateX(-Math.PI / 2); m.rotateZ(Math.PI); this.scene.add(m); this.pads.push({ pos: m.position.clone(), m }); }
+  }
+
+  // ---------- bucle ----------
+  update(dt, input) {
+    if (this.paused) return; dt = Math.min(dt, 1 / 20); this.time += dt; this.events.length = 0;
+    if (this.state === 'intro') { this.countdown -= dt; const c = Math.ceil(this.countdown - 0.2); if (c !== this._lastC && c <= 3 && c >= 1) { audio.sfx('count', 0); this._lastC = c; this.events.push({ type: 'count', n: c }); }
+      if (input.up && this.countdown < 1.6) this.player.rocket += dt; if (input.up && this.countdown > 2.3) this.player.rocketBad = true;
+      if (this.countdown <= 0.2) { this.state = 'race'; this.raceStart = this.time; audio.sfx('count', 1); this.events.push({ type: 'go' }); audio.startEngine(); const p = this.player; if (p.rocket > 0.2 && p.rocket < 1.2 && !p.rocketBad) { p.boost = 1.1; p.speed = 30; audio.sfx('boost'); this.events.push({ type: 'msg', text: '¡SALIDA TURBO!' }); }
+        for (const k of this.karts) if (!k.isPlayer && rnd() < 0.4) { k.boost = 0.6 + rnd() * 0.4; } } }
+    const racing = this.state === 'race' || this.state === 'finished';
+    for (const k of this.karts) { if (racing) { const inp = k.isPlayer && !k.finished ? input : this._ai(k, dt); this._kartPhysics(k, inp, dt); } }
+    if (racing) { this._collideKarts(); this._pickups(dt); this._updateHazards(dt); this._updateProjectiles(dt); this._ranking(); }
+    this._fx(dt); this._syncMeshes(dt); this._camera(dt); this.glowP.update(dt); this.solidP.update(dt);
+    if (this.state === 'finished') { this.finishT += dt; if (this.finishT > 5 && !this.done) { this.done = true; this.events.push({ type: 'results' }); } }
+    const p = this.player; audio.updateEngine(clamp(Math.abs(p.speed) / 50, 0, 1), p.boost > 0, p.drift !== 0, p.offroad);
+    this.world.aimSun(p.pos);
+    // animación de cajas y monedas
+    const rot = this.time * 1.4; for (const b of this.boxes) { if (!b.active) { b.t -= dt; if (b.t <= 0) { b.active = true; b.g.visible = true; } } b.g.rotation.set(rot * 0.6, rot, 0.3); b.g.position.y = 1.6 + Math.sin(this.time * 2 + b.pos.x) * 0.2; }
+    for (const c of this.coins) { if (!c.active) { c.t -= dt; if (c.t <= 0) { c.active = true; c.m.visible = true; } } c.m.rotation.z = this.time * 3; }
+  }
+
+  _input0() { return { up: false, down: false, left: false, right: false, drift: false, item: false, itemEdge: false }; }
+  _ai(k, dt) {
+    const inp = this._input0(); if (k.finished && !k.isPlayer) { inp.up = true; }
+    const a = k.ai; a.laneT += dt; const lane = clamp(a.lane + Math.sin(a.laneT * 0.35) * 2.2, -HALF + 1.5, HALF - 1.5);
+    const look = Math.round((14 + Math.abs(k.speed) * 0.45) * this.td.perUnit); const i = this.td.at(k.idx + look);
+    tmpV.copy(this.td.p[i]).addScaledVector(this.td.n[i], lane).sub(k.pos);
+    const desired = Math.atan2(tmpV.x, tmpV.z); const diff = wrapA(desired - k.heading);
+    const st = clamp(diff * 2.6, -1, 1); inp.left = st > 0.08; inp.right = st < -0.08; inp.steerAmt = st; inp.up = true;
+    // derrape en curvas cerradas
+    const ahead = this.td.at(k.idx + Math.round(30 * this.td.perUnit)); const curv = Math.abs(wrapA(this.td.heading(ahead) - this.td.heading(k.idx)));
+    if (k.drift === 0 && curv > 0.32 && k.speed > 26 && rnd() < 0.08) inp.drift = true; else if (k.drift !== 0) { a.driftHold += dt; inp.drift = !(a.driftHold > 0.6 && (k.driftStage >= 1 && curv < 0.12 || a.driftHold > 2.6)); if (!inp.drift) a.driftHold = 0; }
+    // velocidad con "goma elástica" respecto al jugador
+    const gap = k.progress - this.player.progress; k.aiMul = a.skill * (gap > 0.15 ? 0.93 : gap < -0.15 ? 1.07 : 1) * (this.player.finished ? 1 : 1);
+    // uso de premios
+    if (k.item && k.roulette <= 0) { a.itemT -= dt; if (a.itemT <= 0) { const it = k.item; let use = true;
+      if (it === 'hueso' || it === 'estambre') use = this.karts.some(o => o !== k && o.place === k.place - 1 && o.pos.distanceTo(k.pos) < 60) || a.itemT < -5;
+      if (['lodo', 'raton', 'falsa', 'pelos'].includes(it)) use = this.karts.some(o => o !== k && o.place === k.place + 1 && o.pos.distanceTo(k.pos) < 30) || a.itemT < -6;
+      if (it === 'ladrido') use = this.karts.filter(o => o !== k && o.pos.distanceTo(k.pos) < 24).length >= 2 || a.itemT < -6;
+      if (use) { inp.itemEdge = true; a.itemT = 0.4 + rnd() * 1.2; } } }
+    if (k.golden > 0 && k.boost < 0.2) inp.itemEdge = true;
+    return inp;
+  }
+
+  _kartPhysics(k, inp, dt) {
+    const s = k.stats; let maxS = (34 + s.vel * 3.2) * (1 + Math.min(k.coins, 10) * 0.008) * (k.aiMul || 1); const acc = 15 + s.acc * 4.2; const turnRate = 1.55 + s.man * 0.2;
+    // posición en pista
+    const nr = this.td.nearest(k.pos, k.idx); const prevIdx = k.idx; k.idx = nr.idx; k.lat = nr.lat;
+    k.offroad = Math.abs(nr.lat) > OFF && k.boost <= 0;
+    if (k.offroad) maxS *= clamp(0.52 + s.off, 0.4, 0.95);
+    if (k.slow > 0) { k.slow -= dt; maxS *= 0.55; }
+    if (k.boost > 0) { k.boost -= dt; maxS *= 1.38; k.speed = Math.max(k.speed, maxS * 0.9); }
+    if (k.golden > 0) k.golden -= dt; if (k.shield > 0) k.shield -= dt; if (k.magnet > 0) k.magnet -= dt;
+    const ctrl = k.spin <= 0; let steer = inp.steerAmt ?? ((inp.left ? 1 : 0) - (inp.right ? 1 : 0)); k.steer += (steer - k.steer) * Math.min(1, dt * 10); steer = k.steer;
+    if (k.slide > 0) { k.slide -= dt; steer = Math.sin(this.time * 9 + k.pos.x) * 1.2; }
+    if (k.spin > 0) { k.spin -= dt; k.spinAng += dt * 14; k.speed *= 1 - 2.5 * dt; }
+    // acelerar / frenar
+    if (ctrl) { if (inp.up) k.speed += acc * dt * (1 - clamp(k.speed / maxS, 0, 1) * 0.65); else if (inp.down) k.speed -= (k.speed > 0 ? 38 : 14) * dt; else k.speed *= 1 - 0.9 * dt; }
+    if (k.speed > maxS) k.speed -= Math.min(k.speed - maxS, 40 * dt); if (k.speed < -12) k.speed = -12;
+    // derrape
+    const grounded = k.y <= 0.001;
+    if (ctrl && inp.drift && k.drift === 0 && grounded && Math.abs(steer) > 0.2 && k.speed > 16 && !k._driftLatch) { k.drift = Math.sign(steer); k.vy = 4.2; k.driftCharge = 0; k.driftStage = 0; k._driftLatch = true; if (k.isPlayer) audio.sfx('hop'); }
+    if (!inp.drift) k._driftLatch = false;
+    if (k.drift !== 0) {
+      if (!inp.drift || k.speed < 10 || !ctrl) { const b = [0, 0.7, 1.2, 1.8][k.driftStage] * s.turbo; if (b > 0 && ctrl) { k.boost = Math.max(k.boost, b); if (k.isPlayer) audio.sfx('boost'); } k.drift = 0; k.driftStage = 0; }
+      else { const along = steer * k.drift; k.driftCharge += dt * (0.75 + 0.55 * Math.max(0, along)) * s.derrape; const st = k.driftCharge > 3.0 ? 3 : k.driftCharge > 2.0 ? 2 : k.driftCharge > 1.0 ? 1 : 0; if (st !== k.driftStage) { k.driftStage = st; if (k.isPlayer) audio.sfx('spark', st); } steer = k.drift * (1 + 0.45 * along) * 0.95; }
+    }
+    // giro
+    const spd = Math.abs(k.speed); const tf = clamp(spd / 12, 0, 1) * (1 - 0.22 * clamp((spd - 30) / 25, 0, 1));
+    if (ctrl || k.slide > 0) k.heading += steer * turnRate * tf * Math.sign(k.speed || 1) * dt * (k.drift ? 1.08 : 1);
+    // mover
+    fwd(k.heading, tmpV); const side = new V3(tmpV.z, 0, -tmpV.x);
+    k.pos.addScaledVector(tmpV, k.speed * dt); if (k.drift) k.pos.addScaledVector(side, -k.drift * spd * 0.1 * dt);
+    k.vy -= 22 * dt; k.y = Math.max(0, k.y + k.vy * dt); if (k.y === 0) k.vy = 0;
+    // muros
+    const nr2 = this.td.nearest(k.pos, k.idx); if (Math.abs(nr2.lat) > WALL) { const n = this.td.n[nr2.idx]; k.pos.addScaledVector(n, (Math.sign(nr2.lat) * WALL - nr2.lat)); k.speed *= 0.55; const th = this.td.heading(nr2.idx); k.heading += wrapA(th - k.heading) * 0.35; if (k.isPlayer && k.wallT <= 0) { audio.sfx('bump'); k.wallT = 0.4; } }
+    if (k.wallT > 0) k.wallT -= dt;
+    // pads de turbo
+    for (const p of this.pads) if (Math.abs(p.pos.x - k.pos.x) < 2.6 && Math.abs(p.pos.z - k.pos.z) < 2.6) { if (k.boost < 0.5) { k.boost = 1.0 * s.turbo; if (k.isPlayer) audio.sfx('boost'); } }
+    // usar premio
+    if (ctrl && inp.itemEdge) this._useItem(k);
+    if (k.roulette > 0) { k.roulette -= dt; if (k.isPlayer && Math.floor(k.roulette * 14) !== Math.floor((k.roulette + dt) * 14)) audio.sfx('tick'); if (k.roulette <= 0 && k.isPlayer) { audio.sfx('got'); this.events.push({ type: 'item', item: k.item }); } }
+    // vueltas
+    const N = this.td.N; if (k.idx > N * 0.45 && k.idx < N * 0.55) k.passedHalf = true;
+    if (prevIdx > N * 0.9 && k.idx < N * 0.1 && k.passedHalf) { k.lap++; k.passedHalf = false; if (k.lap > LAPS && !k.finished) this._finish(k); else if (k.isPlayer && k.lap > 1) { if (k.lap === LAPS) { audio.sfx('final'); audio.setTempo(1.08); this.events.push({ type: 'msg', text: '¡ÚLTIMA VUELTA!' }); } else { audio.sfx('lap'); this.events.push({ type: 'msg', text: `VUELTA ${k.lap}/${LAPS}` }); } } }
+    if (prevIdx < N * 0.1 && k.idx > N * 0.9 && k.lap > 0) { /* reversa sobre la meta */ k.passedHalf = true; }
+    k.progress = k.lap + k.idx / N;
+  }
+  _finish(k) {
+    k.finished = true; k.finishTime = this.time - this.raceStart;
+    if (k.isPlayer) { this.state = 'finished'; this.finishT = 0; audio.stopEngine(); audio.setTempo(1); audio.sfx('finish'); this.events.push({ type: 'finish', place: k.place }); }
+  }
+  _ranking() {
+    const order = [...this.karts].sort((a, b) => (a.finished && b.finished) ? a.finishTime - b.finishTime : a.finished ? -1 : b.finished ? 1 : b.progress - a.progress);
+    order.forEach((k, i) => { k.place = i + 1; }); this.order = order;
+  }
+  _collideKarts() {
+    const K = this.karts; for (let i = 0; i < K.length; i++) for (let j = i + 1; j < K.length; j++) { const a = K[i], b = K[j]; const dx = b.pos.x - a.pos.x, dz = b.pos.z - a.pos.z; const d2 = dx * dx + dz * dz; if (d2 < 5.2 && d2 > 1e-4) { const d = Math.sqrt(d2), o = (2.28 - d); const wa = a.stats.peso + (a.golden > 0 ? 6 : 0), wb = b.stats.peso + (b.golden > 0 ? 6 : 0); const ta = wb / (wa + wb), tb = wa / (wa + wb); const nx = dx / d, nz = dz / d; a.pos.x -= nx * o * ta; a.pos.z -= nz * o * ta; b.pos.x += nx * o * tb; b.pos.z += nz * o * tb; if ((a.isPlayer || b.isPlayer) && !this._bumpT) { audio.sfx('bump'); this._bumpT = 0.3; } if (a.golden > 0 && b.golden <= 0) this._hit(b, 'spin'); if (b.golden > 0 && a.golden <= 0) this._hit(a, 'spin'); } }
+    if (this._bumpT) { this._bumpT -= 1 / 60; if (this._bumpT <= 0) this._bumpT = 0; }
+  }
+  _pickups(dt) {
+    for (const k of this.karts) {
+      for (const b of this.boxes) if (b.active && Math.abs(b.pos.x - k.pos.x) < 2.2 && Math.abs(b.pos.z - k.pos.z) < 2.2) { b.active = false; b.t = 2.5; b.g.visible = false; for (let i = 0; i < 14; i++) this.glowP.emit(b.pos, new V3((rnd() - 0.5) * 12, rnd() * 8, (rnd() - 0.5) * 12), 0.6, new THREE.Color().setHSL(rnd(), 1, 0.6).multiplyScalar(3), 0.15, 10);
+        if (!k.item && k.roulette <= 0) { k.item = rollItem(k.place, this.karts.length); k.count = k.item === 'triple' ? 3 : 1; k.roulette = k.isPlayer ? 1.3 : 0.1; k.ai.itemT = 0.8 + rnd() * 2.5; if (k.isPlayer) { audio.sfx('box'); this.events.push({ type: 'roulette' }); } } }
+      const mr = k.magnet > 0 ? 12 : 1.8;
+      for (const c of this.coins) if (c.active) { const dx = c.pos.x - k.pos.x, dz = c.pos.z - k.pos.z; if (dx * dx + dz * dz < mr * mr) { c.active = false; c.t = 9; c.m.visible = false; if (k.coins < 10) k.coins++; if (k.isPlayer) { audio.sfx('coin'); this.coinsGot = (this.coinsGot || 0) + 1; } for (let i = 0; i < 6; i++) this.glowP.emit(c.pos, new V3((rnd() - 0.5) * 6, rnd() * 6, (rnd() - 0.5) * 6), 0.5, new THREE.Color(3, 2.4, 0.6), 0.12, 8); } }
+    }
+  }
+  _useItem(k) {
+    const it = k.item; if (!it || k.roulette > 0) { if (k.golden > 0 && k.boost < 0.3) { k.boost = 0.9 * k.stats.turbo; if (k.isPlayer) audio.sfx('boost'); } return; }
+    const f = fwd(k.heading); const done = () => { k.count--; if (k.count <= 0) { k.item = null; k.count = 0; } };
+    if (it === 'croqueta' || it === 'triple') { k.boost = Math.max(k.boost, 1.15 * k.stats.turbo); if (k.isPlayer) audio.sfx('boost'); done(); }
+    else if (it === 'dorada') { k.golden = 7.5; k.boost = 1 * k.stats.turbo; if (k.isPlayer) audio.sfx('boost'); done(); }
+    else if (it === 'burbuja') { k.shield = 8; audio.sfx('shield'); done(); }
+    else if (it === 'iman') { k.magnet = 5; if (k.isPlayer) audio.sfx('magnet'); const ahead = this.karts.find(o => o.place === k.place - 1); if (ahead && ahead.pos.distanceTo(k.pos) < 45) { ahead.slow = 2; k.boost = Math.max(k.boost, 1.1); } done(); }
+    else if (it === 'ladrido') { audio.sfx('bark'); const ring = new THREE.Mesh(new THREE.TorusGeometry(1, 0.25, 8, 48), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, 1, 3.4), toneMapped: false, transparent: true })); ring.rotation.x = Math.PI / 2; ring.position.copy(k.pos).setY(1.2); this.scene.add(ring); this.waves.push({ m: ring, t: 0 }); for (const o of this.karts) if (o !== k && o.pos.distanceTo(k.pos) < 26) this._hit(o, 'spin'); done(); }
+    else if (it === 'hueso' || it === 'estambre') {
+      const m = ITEM_INFO[it].make(); m.scale.setScalar(it === 'hueso' ? 1.3 : 1.2); this.scene.add(m);
+      const target = it === 'estambre' ? this.karts.find(o => o.place === k.place - 1) : null;
+      this.projectiles.push({ type: it, m, owner: k, pos: k.pos.clone().addScaledVector(f, 3).setY(1.1), vel: f.clone().multiplyScalar(it === 'hueso' ? 78 : 60), t: 0, target, idx: k.idx }); audio.sfx('throw'); done();
+    } else { // trampas: se sueltan detrás
+      const m = ITEM_INFO[it].make(); const pos = k.pos.clone().addScaledVector(f, -4); m.position.copy(pos); if (it === 'lodo') m.scale.set(2.6, 1, 2.2); if (it === 'raton') m.scale.setScalar(1.3); if (it === 'falsa') { m.position.y = 1.4; m.scale.setScalar(1.4); } if (it === 'pelos') { m.position.y = 0.6; } this.scene.add(m);
+      this.hazards.push({ type: it, m, pos, owner: k, t: 0, hits: it === 'lodo' ? 3 : 1, idx: k.idx }); audio.sfx(it === 'raton' ? 'squeak' : 'throw'); done();
+    }
+    if (k.isPlayer) this.events.push({ type: 'used' });
+  }
+  _hit(k, kind) {
+    if (k.shield > 0) { k.shield = 0; audio.sfx('shield'); return false; }
+    if (k.golden > 0) return false;
+    if (kind === 'spin') { k.spin = 1.1; k.speed *= 0.35; k.drift = 0; k.coins = Math.max(0, k.coins - 3); }
+    else if (kind === 'mud') { k.slow = 1.6; k.spin = 0.5; k.speed *= 0.5; k.drift = 0; }
+    else if (kind === 'slip') { k.slide = 1.4; k.drift = 0; }
+    for (let i = 0; i < 10; i++) this.glowP.emit(k.pos.clone().setY(3.6), new V3(Math.cos(i) * 3, 2 + rnd() * 2, Math.sin(i) * 3), 1.1, new THREE.Color(3, 2.6, 0.5), 0.16, 2);
+    if (k.isPlayer) { audio.sfx(kind === 'mud' ? 'splash' : kind === 'slip' ? 'slip' : 'hit'); this.events.push({ type: 'hit' }); }
+    return true;
+  }
+  _updateHazards(dt) {
+    for (const h of this.hazards) {
+      h.t += dt;
+      if (h.type === 'raton' && h.t < 12) { const i = this.td.at(h.idx - Math.round(14 * dt * this.td.perUnit)); h.idx = i; tmpV.copy(this.td.p[i]).sub(h.pos).setY(0); h.pos.addScaledVector(tmpV.normalize(), 14 * dt); h.m.position.copy(h.pos); h.m.rotation.y = Math.atan2(tmpV.x, tmpV.z); }
+      if (h.type === 'falsa') h.m.rotation.y += dt * 1.4;
+      for (const k of this.karts) { if (h.dead || (k === h.owner && h.t < 1)) continue; if (Math.abs(h.pos.x - k.pos.x) < (h.type === 'lodo' ? 2.8 : 2) && Math.abs(h.pos.z - k.pos.z) < (h.type === 'lodo' ? 2.8 : 2)) {
+        const kind = h.type === 'lodo' ? 'mud' : h.type === 'pelos' ? 'slip' : 'spin';
+        if (this._hit(k, kind)) { if (h.type === 'falsa') { audio.sfx('boom'); for (let i = 0; i < 30; i++) this.glowP.emit(h.pos.clone().setY(1.2), new V3((rnd() - 0.5) * 14, rnd() * 10, (rnd() - 0.5) * 14), 0.7, new THREE.Color(4, 1, 0.4), 0.2, 6); } if (h.type === 'lodo') for (let i = 0; i < 18; i++) this.solidP.emit(k.pos.clone().setY(0.6), new V3((rnd() - 0.5) * 8, 3 + rnd() * 6, (rnd() - 0.5) * 8), 0.9, new THREE.Color(0.35, 0.22, 0.12), 0.22, 18);
+          if (k.isPlayer && h.owner !== k) { } if (h.owner && h.owner.isPlayer && h.owner !== k) this.events.push({ type: 'feed', text: `${CHARS[k.id].name} cayó en tu ${ITEM_INFO[h.type].name}` }); }
+        h.hits--; if (h.hits <= 0) h.dead = true; } }
+      if (h.t > 40) h.dead = true;
+      if (h.dead) this.scene.remove(h.m);
+    }
+    this.hazards = this.hazards.filter(h => !h.dead);
+    for (const w of this.waves) { w.t += dt; const s = 1 + w.t * 60; w.m.scale.set(s, s, 1 + w.t * 4); w.m.material.opacity = Math.max(0, 1 - w.t * 2.2); if (w.t > 0.5) { this.scene.remove(w.m); w.dead = true; } }
+    this.waves = this.waves.filter(w => !w.dead);
+  }
+  _updateProjectiles(dt) {
+    for (const p of this.projectiles) {
+      p.t += dt;
+      if (p.type === 'hueso') { if (p.t > 1.1) { tmpV.copy(p.owner.pos).sub(p.pos).setY(0).normalize(); p.vel.lerp(tmpV.multiplyScalar(80), Math.min(1, dt * 4)); if (p.pos.distanceTo(p.owner.pos) < 3 && p.t > 1.4) p.dead = true; } p.m.rotation.z += dt * 20; if (p.t > 3.2) p.dead = true; }
+      else { // estambre: sigue la pista y luego al objetivo
+        const tg = p.target && !p.target.finished ? p.target : null; let aim;
+        if (tg && tg.pos.distanceTo(p.pos) < 22) aim = tmpV.copy(tg.pos); else { p.idx = this.td.at(p.idx + Math.round(60 * dt * this.td.perUnit)); const nr = this.td.nearest(p.pos, p.idx); aim = tmpV.copy(this.td.p[this.td.at(nr.idx + Math.round(8 * this.td.perUnit))]); if (tg) aim.addScaledVector(this.td.n[nr.idx], clamp(tg.lat || 0, -HALF, HALF) * 0.6); }
+        aim.sub(p.pos).setY(0).normalize().multiplyScalar(62); p.vel.lerp(aim, Math.min(1, dt * 6)); p.m.rotation.x += dt * 12; if (p.t > 8) p.dead = true;
+        if (rnd() < 0.6) this.glowP.emit(p.pos, new V3((rnd() - 0.5), rnd(), (rnd() - 0.5)), 0.4, new THREE.Color(3.5, 1.2, 2.2), 0.09);
+      }
+      p.pos.addScaledVector(p.vel, dt); p.pos.y = 1.1; p.m.position.copy(p.pos);
+      for (const k of this.karts) { if (p.dead || (k === p.owner && p.t < 1.2)) continue; if (k.pos.distanceToSquared(p.pos) < 5) { if (k !== p.owner) { const ok = this._hit(k, 'spin'); if (ok && p.owner.isPlayer) this.events.push({ type: 'feed', text: `¡Le diste a ${CHARS[k.id].name}!` }); p.dead = true; } } }
+      const nr = this.td.nearest(p.pos, p.idx); p.idx = nr.idx; if (Math.abs(nr.lat) > WALL + 2) p.dead = true;
+      if (p.dead) this.scene.remove(p.m);
+    }
+    this.projectiles = this.projectiles.filter(p => !p.dead);
+  }
+  _fx(dt) {
+    for (const k of this.karts) {
+      const near = k.pos.distanceToSquared(this.player.pos) < 6400; if (!near) continue;
+      fwd(k.heading, tmpV); const side = tmpV2.set(tmpV.z, 0, -tmpV.x);
+      if (k.drift && k.driftStage > 0) { const col = [null, new THREE.Color(0.6, 1.4, 5), new THREE.Color(5, 1.8, 0.3), new THREE.Color(4.5, 0.8, 3.5)][k.driftStage]; for (const s of [-1, 1]) if (rnd() < 0.8) { const p = k.pos.clone().addScaledVector(tmpV, -1.3).addScaledVector(side, s * 1.3).setY(0.25); this.glowP.emit(p, new V3((rnd() - 0.5) * 3, 1.5 + rnd() * 3, (rnd() - 0.5) * 3).addScaledVector(tmpV, -6), 0.35, col, 0.07, 14); } }
+      if (k.boost > 0 && rnd() < 0.7) { const p = k.pos.clone().addScaledVector(tmpV, -2.6).setY(1.3 + k.y); this.glowP.emit(p, tmpV.clone().multiplyScalar(-8).add(new V3((rnd() - 0.5) * 2, rnd() * 2, (rnd() - 0.5) * 2)), 0.3, new THREE.Color(5, 1.6 + rnd(), 0.3), 0.12); }
+      if (k.offroad && Math.abs(k.speed) > 8 && rnd() < 0.5) { const p = k.pos.clone().addScaledVector(tmpV, -1.6).addScaledVector(side, (rnd() - 0.5) * 2).setY(0.3); const th = this.world.th; const col = th.snow ? new THREE.Color(0.95, 0.97, 1) : th.ocean ? new THREE.Color(0.85, 0.75, 0.5) : new THREE.Color(0.45, 0.6, 0.25); this.solidP.emit(p, new V3((rnd() - 0.5) * 3, 2 + rnd() * 2, (rnd() - 0.5) * 3), 0.6, col, 0.2, 6); }
+      if (k.spin > 0 && rnd() < 0.5) { const a = this.time * 8; this.glowP.emit(k.pos.clone().add(new V3(Math.cos(a) * 1.2, 4 + k.y, Math.sin(a) * 1.2)), new V3(0, 0.5, 0), 0.4, new THREE.Color(3.5, 3, 0.6), 0.13); }
+      if (k.golden > 0 && rnd() < 0.6) this.glowP.emit(k.pos.clone().add(new V3((rnd() - 0.5) * 3, 1 + rnd() * 2.5, (rnd() - 0.5) * 3)), new V3(0, 2, 0), 0.6, new THREE.Color(4, 3.2, 0.8), 0.1);
+    }
+  }
+  _syncMeshes(dt) {
+    for (const k of this.karts) {
+      k.visDrift += ((k.drift * 0.42) - k.visDrift) * Math.min(1, dt * 8);
+      const m = k.mesh; m.position.set(k.pos.x, k.y, k.pos.z); m.rotation.y = k.heading + k.visDrift + (k.spin > 0 ? k.spinAng : 0);
+      m.userData.chassis.rotation.z = -k.steer * 0.05 * clamp(k.speed / 30, 0, 1) - k.drift * 0.05; m.userData.chassis.rotation.x = k.boost > 0 ? -0.04 : 0;
+      for (const w of k.front) w.rotation.y = k.steer * 0.45;
+      const fl = k.boost > 0; for (const f of k.flames) { f.visible = fl; if (fl) f.scale.set(1, 0.8 + Math.random() * 0.5, 1); }
+      k.shieldMesh.visible = k.shield > 0; if (k.shield > 0) k.shieldMesh.rotation.y += dt;
+    }
+  }
+  _camera(dt) {
+    const p = this.player; const cam = this.camera;
+    if (this.state === 'intro') { this.introT += dt; const a = Math.min(1, this.introT / 3.4); const e = a * a * (3 - 2 * a); const ang = p.heading + Math.PI * (1 - e); fwd(ang, tmpV); const want = tmpV2.copy(p.pos).addScaledVector(tmpV, -(9 + 7 * (1 - e))); want.y = 3.6 + 2 * (1 - e); this.camPos.lerp(want, 1 - Math.exp(-dt * 5)); fwd(p.heading, tmpV); this.camLook.copy(p.pos).addScaledVector(tmpV, 6 * e).setY(1.4); }
+    else if (this.state === 'finished') { this.orbit = (this.orbit || 0) + dt * 0.4; const ang = p.heading + Math.PI + this.orbit; fwd(ang, tmpV); const want = tmpV2.copy(p.pos).addScaledVector(tmpV, 9); want.y = 3.2; this.camPos.lerp(want, 1 - Math.exp(-dt * 2)); this.camLook.copy(p.pos).setY(1.5); }
+    else { const h = p.heading + p.visDrift * 0.45 + (p.spin > 0 ? 0 : 0); fwd(h, tmpV); const back = 8.8 + (p.boost > 0 ? 1.4 : 0); const want = tmpV2.copy(p.pos).addScaledVector(tmpV, -back); want.y = 3.5 + p.y * 0.5; this.camPos.lerp(want, 1 - Math.exp(-dt * 7)); const look = p.pos.clone().addScaledVector(tmpV, 7); look.y = 1.4; this.camLook.lerp(look, 1 - Math.exp(-dt * 10)); }
+    cam.position.copy(this.camPos); cam.lookAt(this.camLook);
+    const fov = 64 + clamp(Math.abs(p.speed) / 50, 0, 1) * 6 + (p.boost > 0 ? 8 : 0); cam.fov += (fov - cam.fov) * Math.min(1, dt * 4); cam.updateProjectionMatrix();
+  }
+  results() {
+    this._ranking(); const res = this.order.map((k, i) => ({ id: k.id, place: i + 1, time: k.finished ? k.finishTime : null, isPlayer: k.isPlayer }));
+    return { list: res, player: res.find(r => r.isPlayer), coins: this.player.coins };
+  }
+  hud() { const p = this.player; return { lap: clamp(p.lap, 1, LAPS), laps: LAPS, place: p.place, n: this.karts.length, coins: p.coins, item: p.roulette > 0 ? 'roulette' : p.item, count: p.count, time: this.state === 'intro' ? 0 : (p.finished ? p.finishTime : this.time - this.raceStart), drift: p.drift ? p.driftStage : -1, charge: p.driftCharge, order: this.order || this.karts, golden: p.golden > 0, shield: p.shield > 0, state: this.state, countdown: this.countdown }; }
+  dispose() { audio.stopEngine(); audio.setTempo(1); this.scene.traverse(o => { if (o.isMesh || o.isInstancedMesh) { o.geometry?.dispose?.(); } }); while (this.scene.children.length) this.scene.remove(this.scene.children[0]); }
+}
