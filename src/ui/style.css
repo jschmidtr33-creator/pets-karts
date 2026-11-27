@@ -85,8 +85,8 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;paddin
 .chargebar .bar{width:clamp(200px,22vw,320px);height:20px;border:3px solid #fff;background:rgba(11,15,23,.6);flex:none}
 /* táctil */
 .touch{position:absolute;inset:0;pointer-events:none}
-.tb{position:absolute;pointer-events:auto;border-radius:50%;background:rgba(255,255,255,.18);border:3px solid rgba(255,255,255,.6);display:flex;align-items:center;justify-content:center;font-family:'Exo 2';font-style:italic;font-weight:900;font-size:14px;backdrop-filter:blur(4px)}
-.tb.on{background:rgba(255,210,63,.55)}
+.tb{position:absolute;pointer-events:auto;border-radius:50%;background:rgba(10,14,22,.42);border:2px solid rgba(255,255,255,.45);display:flex;align-items:center;justify-content:center;font-family:'Exo 2';font-style:italic;font-weight:900;font-size:13px;letter-spacing:.5px;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);box-shadow:0 4px 14px rgba(0,0,0,.3)}
+.tb.on{background:rgba(255,138,0,.6);border-color:#ffb81c}
 /* tablas */
 .res{width:min(720px,92vw);margin:0 auto;padding:16px 18px}
 .res .r{display:flex;align-items:center;gap:10px;padding:5px 8px;border-radius:12px;font-weight:900}

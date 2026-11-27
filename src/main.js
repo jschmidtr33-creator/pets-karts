@@ -31,22 +31,25 @@ const trophy = (s = 120) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24"
 // ---------- render principal ----------
 const weakDevice = isTouch || (navigator.hardwareConcurrency || 8) <= 4 || (navigator.deviceMemory || 8) <= 4;
 let quality = S.settings.qualityChosen ? S.settings.quality : (weakDevice ? 'baja' : 'alta');
-const pixelRatio = () => Math.min(devicePixelRatio, quality === 'alta' ? 1.25 : 0.9);
+const maxPR = () => Math.min(devicePixelRatio || 1, quality === 'alta' ? 2 : 1.75);
+let curPR = Math.min(devicePixelRatio || 1, isTouch ? 1.5 : 1.25);
+const pixelRatio = () => Math.min(curPR, maxPR());
 const renderer = makeRenderer(innerWidth, innerHeight, { exposure: 0.86 });
 renderer.setPixelRatio(pixelRatio());
 document.getElementById('stage').appendChild(renderer.domElement);
 let composer, renderPass, bloomPass;
 function makeComposer() {
-  const rt = new THREE.WebGLRenderTarget(innerWidth, innerHeight, { samples: 2, type: THREE.HalfFloatType });
+  const rt = new THREE.WebGLRenderTarget(innerWidth, innerHeight, { samples: 4, type: THREE.HalfFloatType });
   composer = new EffectComposer(renderer, rt); renderPass = new RenderPass(new THREE.Scene(), new THREE.PerspectiveCamera());
   bloomPass = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.42, 0.4, 1.6);
   composer.addPass(renderPass); composer.addPass(bloomPass); composer.addPass(new OutputPass()); composer.addPass(gradePass());
   composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(innerWidth, innerHeight);
 }
 makeComposer();
-function setQuality(q) { quality = q; renderer.setPixelRatio(pixelRatio()); renderer.setSize(innerWidth, innerHeight); makeComposer(); }
-function draw(scene, cam) { cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); if (quality === 'alta') { renderPass.scene = scene; renderPass.camera = cam; composer.render(); } else renderer.render(scene, cam); }
-addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); composer.setSize(innerWidth, innerHeight); });
+function setQuality(q) { quality = q; applyPR(); }
+function draw(scene, cam) { cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); bloomPass.enabled = quality === 'alta'; renderPass.scene = scene; renderPass.camera = cam; composer.render(); }
+function applyPR() { renderer.setPixelRatio(pixelRatio()); renderer.setSize(innerWidth, innerHeight); composer.setPixelRatio(pixelRatio()); composer.setSize(innerWidth, innerHeight); }
+addEventListener('resize', () => applyPR());
 
 // ---------- miniaturas 3D para la interfaz ----------
 const snapR = makeRenderer(256, 256, { alpha: true, exposure: 1.0 }); snapR.shadowMap.enabled = false; const snapEnv = studioEnv(snapR);
@@ -105,8 +108,8 @@ const touchState = { left: false, right: false, drift: false, auto: false };
 function touchControls() {
   if (!isTouch) return ''; touchState.auto = true;
   return `<div class="touch" id="touch">
-    <button class="tb" data-t="left" style="left:3vw;bottom:5vh;width:88px;height:88px" aria-label="Izquierda">◀</button>
-    <button class="tb" data-t="right" style="left:calc(3vw + 104px);bottom:5vh;width:88px;height:88px" aria-label="Derecha">▶</button>
+    <button class="tb" data-t="left" style="left:3vw;bottom:5vh;width:88px;height:88px" aria-label="Izquierda"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <button class="tb" data-t="right" style="left:calc(3vw + 104px);bottom:5vh;width:88px;height:88px" aria-label="Derecha"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button>
     <button class="tb" data-t="drift" style="right:3vw;bottom:5vh;width:96px;height:96px">DERRAPE</button>
     <button class="tb" data-t="item" style="right:calc(3vw + 110px);bottom:7vh;width:76px;height:76px">PREMIO</button>
     <button class="tb" data-t="down" style="right:calc(3vw + 20px);bottom:calc(5vh + 110px);width:64px;height:64px">FRENO</button></div>`;
@@ -348,11 +351,13 @@ function showCupEnd() {
 
 // ---------- bucle principal ----------
 let last = performance.now(); let fpsN = 0, fpsT = 0, fps = 0;
-window.__app = app; window.__raceInfo = () => { const r = app.race; if (!r) return { view: app.view, fps }; const p = r.player; return { calls: renderer.info.render.calls, tris: renderer.info.render.triangles, fps, state: r.state, t: +r.time.toFixed(1), lap: p.lap, place: p.place, speed: +p.speed.toFixed(1), lat: +(p.lat || 0).toFixed(1), item: p.item, coins: p.coins, hz: r.hazards.length, pj: r.projectiles.length }; };
+window.__app = app; window.__raceInfo = () => { const r = app.race; if (!r) return { view: app.view, fps }; const p = r.player; return { pr: +pixelRatio().toFixed(2), calls: renderer.info.render.calls, tris: renderer.info.render.triangles, fps, state: r.state, t: +r.time.toFixed(1), lap: p.lap, place: p.place, speed: +p.speed.toFixed(1), lat: +(p.lat || 0).toFixed(1), item: p.item, coins: p.coins, hz: r.hazards.length, pj: r.projectiles.length }; };
 function frame(now) {
-  requestAnimationFrame(frame); renderer.info.autoReset = false; renderer.info.reset(); const dt = Math.min(0.05, (now - last) / 1000); last = now; fpsN++; fpsT += dt; if (fpsT > 1) { fps = fpsN; fpsN = 0; fpsT = 0; }
+  requestAnimationFrame(frame); renderer.info.autoReset = false; renderer.info.reset(); const last0 = last; const dt = Math.min(0.05, (now - last) / 1000); last = now; fpsN++; fpsT += dt; if (fpsT > 1) { fps = fpsN; fpsN = 0; fpsT = 0; }
   if (app.mode === 'race' && app.race) {
-    const r = app.race; if (r.state === 'race' && !r.paused && quality === 'alta' && !S.settings.qualityChosen) { r._pf = (r._pf || 0) + dt; r._pn = (r._pn || 0) + 1; if (r._pf > 4) { if (r._pn / r._pf < 42) { setQuality('baja'); toast('Activé gráficos rápidos para que vaya más fluido', '#19d3c5'); } r._pf = -1e9; } }
+    const r = app.race; if (r.state === 'race' && !r.paused) { r._pf = (r._pf || 0) + (now - last0) / 1000; r._pn = (r._pn || 0) + 1; if (r._pf > 2) { const f = r._pn / r._pf; r._pf = 0; r._pn = 0;
+      if (f < 45 && curPR > 1) { curPR = Math.max(1, curPR - 0.15); applyPR(); } else if (f > 57 && curPR < maxPR()) { curPR = Math.min(maxPR(), curPR + 0.1); applyPR(); }
+      else if (f < 38 && curPR <= 1 && quality === 'alta' && !S.settings.qualityChosen) { setQuality('baja'); } } }
     const steps = +params.get('sim') || 1; for (let s = 0; s < steps; s++) { const sdt = steps > 1 ? 1 / 30 : dt; const inp = params.has('auto') ? r._ai(r.player, sdt) : readInput(); r.update(sdt, inp); if (s < steps - 1) updateHud(sdt); } updateHud(dt); r.camera.aspect = innerWidth / innerHeight; draw(r.scene, r.camera);
   } else if (['select', 'garage'].includes(app.view) && studio) { studio.update(dt); draw(studio.scene, studio.cam); }
   else if (menuScene) { app.menuT += dt; const f = menuWorld.focus; const a = Math.sin(app.menuT * 0.12) * 0.35; menuCam.fov = 44; menuCam.position.copy(f.p).addScaledVector(f.n, 4.5 + a * 6); menuCam.position.y = 2.4 + Math.sin(app.menuT * 0.2) * 0.4; const tg = menuWorld.curve.getPointAt(0.976); menuCam.lookAt(tg.x, 2.6, tg.z); draw(menuScene, menuCam); }
