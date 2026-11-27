@@ -1,5 +1,5 @@
 // Lógica de carrera: física arcade, IA, premios, trampas, vueltas y efectos.
-import { THREE, makeKart, ROAD_W, glow, rnd } from '../engine/engine.js';
+import { THREE, makeKart, bakeKart, ROAD_W, glow, rnd } from '../engine/engine.js';
 import { buildWorld } from '../engine/world.js';
 import * as IT from '../engine/items.js';
 import { CHARS, CHAR_ORDER, finalStats } from './data.js';
@@ -25,6 +25,7 @@ export const ITEM_INFO = {
   falsa: { name: 'Caja Falsa', make: IT.fakeBox, col: '#d7263d' },
   pelos: { name: 'Bola de Pelos', make: IT.hairball, col: '#b08a5a' }
 };
+const DIST_N = 8;
 const DIST = {
   front: { lodo: 3, falsa: 2, pelos: 2, raton: 1.5, croqueta: 2, hueso: 2, burbuja: 1.5 },
   mid: { croqueta: 3, triple: 1.5, hueso: 2, estambre: 2, lodo: 1.5, raton: 1.5, burbuja: 1.5, iman: 1.2, pelos: 1, falsa: 1 },
@@ -70,20 +71,20 @@ export class Race {
   constructor({ renderer, scene, track, playerChar, playerKart, upgrades, quality = 'alta', rivals }) {
     this.renderer = renderer; this.scene = scene; this.trackDef = track; this.time = 0; this.state = 'intro'; this.countdown = 4.2; this.paused = false;
     const curve2 = new THREE.CatmullRomCurve3(track.pts.map(([x, z]) => new V3(x * 1.6, 0, z * 1.6)), true, 'centripetal');
-    this.world = buildWorld(scene, renderer, { theme: track.theme, curve: curve2, treeCount: quality === 'baja' ? 300 : 600, shadowSize: quality === 'baja' ? 1024 : 2048, banners: [0.2, 0.45, 0.72], ads: [0.045, 0.13, 0.25, 0.47, 0.62, 0.88, 0.955] });
+    this.world = buildWorld(scene, renderer, { theme: track.theme, curve: curve2, treeCount: quality === 'baja' ? 260 : 480, grass: quality === 'baja' ? 3500 : 7000, shadowSize: quality === 'baja' ? 1024 : 2048, banners: [0.2, 0.45, 0.72], ads: [0.045, 0.13, 0.25, 0.47, 0.62, 0.88, 0.955] });
     this.curve = curve2; this.td = new TrackData(curve2);
     this.glowP = new Particles(scene, 900, new THREE.MeshBasicMaterial({ toneMapped: false }));
     this.solidP = new Particles(scene, 500, new THREE.MeshStandardMaterial({ roughness: 0.6 }));
     this.karts = []; this.objects = []; this.boxes = []; this.coins = []; this.pads = []; this.hazards = []; this.projectiles = []; this.waves = []; this.events = [];
     // parrilla de salida
-    const ids = [playerChar, ...(rivals || CHAR_ORDER.filter(c => c !== playerChar))].slice(0, 12);
+    const pool = CHAR_ORDER.filter(c => c !== playerChar).sort(() => Math.random() - 0.5); const ids = [playerChar, ...(rivals || pool).filter(c => c !== playerChar)].slice(0, 8); this.ids = ids;
     ids.forEach((id, i) => {
-      const isP = i === 0; const row = Math.floor((11 - i) / 2); const lane = ((11 - i) % 2 ? 1 : -1) * 3.6;
+      const isP = i === 0; const last = ids.length - 1; const row = Math.floor((last - i) / 2); const lane = ((last - i) % 2 ? 1 : -1) * 4.8;
       const body = isP ? playerKart : ['classic', 'classic', 'buggy', 'bolido', 'burbuja', 'lowrider'][(i * 7) % 6];
       const k = this._makeKart(id, body, isP, isP ? finalStats(id, playerKart, upgrades) : finalStats(id, body, { motor: 1, llantas: 1, turbo: 1, derrape: 1, peso: 1 }));
-      const u = 1 - (row * 7 + 6) / this.td.L; const i0 = this.td.at(Math.round(u * this.td.N));
+      const u = 1 - (row * 8 + 6) / this.td.L; const i0 = this.td.at(Math.round(u * this.td.N));
       k.pos.copy(this.td.p[i0]).addScaledVector(this.td.n[i0], lane); k.heading = this.td.heading(i0); k.idx = i0;
-      k.ai.lane = lane * 0.7; k.ai.skill = 0.93 + (i / 12) * 0.08 + rnd() * 0.02; this.karts.push(k);
+      k.ai.lane = lane * 0.8; k.ai.skill = 0.93 + (i / ids.length) * 0.08 + rnd() * 0.02; this.karts.push(k);
     });
     this.player = this.karts[0]; this.player.isPlayer = true;
     this._placeBoxes(); this._placeCoins(); this._placePads();
@@ -93,15 +94,15 @@ export class Race {
   }
 
   _makeKart(id, body, isPlayer, stats) {
-    const mesh = makeKart(id, { body }); this.scene.add(mesh);
-    const fl = []; for (const s of [-1, 1]) { const f = IT.flame(1.3); f.rotation.x = -Math.PI / 2 - 0.35; f.position.set(s * 0.38, 1.25, -2.25); f.visible = false; mesh.userData.chassis.add(f); fl.push(f); }
+    const mesh = bakeKart(makeKart(id, { body })); mesh.rotation.order = 'YXZ'; this.scene.add(mesh);
+    const fl = []; for (const s of [-1, 1]) { const f = IT.flame(1.3); f.rotation.x = -Math.PI / 2 - 0.35; f.position.set(s * 0.38, 1.25 + (body === 'buggy' ? 0.35 : 0), -2.25); f.visible = false; mesh.add(f); fl.push(f); }
     const shield = IT.bubbleShield(2.7); shield.position.y = 1.7; shield.visible = false; mesh.add(shield);
-    const front = mesh.children.filter(o => o !== mesh.userData.chassis && o.position.z > 0.5 && o.type === 'Group');
+    const front = mesh.userData.front;
     return { id, isPlayer, mesh, flames: fl, shieldMesh: shield, front, stats, pos: new V3(), heading: 0, speed: 0, y: 0, vy: 0, visDrift: 0, drift: 0, driftCharge: 0, driftStage: 0, boost: 0, spin: 0, spinAng: 0, slide: 0, slow: 0, shield: 0, golden: 0, magnet: 0, coins: 0, item: null, count: 0, roulette: 0, idx: 0, lap: 0, passedHalf: true, progress: 0, place: 1, finished: false, finishTime: 0, offroad: false, steer: 0, wallT: 0, rocket: 0,
       ai: { lane: 0, skill: 1, itemT: 0, laneT: rnd() * 10, driftHold: 0, stuck: 0 } };
   }
   _placeBoxes() {
-    for (const u of [0.13, 0.37, 0.61, 0.85]) for (let i = 0; i < 4; i++) { const lat = (i - 1.5) * 3.4; const g = new THREE.Group(); g.add(this._goodBox()); g.position.copy(this.td.place(u, lat)).setY(1.6); this.scene.add(g); this.boxes.push({ g, active: true, t: 0, pos: g.position.clone() }); }
+    for (const u of [0.13, 0.37, 0.61, 0.85]) for (let i = 0; i < 4; i++) { const lat = (i - 1.5) * 4.6; const g = new THREE.Group(); g.add(this._goodBox()); g.position.copy(this.td.place(u, lat)).setY(1.6); this.scene.add(g); this.boxes.push({ g, active: true, t: 0, pos: g.position.clone() }); }
   }
   _goodBox() {
     if (!this._boxTpl) { const tex = (() => { const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'); const gr = g.createLinearGradient(0, 0, 256, 256); ['#ff3d7f', '#ffc93c', '#19d3c5', '#8b5cf6'].forEach((col, i) => gr.addColorStop(i / 3, col)); g.fillStyle = gr; g.fillRect(0, 0, 256, 256); g.fillStyle = '#fff'; g.font = '900 190px Bungee, Arial Black'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('?', 128, 140); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
@@ -113,12 +114,14 @@ export class Race {
   _placeCoins() {
     const coinTpl = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'); const gr = g.createRadialGradient(55, 50, 5, 64, 64, 64); gr.addColorStop(0, '#fff3b0'); gr.addColorStop(0.6, '#ffc93c'); gr.addColorStop(1, '#d48a00'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128); g.fillStyle = '#c27a00'; g.beginPath(); g.ellipse(64, 80, 24, 20, 0, 0, 7); g.fill(); for (const [x, y] of [[33, 53], [51, 33], [77, 33], [95, 53]]) { g.beginPath(); g.ellipse(x, y, 10, 13, 0, 0, 7); g.fill(); } const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
     const face = new THREE.MeshStandardMaterial({ map: coinTpl, metalness: 0.8, roughness: 0.25, emissive: 0x6a4200, emissiveIntensity: 0.7 }); const rim = new THREE.MeshStandardMaterial({ color: 0xffc94a, metalness: 1, roughness: 0.2, emissive: 0x4a3000 });
-    const geo = new THREE.CylinderGeometry(0.7, 0.7, 0.15, 24);
-    for (const [u, lat] of [[0.05, -4.5], [0.22, 4], [0.29, -2], [0.45, 3], [0.53, -4], [0.69, 0], [0.77, 4.5], [0.93, -3]]) for (let k = 0; k < 5; k++) { const m = new THREE.Mesh(geo, [rim, face, face]); m.rotation.x = Math.PI / 2; const pos = this.td.place(u + k * 0.0035, lat).setY(1.1); m.position.copy(pos); this.scene.add(m); this.coins.push({ m, pos, active: true, t: 0 }); }
+    const geo = new THREE.CylinderGeometry(0.7, 0.7, 0.15, 20); geo.rotateX(Math.PI / 2);
+    const spots = []; for (const [u, lat] of [[0.05, -6.5], [0.22, 5.5], [0.29, -3], [0.45, 4], [0.53, -6], [0.69, 0], [0.77, 6.5], [0.93, -4]]) for (let k = 0; k < 5; k++) spots.push(this.td.place(u + k * 0.0035, lat).setY(1.1));
+    this.coinMesh = new THREE.InstancedMesh(geo, [rim, face, face], spots.length); this.coinMesh.castShadow = true; this.scene.add(this.coinMesh);
+    spots.forEach((pos, i) => this.coins.push({ i, pos, active: true, t: 0 })); this._coinM = new THREE.Matrix4(); this._coinQ = new THREE.Quaternion(); this._coinS = new V3(1, 1, 1); this._coinZ = new V3(0, 0, 0); this._coinE = new THREE.Euler();
   }
   _placePads() {
     const tex = (() => { const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'); for (let k = 0; k < 3; k++) { const y = 200 - k * 75; g.fillStyle = k % 2 ? '#ffd23f' : '#ff7a1a'; g.beginPath(); g.moveTo(20, y); g.lineTo(128, y - 70); g.lineTo(236, y); g.lineTo(236, y + 34); g.lineTo(128, y - 36); g.lineTo(20, y + 34); g.fill(); } const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
-    for (const [u, lat] of [[0.1, 3.5], [0.33, -3.5], [0.57, 0], [0.8, 3.5]]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(5, 6), new THREE.MeshBasicMaterial({ map: tex, transparent: true, toneMapped: false, color: new THREE.Color(2.2, 2.2, 2.2), depthWrite: false })); const i = this.td.at(Math.round(u * this.td.N)); m.position.copy(this.td.place(u, lat)).setY(0.09); m.rotation.set(0, this.td.heading(i), 0); m.rotateX(-Math.PI / 2); m.rotateZ(Math.PI); this.scene.add(m); this.pads.push({ pos: m.position.clone(), m }); }
+    for (const [u, lat] of [[0.1, 5], [0.33, -5], [0.57, 0], [0.8, 5]]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(5, 6), new THREE.MeshBasicMaterial({ map: tex, transparent: true, toneMapped: false, color: new THREE.Color(2.2, 2.2, 2.2), depthWrite: false })); const i = this.td.at(Math.round(u * this.td.N)); m.position.copy(this.td.place(u, lat)).setY(0.09); m.rotation.set(0, this.td.heading(i), 0); m.rotateX(-Math.PI / 2); m.rotateZ(Math.PI); this.scene.add(m); this.pads.push({ pos: m.position.clone(), m }); }
   }
 
   // ---------- bucle ----------
@@ -137,13 +140,14 @@ export class Race {
     this.world.aimSun(p.pos);
     // animación de cajas y monedas
     const rot = this.time * 1.4; for (const b of this.boxes) { if (!b.active) { b.t -= dt; if (b.t <= 0) { b.active = true; b.g.visible = true; } } b.g.rotation.set(rot * 0.6, rot, 0.3); b.g.position.y = 1.6 + Math.sin(this.time * 2 + b.pos.x) * 0.2; }
-    for (const c of this.coins) { if (!c.active) { c.t -= dt; if (c.t <= 0) { c.active = true; c.m.visible = true; } } c.m.rotation.z = this.time * 3; }
+    for (const c of this.coins) { if (!c.active) { c.t -= dt; if (c.t <= 0) c.active = true; } this._coinQ.setFromEuler(this._coinE.set(0, this.time * 3 + c.i * 0.4, 0)); this._coinM.compose(c.pos, this._coinQ, c.active ? this._coinS : this._coinZ); this.coinMesh.setMatrixAt(c.i, this._coinM); }
+    this.coinMesh.instanceMatrix.needsUpdate = true; if (!this._coinBS) { this.coinMesh.computeBoundingSphere(); this._coinBS = true; }
   }
 
   _input0() { return { up: false, down: false, left: false, right: false, drift: false, item: false, itemEdge: false }; }
   _ai(k, dt) {
     const inp = this._input0(); if (k.finished && !k.isPlayer) { inp.up = true; }
-    const a = k.ai; a.laneT += dt; const lane = clamp(a.lane + Math.sin(a.laneT * 0.35) * 2.2, -HALF + 1.5, HALF - 1.5);
+    const a = k.ai; a.laneT += dt; const lane = clamp(a.lane + Math.sin(a.laneT * 0.35) * 3, -HALF + 2, HALF - 2);
     const look = Math.round((14 + Math.abs(k.speed) * 0.45) * this.td.perUnit); const i = this.td.at(k.idx + look);
     tmpV.copy(this.td.p[i]).addScaledVector(this.td.n[i], lane).sub(k.pos);
     const desired = Math.atan2(tmpV.x, tmpV.z); const diff = wrapA(desired - k.heading);
@@ -164,7 +168,7 @@ export class Race {
   }
 
   _kartPhysics(k, inp, dt) {
-    const s = k.stats; let maxS = (34 + s.vel * 3.2) * (1 + Math.min(k.coins, 10) * 0.008) * (k.aiMul || 1); const acc = 15 + s.acc * 4.2; const turnRate = 1.55 + s.man * 0.2;
+    const s = k.stats; let maxS = (37 + s.vel * 3.4) * (1 + Math.min(k.coins, 10) * 0.008) * (k.aiMul || 1); const acc = 17 + s.acc * 4.4; const turnRate = 1.55 + s.man * 0.2;
     // posición en pista
     const nr = this.td.nearest(k.pos, k.idx); const prevIdx = k.idx; k.idx = nr.idx; k.lat = nr.lat;
     k.offroad = Math.abs(nr.lat) > OFF && k.boost <= 0;
@@ -224,7 +228,7 @@ export class Race {
       for (const b of this.boxes) if (b.active && Math.abs(b.pos.x - k.pos.x) < 2.2 && Math.abs(b.pos.z - k.pos.z) < 2.2) { b.active = false; b.t = 2.5; b.g.visible = false; for (let i = 0; i < 14; i++) this.glowP.emit(b.pos, new V3((rnd() - 0.5) * 12, rnd() * 8, (rnd() - 0.5) * 12), 0.6, new THREE.Color().setHSL(rnd(), 1, 0.6).multiplyScalar(3), 0.15, 10);
         if (!k.item && k.roulette <= 0) { k.item = rollItem(k.place, this.karts.length); k.count = k.item === 'triple' ? 3 : 1; k.roulette = k.isPlayer ? 1.3 : 0.1; k.ai.itemT = 0.8 + rnd() * 2.5; if (k.isPlayer) { audio.sfx('box'); this.events.push({ type: 'roulette' }); } } }
       const mr = k.magnet > 0 ? 12 : 1.8;
-      for (const c of this.coins) if (c.active) { const dx = c.pos.x - k.pos.x, dz = c.pos.z - k.pos.z; if (dx * dx + dz * dz < mr * mr) { c.active = false; c.t = 9; c.m.visible = false; if (k.coins < 10) k.coins++; if (k.isPlayer) { audio.sfx('coin'); this.coinsGot = (this.coinsGot || 0) + 1; } for (let i = 0; i < 6; i++) this.glowP.emit(c.pos, new V3((rnd() - 0.5) * 6, rnd() * 6, (rnd() - 0.5) * 6), 0.5, new THREE.Color(3, 2.4, 0.6), 0.12, 8); } }
+      for (const c of this.coins) if (c.active) { const dx = c.pos.x - k.pos.x, dz = c.pos.z - k.pos.z; if (dx * dx + dz * dz < mr * mr) { c.active = false; c.t = 9; if (k.coins < 10) k.coins++; if (k.isPlayer) { audio.sfx('coin'); this.coinsGot = (this.coinsGot || 0) + 1; } for (let i = 0; i < 6; i++) this.glowP.emit(c.pos, new V3((rnd() - 0.5) * 6, rnd() * 6, (rnd() - 0.5) * 6), 0.5, new THREE.Color(3, 2.4, 0.6), 0.12, 8); } }
     }
   }
   _useItem(k) {
@@ -304,7 +308,7 @@ export class Race {
     for (const k of this.karts) {
       k.visDrift += ((k.drift * 0.42) - k.visDrift) * Math.min(1, dt * 8);
       const m = k.mesh; m.position.set(k.pos.x, k.y, k.pos.z); m.rotation.y = k.heading + k.visDrift + (k.spin > 0 ? k.spinAng : 0);
-      m.userData.chassis.rotation.z = -k.steer * 0.05 * clamp(k.speed / 30, 0, 1) - k.drift * 0.05; m.userData.chassis.rotation.x = k.boost > 0 ? -0.04 : 0;
+      m.rotation.z = -k.steer * 0.05 * clamp(k.speed / 30, 0, 1) - k.drift * 0.05; m.rotation.x = k.boost > 0 ? -0.04 : 0;
       for (const w of k.front) w.rotation.y = k.steer * 0.45;
       const fl = k.boost > 0; for (const f of k.flames) { f.visible = fl; if (fl) f.scale.set(1, 0.8 + Math.random() * 0.5, 1); }
       k.shieldMesh.visible = k.shield > 0; if (k.shield > 0) k.shieldMesh.rotation.y += dt;

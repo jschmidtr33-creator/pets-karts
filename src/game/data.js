@@ -2,7 +2,7 @@
 import { CHARS } from '../engine/pets.js';
 export { CHARS };
 
-export const CHAR_ORDER = ['luna', 'rocco', 'wally', 'coco', 'otto', 'kira', 'mishi', 'bella', 'max', 'sombra', 'bruno', 'nube'];
+export const CHAR_ORDER = ['luna', 'kiara', 'rocco', 'wally', 'coco', 'otto', 'kira', 'mishi', 'bella', 'max', 'bruno', 'sombra', 'nube'];
 // Pilotos que se desbloquean ganando copas
 export const CHAR_UNLOCK = { sombra: { cup: 'hueso', text: 'Gana la Copa Hueso' }, nube: { cup: 'estambre', text: 'Gana la Copa Estambre' } };
 
@@ -44,9 +44,9 @@ export const CUPS = [
   { id: 'arcoiris', name: 'Copa Arcoíris', col: '#b388ff', stars: 22, prize: 'Croqueta Dorada al inicio' }
 ];
 export const MAX_STARS = TRACKS.length * 3;
-export const POINTS = [15, 12, 10, 8, 7, 6, 5, 4, 3, 2, 1, 0];
-export const starsFor = (pos) => (pos === 1 ? 3 : pos <= 3 ? 2 : pos <= 6 ? 1 : 0);
-export const pawsFor = (pos, coins) => coins * 10 + [120, 90, 70, 55, 45, 35, 25, 20, 15, 10, 5, 5][pos - 1];
+export const POINTS = [10, 8, 6, 5, 4, 3, 2, 1];
+export const starsFor = (pos) => (pos === 1 ? 3 : pos <= 3 ? 2 : pos <= 5 ? 1 : 0);
+export const pawsFor = (pos, coins) => coins * 10 + [120, 90, 70, 50, 35, 25, 15, 10][pos - 1];
 
 // ---------- progreso guardado ----------
 const KEY = 'petskarts.save.v1';

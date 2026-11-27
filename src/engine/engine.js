@@ -72,12 +72,12 @@ function numberTex(n, bg) {
 }
 function wheel(r, w, hub) {
   const g = new THREE.Group();
-  const tire = new THREE.Mesh(new THREE.CylinderGeometry(r, r, w, 48, 1), M.rubber); tire.rotation.z = Math.PI / 2; g.add(tire);
-  const tread = new THREE.Mesh(new THREE.TorusGeometry(r - 0.02, 0.06, 12, 48), M.rubber);
+  const tire = new THREE.Mesh(new THREE.CylinderGeometry(r, r, w, 24, 1), M.rubber); tire.rotation.z = Math.PI / 2; g.add(tire);
+  const tread = new THREE.Mesh(new THREE.TorusGeometry(r - 0.02, 0.06, 6, 24), M.rubber);
   for (const s of [-1, 1]) { const t = tread.clone(); t.rotation.y = Math.PI / 2; t.position.x = s * w * 0.42; g.add(t); }
   for (const s of [-1, 1]) {
-    const rim = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.62, r * 0.62, 0.06, 40), M.chrome); rim.rotation.z = Math.PI / 2; rim.position.x = s * (w / 2 + 0.005); g.add(rim);
-    const cap = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.28, r * 0.32, 0.1, 32), hub); cap.rotation.z = Math.PI / 2; cap.position.x = s * (w / 2 + 0.05); g.add(cap);
+    const rim = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.62, r * 0.62, 0.06, 20), M.chrome); rim.rotation.z = Math.PI / 2; rim.position.x = s * (w / 2 + 0.005); g.add(rim);
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.28, r * 0.32, 0.1, 16), hub); cap.rotation.z = Math.PI / 2; cap.position.x = s * (w / 2 + 0.05); g.add(cap);
     for (let k = 0; k < 5; k++) { const sp = new THREE.Mesh(new THREE.BoxGeometry(0.04, r * 0.95, 0.09), M.chrome); sp.position.x = s * (w / 2 + 0.03); sp.rotation.x = k * Math.PI / 5; g.add(sp); }
   }
   return g;
@@ -88,12 +88,12 @@ export function makeKart(id, opts = {}) {
   const acc = phys({ color: accHex, metalness: 0.3, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.05 });
   const k = new THREE.Group(); const chassis = new THREE.Group(); k.add(chassis);
   const add = (geo, mat, p, rot) => { const m = new THREE.Mesh(geo, mat); m.position.set(...p); if (rot) m.rotation.set(...rot); chassis.add(m); return m; };
-  add(new RoundedBoxGeometry(1.9, 0.42, 3.1, 5, 0.19), paint, [0, 0.52, 0]);
-  add(new RoundedBoxGeometry(1.45, 0.38, 1.1, 5, 0.17), acc, [0, 0.5, 1.75]);
+  add(new RoundedBoxGeometry(1.9, 0.42, 3.1, 3, 0.19), paint, [0, 0.52, 0]);
+  add(new RoundedBoxGeometry(1.45, 0.38, 1.1, 3, 0.17), acc, [0, 0.5, 1.75]);
   add(new RoundedBoxGeometry(2.1, 0.16, 0.45, 4, 0.07), M.darkMetal, [0, 0.38, 2.25]);
-  for (const s of [-1, 1]) add(new RoundedBoxGeometry(0.5, 0.42, 1.7, 5, 0.18), acc, [s * 1.12, 0.56, 0.15]);
-  add(new RoundedBoxGeometry(1.05, 0.95, 0.28, 5, 0.12), M.seat, [0, 1.12, -0.72], [-0.15, 0, 0]);
-  add(new RoundedBoxGeometry(1.3, 0.62, 0.95, 5, 0.18), M.darkMetal, [0, 0.98, -1.35]);
+  for (const s of [-1, 1]) add(new RoundedBoxGeometry(0.5, 0.42, 1.7, 3, 0.18), acc, [s * 1.12, 0.56, 0.15]);
+  add(new RoundedBoxGeometry(1.05, 0.95, 0.28, 3, 0.12), M.seat, [0, 1.12, -0.72], [-0.15, 0, 0]);
+  add(new RoundedBoxGeometry(1.3, 0.62, 0.95, 3, 0.18), M.darkMetal, [0, 0.98, -1.35]);
   for (const s of [-1, 1]) {
     const p = add(new THREE.CylinderGeometry(0.13, 0.16, 0.7, 24, 1, true), M.chrome, [s * 0.38, 1.12, -1.95], [Math.PI / 2 + 0.35, 0, 0]);
     p.material = M.chrome;
@@ -143,7 +143,7 @@ function ribbon(curve, N, a, b, y, vLen, mat) {
   if (g.attributes.normal.getY(0) < 0) { for (let i = 0; i < idx.length; i += 3) { const t = idx[i + 1]; idx[i + 1] = idx[i + 2]; idx[i + 2] = t; } g.setIndex(idx); g.computeVertexNormals(); }
   const m = new THREE.Mesh(g, mat); m.receiveShadow = true; return m;
 }
-export const ROAD_W = 16;
+export const ROAD_W = 22;
 export function placeOnTrack(obj, curve, u, lateral = 0, yawExtra = 0) {
   u = ((u % 1) + 1) % 1;
   const p = curve.getPointAt(u), t = curve.getTangentAt(u), n = new V3(-t.z, 0, t.x).normalize();
@@ -172,4 +172,35 @@ export function dustFX(scene, kart) {
   const smokeMat = new THREE.SpriteMaterial({ map: puffTex(), color: 0xe8dcc6, transparent: true, opacity: 0.35, depthWrite: false });
   kart.updateMatrixWorld(true);
   for (const w of kart.userData.rearWheels) { const base = new V3(); w.getWorldPosition(base); const back = new V3(0, 0, -1).applyQuaternion(kart.quaternion); for (let i = 0; i < 5; i++) { const sp = new THREE.Sprite(smokeMat); sp.position.copy(base).addScaledVector(back, 0.6 + i * 0.6); sp.position.y = 0.3 + i * 0.1; const sc = 0.7 + i * 0.3; sp.scale.set(sc, sc, 1); scene.add(sp); } }
+}
+
+// ---------- optimización: fusionar mallas ----------
+import { mergeGeometries as _mg } from 'three/addons/utils/BufferGeometryUtils.js';
+function _prep(o, rel, keepUv, keepColor) { let g = o.geometry.clone(); if (g.index) g = g.toNonIndexed(); for (const k of Object.keys(g.attributes)) if (!(k === 'position' || k === 'normal' || (keepUv && k === 'uv') || (keepColor && k === 'color'))) g.deleteAttribute(k); if (keepColor && !g.attributes.color) { const n = g.attributes.position.count; g.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(n * 3).fill(1), 3)); } if (!g.attributes.normal) g.computeVertexNormals(); if (keepUv && !g.attributes.uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2)); g.applyMatrix4(rel); g.clearGroups(); return g; }
+// Fusiona todas las mallas simples de un grupo en 3 mallas (mate, metálica, brillante) con color por vértice.
+export function bakeGroup(group, opts = {}) {
+  group.updateMatrixWorld(true); const inv = group.matrixWorld.clone().invert(); const B = { matte: [], metal: [], glow: [] }; const rm = [];
+  group.traverse(o => { if (!o.isMesh || o.userData.keep || o.isInstancedMesh) return; const m = o.material; if (Array.isArray(m) || m.map || (m.transparent && !m.isMeshBasicMaterial)) return; if (opts.skip && opts.skip(o)) return;
+    const g = _prep(o, new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld), false); const c = m.color || new THREE.Color(1, 1, 1); const n = g.attributes.position.count; const arr = new Float32Array(n * 3); for (let i = 0; i < n; i++) { arr[i * 3] = c.r; arr[i * 3 + 1] = c.g; arr[i * 3 + 2] = c.b; } g.setAttribute('color', new THREE.BufferAttribute(arr, 3));
+    (m.isMeshBasicMaterial ? B.glow : (m.metalness > 0.6 ? B.metal : B.matte)).push(g); rm.push(o); });
+  rm.forEach(o => o.parent.remove(o));
+  const mats = { matte: _bakeMats.matte, metal: _bakeMats.metal, glow: _bakeMats.glow }; const out = [];
+  for (const k in B) if (B[k].length) { const mesh = new THREE.Mesh(_mg(B[k]), mats[k]); mesh.castShadow = k !== 'glow' && opts.shadow !== false; mesh.receiveShadow = k === 'matte'; mesh.userData.keep = true; group.add(mesh); out.push(mesh); }
+  return out;
+}
+const _bakeMats = { matte: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0.08 }), metal: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.18, metalness: 1 }), glow: new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }) };
+// Kart listo para jugar: ruedas delanteras separadas (para girar) y el resto fusionado.
+export function bakeKart(k) {
+  const front = k.children.filter(o => o !== k.userData.chassis && o.type === 'Group' && o.position.z > 0.5);
+  for (const w of front) bakeGroup(w);
+  bakeGroup(k, { skip: (o) => front.some(w => { let p = o.parent; while (p) { if (p === w) return true; p = p.parent; } return false; }) });
+  k.userData.front = front; return k;
+}
+// Fusiona mallas estáticas del escenario que comparten material.
+export function mergeStatic(root) {
+  root.updateMatrixWorld(true); const groups = new Map();
+  root.traverse(o => { if (!o.isMesh || o.isInstancedMesh || o.userData.keep || Array.isArray(o.material) || o.material.isShaderMaterial) return; const g = o.geometry; const key = o.material.uuid + (o.castShadow ? 's' : '') + (o.receiveShadow ? 'r' : ''); if (!groups.has(key)) groups.set(key, []); groups.get(key).push(o); });
+  let saved = 0;
+  for (const list of groups.values()) { if (list.length < 3) continue; const keepUv = !!list[0].material.map || !!list[0].material.alphaMap; const keepColor = !!list[0].material.vertexColors; const geos = list.map(o => _prep(o, o.matrixWorld, keepUv, keepColor)); const mg = _mg(geos); if (!mg) continue; const m = new THREE.Mesh(mg, list[0].material); m.castShadow = list[0].castShadow; m.receiveShadow = list[0].receiveShadow; root.add(m); list.forEach(o => o.parent.remove(o)); saved += list.length - 1; }
+  return saved;
 }

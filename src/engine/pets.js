@@ -19,10 +19,10 @@ const hiMat = glow(3, 3, 3);
 const fur = (hex, extra = {}) => phys({ color: hex, roughness: 0.62, sheen: 1, sheenColor: new THREE.Color(0xffffff).lerp(new THREE.Color(hex), 0.3), sheenRoughness: 0.45, ...extra });
 const gloss = (hex, extra = {}) => phys({ color: hex, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.08, ...extra });
 
-function sph(r, mat, pos, scale, seg = 40) { const m = new THREE.Mesh(new THREE.SphereGeometry(r, seg, Math.round(seg * 0.7)), mat); if (pos) m.position.set(...pos); if (scale) m.scale.set(...scale); return m; }
-function caps(r, len, mat) { return new THREE.Mesh(new THREE.CapsuleGeometry(r, len, 12, 24), mat); }
-function cone(r, h, mat, seg = 32) { return new THREE.Mesh(new THREE.ConeGeometry(r, h, seg), mat); }
-function torus(R, r, mat, arc = Math.PI * 2) { return new THREE.Mesh(new THREE.TorusGeometry(R, r, 14, 48, arc), mat); }
+function sph(r, mat, pos, scale, seg = 20) { const m = new THREE.Mesh(new THREE.SphereGeometry(r, seg, Math.round(seg * 0.7)), mat); if (pos) m.position.set(...pos); if (scale) m.scale.set(...scale); return m; }
+function caps(r, len, mat) { return new THREE.Mesh(new THREE.CapsuleGeometry(r, len, 6, 12), mat); }
+function cone(r, h, mat, seg = 16) { return new THREE.Mesh(new THREE.ConeGeometry(r, h, seg), mat); }
+function torus(R, r, mat, arc = Math.PI * 2) { return new THREE.Mesh(new THREE.TorusGeometry(R, r, 8, 28, arc), mat); }
 const P = (m, x, y, z, rx = 0, ry = 0, rz = 0) => { m.position.set(x, y, z); m.rotation.set(rx, ry, rz); return m; };
 
 // ------------ elenco ------------
@@ -39,7 +39,8 @@ export const CHARS = {
   max:    { name: 'Max', breed: 'Pastor alemán', vibe: 'Héroe', kart: [0x1c3faa, 0xffc93c], num: 7, st: [4, 3, 4, 4] },
   sombra: { name: 'Sombra', breed: 'Gato negro', vibe: 'Misterioso', kart: [0x2a1640, 0x9b5cff], num: 0, st: [5, 3, 4, 2] },
   bruno:  { name: 'Bruno', breed: 'Rottweiler', vibe: 'Bonachón', kart: [0xd9381e, 0x2a2a2a], num: 99, st: [4, 2, 3, 5] },
-  nube:   { name: 'Nube', breed: 'Gata siamesa', vibe: 'Elegante', kart: [0x9fd8ff, 0xf4efe4], num: 6, st: [4, 4, 4, 2] }
+  nube:   { name: 'Nube', breed: 'Gata siamesa', vibe: 'Elegante', kart: [0x9fd8ff, 0xf4efe4], num: 6, st: [4, 4, 4, 2] },
+  kiara:  { name: 'Kiara', breed: 'San Bernardo', vibe: 'Protectora', kart: [0xc8322a, 0xfff1d6], num: 21, st: [3, 3, 3, 5] }
 };
 
 function eyes(g, o) {
@@ -254,6 +255,27 @@ export function makeCharacter(id) {
     whiskers(head, -0.13, 0.55);
     for (let i = 0; i < 18; i++) { const a = i / 18 * Math.PI * 2; g.add(sph(0.045, gloss(0xfffaf0, { roughness: 0.1, iridescence: 1 }), [Math.cos(a) * 0.36, 0.58 - Math.max(0, Math.sin(a)) * 0.05, Math.sin(a) * 0.36], null, 16)); }
     shirt = 0x9fd8ff;
+  }
+  if (id === 'kiara') { // San Bernardo: grande, tierna y protectora
+    furMain = fur(0xfdf8f0); const brown = fur(0xa8521f); const dark = fur(0x5a2a10);
+    add(sph(0.64, furMain, [0, 0, 0], [1.18, 1.0, 1.02]));
+    for (const sx of [-1, 1]) { add(sph(0.3, brown, [sx * 0.34, 0.18, 0.28], [1.05, 1.0, 0.75])); add(sph(0.2, dark, [sx * 0.3, 0.14, 0.38], [1.1, 0.9, 0.5])); }
+    add(sph(0.36, brown, [0, 0.42, -0.1], [1.3, 0.7, 1.0]));
+    add(sph(0.12, furMain, [0, 0.36, 0.55], [0.6, 1.4, 0.4]));
+    for (const sx of [-1, 1]) add(sph(0.24, furMain, [sx * 0.16, -0.26, 0.46], [1, 0.95, 0.85]));
+    nose(head, -0.08, 0.72, 1.45);
+    earFloppy(head, -1, brown, { x: 0.62, y: 0.0, len: 0.42, r: 0.2, tilt: 0.25 }); earFloppy(head, 1, brown, { x: 0.62, y: 0.0, len: 0.42, r: 0.2, tilt: 0.25 });
+    eyes(head, { y: 0.14, z: 0.52, spread: 0.28, s: 1.05, iris: 0x6b3a14, lashes: true });
+    brows(head, dark, 0.32, 0.56, 0.28, -0.12);
+    const tongue = sph(0.08, M.pink, [0, -0.43, 0.62], [1, 0.4, 1.2]); add(tongue); smile(head, -0.36, 0.66, 0.13);
+    for (const sx of [-1, 1]) add(sph(0.08, M.pink, [sx * 0.46, -0.12, 0.46], [1.3, 0.7, 0.4]));
+    bow(head, gloss(0xff4f9a), [-0.42, 0.56, 0.1], 0.9);
+    collar(g, gloss(0xc8322a), 0.56, 0.37, false);
+    const barrel = new THREE.Group(); barrel.position.set(0, 0.42, 0.4); barrel.rotation.z = Math.PI / 2;
+    barrel.add(new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.26, 16), fur(0xa8641f, { roughness: 0.5 })));
+    for (const y of [-0.09, 0.09]) barrel.add(P(new THREE.Mesh(new THREE.TorusGeometry(0.112, 0.018, 6, 16), M.gold), 0, y, 0, Math.PI / 2, 0, 0));
+    g.add(barrel);
+    shirt = 0xc8322a;
   }
   bodyFur = furMain;
   const shirtM = phys({ color: shirt, roughness: 0.55, sheen: 0.8, sheenColor: new THREE.Color(0xffffff) });

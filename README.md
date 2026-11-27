@@ -20,14 +20,14 @@
 
 ## Contenido
 
-- 12 pilotos: Luna, Rocco, Profe Wally, Coco, Otto, Kira, Mishi, Bella, Max, Sombra*, Bruno y Nube*.
+- 13 pilotos: Luna, Kiara (San Bernardo), Rocco, Profe Wally, Coco, Otto, Kira, Mishi, Bella, Max, Bruno, Sombra* y Nube*.
 - 5 karts: Clásico, Buggy Garra*, Bólido*, Burbuja* y Lowrider*.
 - 10 pistas en 4 copas: Croqueta, Hueso*, Estambre* y Arcoíris*.
 - 8 premios (Croqueta Turbo, Triple Croqueta, Croqueta Dorada, Hueso Bumerán, Bola de Estambre, Escudo Burbuja, Imán de Patitas y Súper Ladrido) y 4 trampas (Charco de Lodo, Ratón de Cuerda, Caja Falsa y Bola de Pelos).
 - Garaje con mejoras de motor, llantas, turbo, derrape y peso, que se pagan con patitas.
 - Música y efectos 100% sintetizados con Web Audio, todos originales.
 
-\* Se desbloquean en el Modo Aventura. Las estrellas por pista son 3 por ganar, 2 por podio y 1 por quedar entre los 6 primeros.
+\* Se desbloquean en el Modo Aventura. Las estrellas por pista son 3 por ganar, 2 por podio y 1 por quedar entre los 5 primeros.
 
 ## Desarrollo
 

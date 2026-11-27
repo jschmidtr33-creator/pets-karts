@@ -2,7 +2,7 @@ import '@fontsource/bungee';
 import '@fontsource/nunito/800.css';
 import '@fontsource/nunito/900.css';
 import './ui/style.css';
-import { THREE, makeRenderer, studioEnv, makeKart, makeCharacter, glow, canvasTex, placeOnTrack } from './engine/engine.js';
+import { THREE, makeRenderer, studioEnv, makeKart, bakeKart, makeCharacter, glow, canvasTex, placeOnTrack } from './engine/engine.js';
 import { buildWorld } from './engine/world.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
@@ -27,19 +27,22 @@ const lock = (s = 40) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fi
 const trophy = (s = 120) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10v4a5 5 0 0 1-10 0z" fill="#ffd23f" stroke="#1b1035" stroke-width="1.3"/><path d="M7 5H4a3 3 0 0 0 3 4M17 5h3a3 3 0 0 1-3 4" fill="none" stroke="#ffd23f" stroke-width="1.6"/><path d="M10.5 12h3l.5 4h-4z" fill="#ffb21f"/><rect x="7.5" y="16" width="9" height="3" rx="1" fill="#ffd23f" stroke="#1b1035" stroke-width="1.2"/><rect x="6" y="19" width="12" height="2.4" rx="1" fill="#8b5cf6" stroke="#1b1035" stroke-width="1.2"/></svg>`;
 
 // ---------- render principal ----------
-let quality = S.settings.quality || 'alta';
+const weakDevice = isTouch || (navigator.hardwareConcurrency || 8) <= 4 || (navigator.deviceMemory || 8) <= 4;
+let quality = S.settings.qualityChosen ? S.settings.quality : (weakDevice ? 'baja' : 'alta');
+const pixelRatio = () => Math.min(devicePixelRatio, quality === 'alta' ? 1.25 : 0.9);
 const renderer = makeRenderer(innerWidth, innerHeight, { exposure: 0.86 });
-renderer.setPixelRatio(Math.min(devicePixelRatio, quality === 'alta' ? 1.5 : 1));
+renderer.setPixelRatio(pixelRatio());
 document.getElementById('stage').appendChild(renderer.domElement);
 let composer, renderPass, bloomPass;
 function makeComposer() {
-  const rt = new THREE.WebGLRenderTarget(innerWidth, innerHeight, { samples: 4, type: THREE.HalfFloatType });
+  const rt = new THREE.WebGLRenderTarget(innerWidth, innerHeight, { samples: 2, type: THREE.HalfFloatType });
   composer = new EffectComposer(renderer, rt); renderPass = new RenderPass(new THREE.Scene(), new THREE.PerspectiveCamera());
   bloomPass = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.42, 0.4, 1.6);
   composer.addPass(renderPass); composer.addPass(bloomPass); composer.addPass(new OutputPass());
   composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(innerWidth, innerHeight);
 }
 makeComposer();
+function setQuality(q) { quality = q; renderer.setPixelRatio(pixelRatio()); renderer.setSize(innerWidth, innerHeight); makeComposer(); }
 function draw(scene, cam) { cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); if (quality === 'alta') { renderPass.scene = scene; renderPass.camera = cam; composer.render(); } else renderer.render(scene, cam); }
 addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); composer.setSize(innerWidth, innerHeight); });
 
@@ -61,8 +64,8 @@ const kartIcon = (body, locked) => snap('k' + body + locked, () => { const k = m
 let menuWorld = null, menuScene = null; const menuCam = new THREE.PerspectiveCamera(44, 1, 0.1, 5000);
 function buildMenuScene() {
   menuScene = new THREE.Scene(); const t = D.TRACKS[0]; const curve = new THREE.CatmullRomCurve3(t.pts.map(([x, z]) => new V3(x * 1.25, 0, z * 1.25)), true, 'centripetal');
-  menuWorld = buildWorld(menuScene, renderer, { theme: 'park', curve, treeCount: quality === 'baja' ? 250 : 500, shadowSize: 2048, banners: [0.035, 0.2, 0.42, 0.7], sunElev: 22, sunAz: 120 });
-  for (const [id, u, lat] of [['luna', 0.985, -3.2], ['rocco', 0.985, 3.2], ['kira', 0.972, -6], ['wally', 0.972, 0], ['bella', 0.972, 6], ['otto', 0.96, -3.2], ['mishi', 0.96, 3.2]]) { const k = makeKart(id); placeOnTrack(k, curve, u, lat); menuScene.add(k); }
+  menuWorld = buildWorld(menuScene, renderer, { theme: 'park', curve, treeCount: quality === 'baja' ? 220 : 420, grass: quality === 'baja' ? 3000 : 6000, shadowSize: quality === 'baja' ? 1024 : 2048, banners: [0.035, 0.2, 0.42, 0.7], sunElev: 22, sunAz: 120 });
+  for (const [id, u, lat] of [['luna', 0.985, -3.2], ['rocco', 0.985, 3.2], ['kira', 0.972, -6], ['wally', 0.972, 0], ['bella', 0.972, 6], ['otto', 0.96, -3.2], ['mishi', 0.96, 3.2]]) { const k = bakeKart(makeKart(id)); placeOnTrack(k, curve, u, lat); menuScene.add(k); }
   const f = placeOnTrack(new THREE.Object3D(), curve, 0.004, 0); menuWorld.aimSun(f.p); menuWorld.focus = f;
 }
 let studio = null;
@@ -77,7 +80,7 @@ function buildStudio() {
   const r1 = new THREE.PointLight(0xff5fa2, 120, 30); r1.position.set(-6, 4, -5); sc.add(r1); const r2 = new THREE.PointLight(0x3ad6ff, 120, 30); r2.position.set(6, 3, -6); sc.add(r2); sc.add(new THREE.HemisphereLight(0xffd6f0, 0x2a1650, 0.3));
   const cam = new THREE.PerspectiveCamera(30, 1, 0.1, 500); const pivot = new THREE.Group(); pivot.position.y = 0.6; sc.add(pivot);
   let cur = null; const st = { scene: sc, cam, offset: [0, 0],
-    set(id, body, driver = true) { if (cur) pivot.remove(cur); cur = makeKart(id, { body, noDriver: !driver }); pivot.add(cur); },
+    set(id, body, driver = true) { if (cur) pivot.remove(cur); cur = bakeKart(makeKart(id, { body, noDriver: !driver })); pivot.add(cur); },
     update(dt) { pivot.rotation.y += dt * 0.5; const a = innerWidth / innerHeight; cam.position.set(-1, 4.6, 17 * Math.max(1, 1.5 / a)); cam.lookAt(0, 1.9, 0); cam.setViewOffset(innerWidth, innerHeight, -innerWidth * st.offset[0], innerHeight * st.offset[1], innerWidth, innerHeight); } };
   return st;
 }
@@ -85,7 +88,7 @@ function buildStudio() {
 // ---------- controles ----------
 const keys = {}; let itemQueued = false;
 const KEYMAP = { ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', Space: 'drift', ShiftLeft: 'drift', ShiftRight: 'drift', KeyE: 'item', KeyX: 'item', KeyK: 'item', Enter: 'item' };
-addEventListener('keydown', (e) => { if (e.repeat) return; audio.init(); const k = KEYMAP[e.code]; if (app.mode === 'race' && k) { e.preventDefault(); keys[k] = true; if (k === 'item') itemQueued = true; } if ((e.code === 'Escape' || e.code === 'KeyP') && app.mode === 'race') togglePause(); if (e.code === 'KeyM') { S.settings.music = S.settings.music > 0 ? 0 : 0.6; audio.setVolumes(S.settings.music, S.settings.sfx); D.persist(); toast(S.settings.music ? 'Música activada' : 'Música silenciada'); } });
+addEventListener('keydown', (e) => { if (e.repeat) return; audio.init(); const k = KEYMAP[e.code]; if (app.mode === 'race' && k) { e.preventDefault(); keys[k] = true; if (k === 'item') itemQueued = true; } if ((e.code === 'Escape' || e.code === 'KeyP') && app.mode === 'race') togglePause(); if (e.code === 'KeyM') { toggleMusic(); toast(S.settings.music ? 'Música activada' : 'Música quitada'); } });
 addEventListener('keyup', (e) => { const k = KEYMAP[e.code]; if (k) keys[k] = false; });
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; if (app.mode === 'race' && app.race && !app.race.paused && app.race.state !== 'finished') togglePause(); });
 let padPrev = {};
@@ -121,18 +124,24 @@ function toast(text, col = '#ff4f9a') { const t = document.createElement('div');
 const chipsHtml = () => `<div class="chips"><div class="chip dark">${star('#ffd23f', 22)}<span>${D.totalStars()}/${D.MAX_STARS}</span></div><div class="chip dark">${paw('#ffc93c', 22)}<span>${S.paws.toLocaleString('es')}</span></div></div>`;
 function loading(text = 'Cargando pista…') { const d = document.createElement('div'); d.className = 'scr modal'; d.style.background = 'rgba(15,8,35,.88)'; d.innerHTML = `<div style="text-align:center"><div style="animation:pulse 1s infinite">${paw('#ff4f9a', 72)}</div><div class="bung" style="font-size:28px;margin-top:10px">${text}</div></div>`; ui.appendChild(d); return d; }
 
+// ---------- música sí/no ----------
+const musicLabel = () => (S.settings.music > 0 ? '♪ MÚSICA: SÍ' : '♪ MÚSICA: NO');
+const musicBtn = () => `<button class="btn mbtn" data-music aria-label="Activar o quitar la música">${musicLabel()}</button>`;
+function toggleMusic() { if (S.settings.music > 0) { S.settings.lastMusic = S.settings.music; S.settings.music = 0; } else S.settings.music = S.settings.lastMusic || 0.6; audio.setVolumes(S.settings.music, S.settings.sfx); D.persist(); document.querySelectorAll('[data-music]').forEach(b => b.textContent = musicLabel()); const mu = document.getElementById('mu'); if (mu) mu.value = S.settings.music; }
+document.addEventListener('click', (e) => { if (e.target.closest('[data-music]')) { audio.init(); toggleMusic(); } });
+
 // ---------- pantallas ----------
 function showBoot() {
   app.view = 'boot';
-  screen(`<div class="shade"></div><div class="logo"><div class="row"><div style="transform:rotate(-12deg)">${paw('#ff4f9a', 90)}</div><div class="bung big w">PETS</div><div class="bung pink w">KARTS</div></div><div class="bung" style="margin-top:10px;font-size:clamp(14px,1.8vw,24px);letter-spacing:6px;text-shadow:0 3px 0 #1b1035">¡LA CARRERA MÁS PELUDA!</div></div>
+  screen(`<div class="shade"></div><div class="logo"><div class="row"><div class="paw" style="transform:rotate(-12deg)">${paw('#ff4f9a', 90)}</div><div class="bung big w">PETS</div><div class="bung pink w">KARTS</div></div><div class="bung" style="margin-top:10px;font-size:clamp(14px,1.8vw,24px);letter-spacing:6px;text-shadow:0 3px 0 #1b1035">¡LA CARRERA MÁS PELUDA!</div></div>
   <div class="press">${isTouch ? 'TOCA PARA EMPEZAR' : 'PRESIONA CUALQUIER TECLA'}</div>`);
   const go = () => { removeEventListener('keydown', go); removeEventListener('pointerdown', go); audio.init(); audio.setVolumes(S.settings.music, S.settings.sfx); audio.playMusic('menu'); audio.sfx('select'); showTitle(); };
   setTimeout(() => { addEventListener('keydown', go); addEventListener('pointerdown', go); }, 200);
 }
 function showTitle() {
   app.view = 'title'; app.mode = 'menu'; audio.playMusic('menu');
-  screen(`<div class="shade"></div><div class="logo"><div class="row"><div style="transform:rotate(-12deg)">${paw('#ff4f9a', 90)}</div><div class="bung big w">PETS</div><div class="bung pink w">KARTS</div></div><div class="bung" style="margin-top:10px;font-size:clamp(14px,1.8vw,24px);letter-spacing:6px;text-shadow:0 3px 0 #1b1035">¡LA CARRERA MÁS PELUDA!</div></div>
-  <div style="position:absolute;right:clamp(16px,3vw,44px);top:clamp(14px,2.4vw,32px)">${chipsHtml()}</div>
+  screen(`<div class="shade"></div><div class="logo"><div class="row"><div class="paw" style="transform:rotate(-12deg)">${paw('#ff4f9a', 90)}</div><div class="bung big w">PETS</div><div class="bung pink w">KARTS</div></div><div class="bung" style="margin-top:10px;font-size:clamp(14px,1.8vw,24px);letter-spacing:6px;text-shadow:0 3px 0 #1b1035">¡LA CARRERA MÁS PELUDA!</div></div>
+  <div class="hrow" style="position:absolute;right:max(14px,env(safe-area-inset-right));top:max(12px,env(safe-area-inset-top));justify-content:flex-end">${musicBtn()}${chipsHtml()}</div>
   <div class="menu"><button class="btn primary" id="adv" data-sfx>MODO AVENTURA</button><button class="btn" id="free" data-sfx>CARRERA LIBRE</button><button class="btn" id="gar" data-sfx>GARAJE</button><button class="btn" id="opt" data-sfx>OPCIONES</button><button class="btn" id="onl" data-sfx>ONLINE <span class="pill" style="background:#19d3c5;color:#1b1035;margin-left:6px">PRONTO</span></button></div>`);
   on('#adv', () => { audio.sfx('select'); showMap(); }); on('#free', () => { audio.sfx('select'); showSelect(() => showTrackPick()); }); on('#gar', () => { audio.sfx('select'); showGarage(); }); on('#opt', () => { audio.sfx('select'); showOptions(); });
   on('#onl', () => { audio.sfx('wrong'); toast('El multijugador online llega en la próxima actualización'); });
@@ -147,10 +156,10 @@ function showMap() {
       <span style="font-weight:800;font-size:12.5px;color:#d9ccff">Premio: ${c.prize}</span>
       ${open ? `<span class="btn primary" style="padding:8px 12px;font-size:14px;text-align:center;margin-top:6px">JUGAR COPA</span>` : `<span style="display:flex;align-items:center;gap:6px;font-weight:900;color:#ffd23f">${lock(22)} ${c.stars} ★</span>`}</button>
       ${trks.map(t => `<div class="trk ${open ? '' : 'locked'}"><img src="./thumbs/${t.id}.jpg" alt="" loading="lazy"><div class="cap"><span class="bung" style="font-size:17px">${t.name}</span>${open ? `<span style="display:flex;gap:2px">${[0, 1, 2].map(i => star(i < (S.stars[t.id] || 0) ? '#ffd23f' : 'rgba(255,255,255,.25)', 20)).join('')}</span>` : ''}</div>${open ? '' : `<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:8px;padding-bottom:26px">${lock(36)}<span class="bung" style="color:#ffd23f">${c.stars} ★</span></div>`}</div>`).join('')}</div>`; }).join('');
-  screen(`<div style="position:absolute;inset:0;background:rgba(27,16,53,.55);backdrop-filter:blur(6px)"></div>
-  <div class="topbar"><span class="bung outline title" style="color:#ffd23f">MODO AVENTURA</span>${chipsHtml()}</div>
-  <div class="sub" style="position:absolute;left:clamp(16px,3vw,44px);top:clamp(70px,8vw,100px)">Gana estrellas en cada pista (3 por ganar, 2 por podio, 1 por quedar entre los 6 primeros) para abrir nuevas copas, karts y pilotos.</div>
-  <div class="wrapscroll">${rows}</div><div class="back"><button class="btn" id="bk" data-sfx>← VOLVER</button></div>`);
+  screen(`<div style="position:absolute;inset:0;background:rgba(27,16,53,.55);backdrop-filter:blur(6px)"></div><div class="layout">
+  <header><span class="bung outline title" style="color:#ffd23f">MODO AVENTURA</span><div class="hrow">${musicBtn()}${chipsHtml()}</div></header>
+  <div class="sub">Gana estrellas en cada pista (3 por ganar, 2 por podio, 1 por quedar entre los 5 primeros) para abrir nuevas copas, karts y pilotos.</div>
+  <main>${rows}</main><footer><button class="btn" id="bk" data-sfx>← VOLVER</button></footer></div>`);
   on('#bk', () => { audio.sfx('back'); showTitle(); });
   on('[data-cup]', (el) => { audio.sfx('select'); const cup = el.dataset.cup; showSelect(() => startCup(cup)); });
 }
@@ -159,23 +168,23 @@ function showSelect(next) {
   if (!studio) studio = buildStudio(); studio.offset = innerWidth > 900 ? [0.22, 0.12] : [0, 0.2]; studio.set(sel, body);
   const render = () => {
     const c = D.CHARS[sel]; const st = D.finalStats(sel, body); const lab = [['Velocidad', st.vel, '#ff4f9a'], ['Aceleración', st.acc, '#ffd23f'], ['Manejo', st.man, '#3ad6ff'], ['Peso', st.peso, '#b388ff']];
-    screen(`<div class="topbar"><span class="bung outline title" style="color:#ffd23f">ELIGE TU PILOTO</span>${chipsHtml()}</div>
-    <div class="selwrap"><div class="chargrid">${D.CHAR_ORDER.map(id => { const ch = D.CHARS[id]; const open = D.charUnlocked(id); return `<button class="card ${id === sel ? 'sel' : ''} ${open ? '' : 'locked'}" data-c="${id}" style="background:linear-gradient(170deg,${hex(ch.kart[0])} 0%,#1b1035 105%)" data-sfx><img src="${portrait(id)}" alt=""><div class="cap"><div class="bung" style="font-size:14px;line-height:1.1">${ch.name}</div><div style="font-weight:800;font-size:11px;color:#d9ccff">${ch.breed}</div></div>${open ? '' : `<div class="lockov">${lock(30)}${D.CHAR_UNLOCK[id].text}</div>`}</button>`; }).join('')}</div>
-    <div class="info dark"><div style="display:flex;align-items:center;justify-content:space-between;gap:8px"><span class="bung" style="font-size:34px">${c.name}</span><span class="pill" style="background:#ff4f9a">${c.vibe}</span></div>
-      <div style="font-weight:900;font-size:16px;color:#ffd6ea;margin-bottom:10px">${c.breed} · Kart ${D.KARTS.find(k => k.id === body).name}</div>
-      ${lab.map(([n, v, col]) => `<div class="stat"><b>${n}</b><div class="bar"><i style="width:${Math.max(6, Math.min(100, v * 20))}%;background:${col}"></i></div></div>`).join('')}
-      <div style="display:flex;gap:10px;margin-top:14px"><button class="btn" id="bk" data-sfx>←</button><button class="btn primary" id="ok" style="flex:1" data-sfx>¡LISTO!</button></div></div></div>`);
+    const statsHtml = lab.map(([n, v, col]) => `<div class="stat"><b>${n}</b><div class="bar"><i style="width:${Math.max(6, Math.min(100, v * 20))}%;background:${col}"></i></div></div>`).join('');
+    screen(`<div class="layout"><header><span class="bung outline title" style="color:#ffd23f">ELIGE TU PILOTO</span><div class="hrow">${musicBtn()}${chipsHtml()}</div></header>
+    <main><div class="selmain"><div class="chargrid">${D.CHAR_ORDER.map(id => { const ch = D.CHARS[id]; const open = D.charUnlocked(id); return `<button class="card ${id === sel ? 'sel' : ''} ${open ? '' : 'locked'}" data-c="${id}" style="background:linear-gradient(170deg,${hex(ch.kart[0])} 0%,#1b1035 105%)" data-sfx><img src="${portrait(id)}" alt=""><div class="cap">${open ? `<div class="bung" style="font-size:14px;line-height:1.1">${ch.name}</div><div style="font-weight:800;font-size:11px;color:#d9ccff">${ch.breed}</div>` : `<div style="font-weight:900;font-size:11px;color:#ffd23f">${D.CHAR_UNLOCK[id].text}</div>`}</div>${open ? '' : `<div class="lockov" style="background:rgba(15,8,35,.45)">${lock(30)}</div>`}</button>`; }).join('')}</div>
+    <div class="info-desk dark"><div style="display:flex;align-items:center;justify-content:space-between;gap:8px"><span class="bung" style="font-size:34px">${c.name}</span><span class="pill" style="background:#ff4f9a">${c.vibe}</span></div>
+      <div style="font-weight:900;font-size:16px;color:#ffd6ea;margin-bottom:10px">${c.breed} · Kart ${D.KARTS.find(k => k.id === body).name}</div>${statsHtml}
+      <div style="display:flex;gap:10px;margin-top:14px"><button class="btn" data-bk data-sfx>←</button><button class="btn primary" data-ok style="flex:1" data-sfx>¡LISTO!</button></div></div></div></main>
+    <footer><div class="info-mob dark"><img src="${portrait(sel)}" alt="" style="width:52px;height:52px;border-radius:50%;background:${hex(c.kart[0])}"><div style="flex:1;min-width:0"><div class="bung" style="font-size:18px;line-height:1.1">${c.name} <span class="pill" style="background:#ff4f9a;font-family:Nunito;font-size:11px;vertical-align:middle">${c.vibe}</span></div><div style="font-weight:800;font-size:12px;color:#ffd6ea">${c.breed}</div></div><button class="btn" data-bk style="padding:12px 14px" data-sfx>←</button><button class="btn primary" data-ok style="padding:12px 18px" data-sfx>¡LISTO!</button></div></footer></div>`);
     on('[data-c]', (el) => { const id = el.dataset.c; if (!D.charUnlocked(id)) { audio.sfx('wrong'); toast(D.CHAR_UNLOCK[id].text + ' para desbloquear'); return; } sel = id; const v = SPECIES_VOICE[id]; audio.voice(v[0], v[1]); studio.set(sel, body); render(); });
-    on('#bk', () => { audio.sfx('back'); showTitle(); });
-    on('#ok', () => { audio.sfx('select'); S.char = sel; S.kart = body; D.persist(); next(); });
+    on('[data-bk]', () => { audio.sfx('back'); showTitle(); });
+    on('[data-ok]', () => { audio.sfx('select'); S.char = sel; S.kart = body; D.persist(); next(); });
   };
   render();
 }
 function showTrackPick() {
   app.view = 'tracks'; studio && (studio.offset = [0, 0]);
-  screen(`<div style="position:absolute;inset:0;background:rgba(27,16,53,.6);backdrop-filter:blur(6px)"></div><div class="topbar"><span class="bung outline title" style="color:#19d3c5">CARRERA LIBRE</span>${chipsHtml()}</div>
-  <div class="wrapscroll"><div class="cards" style="grid-template-columns:repeat(auto-fill,minmax(260px,1fr))">${D.TRACKS.map(t => { const open = D.trackUnlocked(t); return `<button class="trk ${open ? '' : 'locked'}" data-t="${t.id}" style="max-width:none" data-sfx><img src="./thumbs/${t.id}.jpg" alt=""><div class="cap"><span class="bung" style="font-size:17px">${t.name}</span><span style="display:flex;gap:2px">${[0, 1, 2].map(i => star(i < (S.stars[t.id] || 0) ? '#ffd23f' : 'rgba(255,255,255,.25)', 18)).join('')}</span></div>${open ? '' : `<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding-bottom:26px">${lock(36)}</div>`}</button>`; }).join('')}</div></div>
-  <div class="back"><button class="btn" id="bk" data-sfx>← VOLVER</button></div>`);
+  screen(`<div style="position:absolute;inset:0;background:rgba(27,16,53,.6);backdrop-filter:blur(6px)"></div><div class="layout"><header><span class="bung outline title" style="color:#19d3c5">CARRERA LIBRE</span><div class="hrow">${musicBtn()}${chipsHtml()}</div></header>
+  <main><div class="cards" style="grid-template-columns:repeat(auto-fill,minmax(260px,1fr))">${D.TRACKS.map(t => { const open = D.trackUnlocked(t); return `<button class="trk ${open ? '' : 'locked'}" data-t="${t.id}" style="max-width:none" data-sfx><img src="./thumbs/${t.id}.jpg" alt=""><div class="cap"><span class="bung" style="font-size:17px">${t.name}</span><span style="display:flex;gap:2px">${[0, 1, 2].map(i => star(i < (S.stars[t.id] || 0) ? '#ffd23f' : 'rgba(255,255,255,.25)', 18)).join('')}</span></div>${open ? '' : `<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding-bottom:26px">${lock(36)}</div>`}</button>`; }).join('')}</div></main><footer><button class="btn" id="bk" data-sfx>← VOLVER</button></footer></div>`);
   on('#bk', () => { audio.sfx('back'); showTitle(); });
   on('[data-t]', (el) => { const t = D.TRACKS.find(x => x.id === el.dataset.t); if (!D.trackUnlocked(t)) { audio.sfx('wrong'); toast('Consigue más estrellas en Modo Aventura'); return; } audio.sfx('select'); app.gp = null; startRace(t); });
 }
@@ -183,15 +192,14 @@ function showGarage() {
   app.view = 'garage'; if (!studio) studio = buildStudio(); studio.offset = innerWidth > 900 ? [-0.12, 0.08] : [0, 0.25]; let body = S.kart; studio.set(S.char, body);
   const render = () => {
     const k = D.KARTS.find(x => x.id === body); const st = D.finalStats(S.char, body);
-    screen(`<div class="topbar"><span class="bung outline title" style="color:#19d3c5">GARAJE</span>${chipsHtml()}</div>
-    <div class="dark" style="position:absolute;left:clamp(16px,3vw,44px);top:clamp(100px,10vw,130px);width:min(440px,92vw);padding:18px 22px;max-height:calc(100% - 300px);overflow:auto">
+    screen(`<div class="layout"><header><span class="bung outline title" style="color:#19d3c5">GARAJE</span><div class="hrow">${musicBtn()}${chipsHtml()}</div></header>
+    <main><div class="dark gpanel">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span class="bung" style="font-size:26px">${k.name}</span>${S.kart === body ? '<span class="pill" style="background:#2fbf71">EQUIPADO</span>' : ''}</div>
       <div style="font-weight:900;font-size:15px;color:#bfefff;margin:2px 0 10px">${k.desc}</div>
       ${D.UPGRADES.map(u => { const lv = S.upgrades[u.id]; const cost = D.upgradeCost(lv); const max = lv >= 5; return `<div class="stat"><b style="width:80px">${u.name}</b><div style="display:flex;gap:4px;flex:1">${[0, 1, 2, 3, 4].map(i => `<div style="flex:1;height:15px;border-radius:5px;background:${i < lv ? u.col : 'rgba(255,255,255,.14)'};box-shadow:${i < lv ? '0 0 8px ' + u.col : 'none'}"></div>`).join('')}</div><button class="up" data-u="${u.id}" ${max || S.paws < cost ? 'disabled' : ''} style="display:flex;align-items:center;gap:4px;padding:5px 9px;border-radius:12px;background:${max ? '#2fbf71' : '#ffd23f'};color:#1b1035;font-weight:900;font-size:13px;min-width:78px;justify-content:center;opacity:${!max && S.paws < cost ? .5 : 1}" title="${u.desc}" data-sfx>${max ? 'MÁX' : paw('#1b1035', 14) + cost}</button></div>`; }).join('')}
       <div style="margin-top:10px;padding:10px 12px;border-radius:14px;background:rgba(25,211,197,.15);border:2px dashed #19d3c5;font-weight:900;font-size:14px">Velocidad ${(st.vel).toFixed(1)} · Aceleración ${(st.acc).toFixed(1)} · Turbo +${Math.round((st.turbo - 1) * 100)}%</div>
-      ${D.kartUnlocked(k) && S.kart !== body ? '<button class="btn teal" id="eq" style="width:100%;margin-top:12px" data-sfx>EQUIPAR</button>' : ''}</div>
-    <div style="position:absolute;left:clamp(16px,3vw,44px);right:clamp(16px,3vw,44px);bottom:clamp(70px,8vw,96px);display:flex;gap:12px;justify-content:center;flex-wrap:wrap">${D.KARTS.map(x => { const open = D.kartUnlocked(x); return `<button class="card ${x.id === body ? 'sel' : ''}" data-k="${x.id}" style="width:clamp(120px,12vw,180px);aspect-ratio:200/170;background:${open ? 'linear-gradient(170deg,#1f6f8b,#10233f)' : 'linear-gradient(170deg,#2a2440,#120a22)'}" data-sfx><img src="${kartIcon(x.id, !open)}" alt="" style="position:absolute;left:50%;top:-8%;transform:translateX(-50%);width:88%"><div class="cap"><div class="bung" style="font-size:13px">${x.name}</div><div style="font-weight:900;font-size:11px;color:${open ? '#9ff2e9' : '#ffd23f'}">${open ? (S.kart === x.id ? 'Equipado' : 'Desbloqueado') : x.unlock.text}</div></div>${open ? '' : `<div style="position:absolute;left:50%;top:28%;transform:translateX(-50%)">${lock(34)}</div>`}</button>`; }).join('')}</div>
-    <div class="back"><button class="btn" id="bk" data-sfx>← VOLVER</button></div>`);
+      ${D.kartUnlocked(k) && S.kart !== body ? '<button class="btn teal" id="eq" style="width:100%;margin-top:12px" data-sfx>EQUIPAR</button>' : ''}</div></main>
+    <footer class="gfoot"><button class="btn" id="bk" data-sfx>← VOLVER</button><div class="kartrow">${D.KARTS.map(x => { const open = D.kartUnlocked(x); return `<button class="card ${x.id === body ? 'sel' : ''}" data-k="${x.id}" style="background:${open ? 'linear-gradient(170deg,#1f6f8b,#10233f)' : 'linear-gradient(170deg,#2a2440,#120a22)'}" data-sfx><img src="${kartIcon(x.id, !open)}" alt="" style="position:absolute;left:50%;top:-8%;transform:translateX(-50%);width:88%"><div class="cap"><div class="bung" style="font-size:13px">${x.name}</div><div style="font-weight:900;font-size:11px;color:${open ? '#9ff2e9' : '#ffd23f'}">${open ? (S.kart === x.id ? 'Equipado' : 'Desbloqueado') : x.unlock.text}</div></div>${open ? '' : `<div style="position:absolute;left:50%;top:28%;transform:translateX(-50%)">${lock(34)}</div>`}</button>`; }).join('')}</div></footer></div>`);
     on('[data-k]', (el) => { body = el.dataset.k; audio.sfx('click'); studio.set(S.char, body); render(); });
     on('#eq', () => { S.kart = body; D.persist(); audio.sfx('buy'); render(); });
     on('[data-u]', (el) => { const id = el.dataset.u; const cost = D.upgradeCost(S.upgrades[id]); if (S.paws < cost || S.upgrades[id] >= 5) { audio.sfx('wrong'); return; } S.paws -= cost; S.upgrades[id]++; D.persist(); audio.sfx('buy'); render(); });
@@ -202,7 +210,8 @@ function showGarage() {
 function showOptions() {
   app.view = 'options';
   screen(`<div class="modal"><div class="dark" style="width:min(560px,92vw);padding:24px 28px"><div class="bung" style="font-size:32px;color:#ffd23f;margin-bottom:10px">OPCIONES</div>
-    <label class="stat"><b>Música</b><input class="slider" type="range" min="0" max="1" step="0.05" value="${S.settings.music}" id="mu"></label>
+    <div class="stat"><b>Música</b>${musicBtn()}</div>
+    <label class="stat"><b>Volumen música</b><input class="slider" type="range" min="0" max="1" step="0.05" value="${S.settings.music}" id="mu"></label>
     <label class="stat"><b>Efectos</b><input class="slider" type="range" min="0" max="1" step="0.05" value="${S.settings.sfx}" id="fx"></label>
     <div class="stat"><b>Gráficos</b><button class="btn ${quality === 'alta' ? 'primary' : ''}" data-q="alta" style="padding:8px 14px" data-sfx>ALTA</button><button class="btn ${quality === 'baja' ? 'primary' : ''}" data-q="baja" style="padding:8px 14px" data-sfx>RÁPIDA</button></div>
     <div style="margin-top:14px;font-weight:900;font-size:14.5px;line-height:1.7;color:#e6dcff"><div class="bung" style="font-size:18px;color:#fff">CONTROLES</div>
@@ -210,7 +219,7 @@ function showOptions() {
     <div style="display:flex;gap:10px;margin-top:16px"><button class="btn primary" id="ok" data-sfx>LISTO</button><button class="btn" id="reset" data-sfx style="margin-left:auto;font-size:13px">BORRAR PROGRESO</button></div></div></div>`);
   ui.querySelector('#mu').addEventListener('input', (e) => { S.settings.music = +e.target.value; audio.setVolumes(S.settings.music, S.settings.sfx); D.persist(); });
   ui.querySelector('#fx').addEventListener('input', (e) => { S.settings.sfx = +e.target.value; audio.setVolumes(S.settings.music, S.settings.sfx); audio.sfx('coin'); D.persist(); });
-  on('[data-q]', (el) => { quality = S.settings.quality = el.dataset.q; D.persist(); renderer.setPixelRatio(Math.min(devicePixelRatio, quality === 'alta' ? 1.5 : 1)); makeComposer(); showOptions(); });
+  on('[data-q]', (el) => { quality = S.settings.quality = el.dataset.q; S.settings.qualityChosen = true; D.persist(); setQuality(quality); showOptions(); });
   on('#ok', () => { audio.sfx('back'); showTitle(); });
   on('#reset', () => { if (confirmReset()) { localStorage.removeItem('petskarts.save.v1'); location.reload(); } });
 }
@@ -218,7 +227,7 @@ let resetArmed = 0; function confirmReset() { if (Date.now() - resetArmed < 3000
 
 // ---------- carreras ----------
 function startCup(cupId) {
-  const tracks = D.TRACKS.filter(t => t.cup === cupId); app.gp = { cup: cupId, tracks, i: 0, points: {}, history: [] };
+  const tracks = D.TRACKS.filter(t => t.cup === cupId); app.gp = { cup: cupId, tracks, i: 0, points: {}, history: [], rivals: D.CHAR_ORDER.filter(c => c !== S.char && D.charUnlocked(c)).sort(() => Math.random() - 0.5).slice(0, 7) };
   startRace(tracks[0]);
 }
 function startRace(track) {
@@ -226,7 +235,7 @@ function startRace(track) {
   setTimeout(() => {
     if (app.race) { app.race.dispose(); app.race = null; }
     const scene = new THREE.Scene();
-    const race = new Race({ renderer, scene, track, playerChar: S.char, playerKart: S.kart, upgrades: S.upgrades, quality, autopilot: params.has('auto') });
+    const race = new Race({ renderer, scene, track, playerChar: S.char, playerKart: S.kart, upgrades: S.upgrades, quality, rivals: app.gp ? app.gp.rivals : null });
     if (app.gp && app.gp.cup === 'arcoiris' && S.cupsWon.arcoiris) { race.player.item = 'dorada'; race.player.count = 1; }
     app.race = race; app.track = track; app.mode = 'race'; app.view = 'race'; l.remove();
     audio.playMusic(track.music); buildHud(); if (params.has('auto')) window.__raceReady = true;
@@ -244,8 +253,8 @@ function buildHud() {
     <div class="chargebar" id="hCharge" style="opacity:0"><div class="bung" style="font-size:16px;letter-spacing:2px;text-shadow:0 2px 0 #1b1035">MINI-TURBO</div><div class="bar"><i id="hChargeI" style="width:0%"></i></div></div>
     <div class="place"><div class="bung big p" id="hPlace">12</div><div class="o" id="hPlaceO">º/12</div></div>
     <div class="feed" id="hFeed"></div><div id="hCenter"></div>
-    <button class="btn" id="hPause" style="position:absolute;right:clamp(14px,2.4vw,36px);top:clamp(110px,11vw,150px);padding:8px 14px;font-size:14px;pointer-events:auto" aria-label="Pausa">II</button>
-  </div>${touchControls()}`);
+    <div class="hrow" style="position:absolute;right:clamp(14px,2.4vw,36px);top:clamp(110px,11vw,150px);pointer-events:auto"><button class="btn mbtn" data-music aria-label="Música">${S.settings.music > 0 ? '♪ SÍ' : '♪ NO'}</button><button class="btn" id="hPause" style="padding:8px 14px;font-size:14px" aria-label="Pausa">II</button></div>
+  </div>${touchControls()}<div class="rotate"><div style="font-size:64px;transform:rotate(90deg)">📱</div><div class="bung" style="font-size:24px">GIRA TU CELULAR</div><div style="font-weight:900">Pets Karts se juega con el celular en horizontal</div></div>`);
   hudEls = { item: ui.querySelector('#hItem'), itemN: ui.querySelector('#hItemN'), coins: ui.querySelector('#hCoins'), rank: ui.querySelector('#hRank'), lap: ui.querySelector('#hLap'), time: ui.querySelector('#hTime'), mini: ui.querySelector('#hMini'), charge: ui.querySelector('#hCharge'), chargeI: ui.querySelector('#hChargeI'), place: ui.querySelector('#hPlace'), placeO: ui.querySelector('#hPlaceO'), feed: ui.querySelector('#hFeed'), center: ui.querySelector('#hCenter') };
   on('#hPause', () => togglePause()); bindTouch(); lastHud = {};
   // fondo del minimapa
@@ -301,11 +310,11 @@ function showResults() {
   const gp = app.gp; if (gp) { res.list.forEach(x => gp.points[x.id] = (gp.points[x.id] || 0) + D.POINTS[x.place - 1]); gp.history.push(me.place); }
   const after = snapshotUnlocks(); const newOnes = after.filter(x => !before.includes(x));
   audio.playMusic('menu');
-  screen(`<div style="position:absolute;inset:0;background:rgba(27,16,53,.55)"></div>
-  <div style="position:absolute;left:0;right:0;top:3vh;text-align:center"><div class="bung ${me.place <= 3 ? 'big' : 'pink'}" style="font-size:clamp(44px,6vw,90px)">${me.place === 1 ? '¡GANASTE!' : me.place <= 3 ? '¡PODIO!' : me.place + 'º LUGAR'}</div>
-  <div style="display:flex;justify-content:center;gap:12px;margin-top:8px;flex-wrap:wrap"><div class="chip dark">${[0, 1, 2].map(i => star(i < stars ? '#ffd23f' : 'rgba(255,255,255,.25)', 24)).join('')}<span style="margin-left:4px">${stars > prevStars ? '¡NUEVO RÉCORD!' : t.name}</span></div><div class="chip dark">${paw('#ffc93c', 22)}<span>+${paws}</span></div></div></div>
-  <div class="dark res" style="position:absolute;left:50%;transform:translateX(-50%);top:clamp(175px,25vh,240px);max-height:calc(100% - clamp(270px,37vh,340px));overflow:auto">${res.list.map(x => `<div class="r ${x.isPlayer ? 'me' : ''}"><span class="bung" style="width:30px">${x.place}</span><img src="${portrait(x.id)}" style="background:${hex(D.CHARS[x.id].kart[0])}" alt=""><span style="flex:1">${D.CHARS[x.id].name}</span><span style="opacity:.85">${x.time != null ? fmtT(x.time) : ''}</span>${gp ? `<span class="bung" style="width:80px;text-align:right">+${D.POINTS[x.place - 1]}</span>` : ''}</div>`).join('')}</div>
-  <div style="position:absolute;left:0;right:0;bottom:4vh;display:flex;justify-content:center;gap:14px;flex-wrap:wrap">${gp ? `<button class="btn primary" id="nx">${gp.i < gp.tracks.length - 1 ? 'SIGUIENTE PISTA' : 'VER RESULTADOS DE LA COPA'}</button>` : `<button class="btn primary" id="again">REVANCHA</button><button class="btn" id="menu">MENÚ</button>`}</div>`);
+  screen(`<div style="position:absolute;inset:0;background:rgba(27,16,53,.55)"></div><div class="layout" style="align-items:center">
+  <header style="flex-direction:column;justify-content:center"><div class="bung ${me.place <= 3 ? 'big' : 'pink'}" style="font-size:clamp(40px,6vw,90px);line-height:1">${me.place === 1 ? '¡GANASTE!' : me.place <= 3 ? '¡PODIO!' : me.place + 'º LUGAR'}</div>
+  <div class="hrow" style="justify-content:center"><div class="chip dark">${[0, 1, 2].map(i => star(i < stars ? '#ffd23f' : 'rgba(255,255,255,.25)', 24)).join('')}<span style="margin-left:4px">${stars > prevStars ? '¡NUEVO RÉCORD!' : t.name}</span></div><div class="chip dark">${paw('#ffc93c', 22)}<span>+${paws}</span></div></div></header>
+  <main style="width:min(720px,100%)"><div class="dark res" style="width:100%">${res.list.map(x => `<div class="r ${x.isPlayer ? 'me' : ''}"><span class="bung" style="width:30px">${x.place}</span><img src="${portrait(x.id)}" style="background:${hex(D.CHARS[x.id].kart[0])}" alt=""><span style="flex:1">${D.CHARS[x.id].name}</span><span style="opacity:.85">${x.time != null ? fmtT(x.time) : ''}</span>${gp ? `<span class="bung" style="width:64px;text-align:right">+${D.POINTS[x.place - 1]}</span>` : ''}</div>`).join('')}</div></main>
+  <footer style="justify-content:center">${gp ? `<button class="btn primary" id="nx">${gp.i < gp.tracks.length - 1 ? 'SIGUIENTE PISTA' : 'VER RESULTADOS DE LA COPA'}</button>` : `<button class="btn primary" id="again">REVANCHA</button><button class="btn" id="menu">MENÚ</button>`}</footer></div>`);
   for (const n of newOnes) setTimeout(() => { audio.sfx('unlock'); toast('¡Desbloqueaste ' + n + '!', '#ffd23f'); }, 600);
   if (me.place <= 3) audio.voice(...SPECIES_VOICE[S.char]);
   on('#again', () => { audio.sfx('select'); startRace(t); }); on('#menu', () => { audio.sfx('back'); exitRace(); });
@@ -329,11 +338,12 @@ function showCupEnd() {
 
 // ---------- bucle principal ----------
 let last = performance.now(); let fpsN = 0, fpsT = 0, fps = 0;
-window.__raceInfo = () => { const r = app.race; if (!r) return { view: app.view, fps }; const p = r.player; return { fps, state: r.state, t: +r.time.toFixed(1), lap: p.lap, place: p.place, speed: +p.speed.toFixed(1), lat: +(p.lat || 0).toFixed(1), item: p.item, coins: p.coins, hz: r.hazards.length, pj: r.projectiles.length }; };
+window.__raceInfo = () => { const r = app.race; if (!r) return { view: app.view, fps }; const p = r.player; return { calls: renderer.info.render.calls, tris: renderer.info.render.triangles, fps, state: r.state, t: +r.time.toFixed(1), lap: p.lap, place: p.place, speed: +p.speed.toFixed(1), lat: +(p.lat || 0).toFixed(1), item: p.item, coins: p.coins, hz: r.hazards.length, pj: r.projectiles.length }; };
 function frame(now) {
-  requestAnimationFrame(frame); const dt = Math.min(0.05, (now - last) / 1000); last = now; fpsN++; fpsT += dt; if (fpsT > 1) { fps = fpsN; fpsN = 0; fpsT = 0; }
+  requestAnimationFrame(frame); renderer.info.autoReset = false; renderer.info.reset(); const dt = Math.min(0.05, (now - last) / 1000); last = now; fpsN++; fpsT += dt; if (fpsT > 1) { fps = fpsN; fpsN = 0; fpsT = 0; }
   if (app.mode === 'race' && app.race) {
-    const r = app.race; const steps = +params.get('sim') || 1; for (let s = 0; s < steps; s++) { const sdt = steps > 1 ? 1 / 30 : dt; const inp = params.has('auto') ? r._ai(r.player, sdt) : readInput(); r.update(sdt, inp); if (s < steps - 1) updateHud(sdt); } updateHud(dt); r.camera.aspect = innerWidth / innerHeight; draw(r.scene, r.camera);
+    const r = app.race; if (r.state === 'race' && !r.paused && quality === 'alta' && !S.settings.qualityChosen) { r._pf = (r._pf || 0) + dt; r._pn = (r._pn || 0) + 1; if (r._pf > 4) { if (r._pn / r._pf < 42) { setQuality('baja'); toast('Activé gráficos rápidos para que vaya más fluido', '#19d3c5'); } r._pf = -1e9; } }
+    const steps = +params.get('sim') || 1; for (let s = 0; s < steps; s++) { const sdt = steps > 1 ? 1 / 30 : dt; const inp = params.has('auto') ? r._ai(r.player, sdt) : readInput(); r.update(sdt, inp); if (s < steps - 1) updateHud(sdt); } updateHud(dt); r.camera.aspect = innerWidth / innerHeight; draw(r.scene, r.camera);
   } else if (['select', 'garage'].includes(app.view) && studio) { studio.update(dt); draw(studio.scene, studio.cam); }
   else if (menuScene) { app.menuT += dt; const f = menuWorld.focus; const a = Math.sin(app.menuT * 0.12) * 0.35; menuCam.fov = 44; menuCam.position.copy(f.p).addScaledVector(f.n, 4.5 + a * 6); menuCam.position.y = 2.4 + Math.sin(app.menuT * 0.2) * 0.4; const tg = menuWorld.curve.getPointAt(0.976); menuCam.lookAt(tg.x, 2.6, tg.z); draw(menuScene, menuCam); }
 }
@@ -351,7 +361,7 @@ async function boot() {
 // miniaturas para el mapa (se generan con un script al compilar)
 function renderThumb(id) {
   const t = D.TRACKS.find(x => x.id === id); const scene = new THREE.Scene(); const race = new Race({ renderer, scene, track: t, playerChar: 'luna', playerKart: 'classic', upgrades: S.upgrades, quality: 'alta' });
-  race.state = 'race'; race.raceStart = 0; const pu = 0.08; for (const [i, k] of race.karts.entries()) { const u = pu + (11 - i) * 0.004 * (i % 2 ? 1 : 1.2); const ii = race.td.at(Math.round(u * race.td.N)); k.pos.copy(race.td.p[ii]).addScaledVector(race.td.n[ii], ((i % 3) - 1) * 4); k.heading = race.td.heading(ii); k.idx = ii; }
+  race.state = 'race'; race.raceStart = 0; const pu = 0.08; for (const [i, k] of race.karts.entries()) { const u = pu + (7 - i) * 0.005 * (i % 2 ? 1 : 1.2); const ii = race.td.at(Math.round(u * race.td.N)); k.pos.copy(race.td.p[ii]).addScaledVector(race.td.n[ii], ((i % 3) - 1) * 4); k.heading = race.td.heading(ii); k.idx = ii; }
   race._syncMeshes(0); const p = race.player; const ii = p.idx; const back = race.td.p[race.td.at(ii - Math.round(11 * race.td.perUnit))]; race.camera.position.copy(back).setY(5.5); race.camera.lookAt(race.td.p[race.td.at(ii + Math.round(16 * race.td.perUnit))].clone().setY(1.5)); race.world.aimSun(p.pos);
   draw(scene, race.camera); window.__done = true;
 }
