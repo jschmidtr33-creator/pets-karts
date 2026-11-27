@@ -9,6 +9,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { Race, ITEM_INFO } from './game/race.js';
+import { gradePass } from './engine/fx.js';
 import * as D from './game/data.js';
 import { audio, SPECIES_VOICE } from './audio/audio.js';
 
@@ -38,7 +39,7 @@ function makeComposer() {
   const rt = new THREE.WebGLRenderTarget(innerWidth, innerHeight, { samples: 2, type: THREE.HalfFloatType });
   composer = new EffectComposer(renderer, rt); renderPass = new RenderPass(new THREE.Scene(), new THREE.PerspectiveCamera());
   bloomPass = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.42, 0.4, 1.6);
-  composer.addPass(renderPass); composer.addPass(bloomPass); composer.addPass(new OutputPass());
+  composer.addPass(renderPass); composer.addPass(bloomPass); composer.addPass(new OutputPass()); composer.addPass(gradePass());
   composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(innerWidth, innerHeight);
 }
 makeComposer();
@@ -252,10 +253,12 @@ function buildHud() {
     <div class="mini glass"><canvas id="hMini" width="240" height="240"></canvas></div>
     <div class="chargebar" id="hCharge" style="opacity:0"><div class="bung" style="font-size:16px;letter-spacing:2px;text-shadow:0 2px 0 #1b1035">MINI-TURBO</div><div class="bar"><i id="hChargeI" style="width:0%"></i></div></div>
     <div class="place"><div class="bung big p" id="hPlace">12</div><div class="o" id="hPlaceO">º/12</div></div>
+    <canvas id="hSpeed" style="position:absolute;inset:0;width:100%;height:100%"></canvas>
     <div class="feed" id="hFeed"></div><div id="hCenter"></div>
     <div class="hrow" style="position:absolute;right:clamp(14px,2.4vw,36px);top:clamp(110px,11vw,150px);pointer-events:auto"><button class="btn mbtn" data-music aria-label="Música">${S.settings.music > 0 ? '♪ SÍ' : '♪ NO'}</button><button class="btn" id="hPause" style="padding:8px 14px;font-size:14px" aria-label="Pausa">II</button></div>
   </div>${touchControls()}<div class="rotate"><div style="font-size:64px;transform:rotate(90deg)">📱</div><div class="bung" style="font-size:24px">GIRA TU CELULAR</div><div style="font-weight:900">Pets Karts se juega con el celular en horizontal</div></div>`);
-  hudEls = { item: ui.querySelector('#hItem'), itemN: ui.querySelector('#hItemN'), coins: ui.querySelector('#hCoins'), rank: ui.querySelector('#hRank'), lap: ui.querySelector('#hLap'), time: ui.querySelector('#hTime'), mini: ui.querySelector('#hMini'), charge: ui.querySelector('#hCharge'), chargeI: ui.querySelector('#hChargeI'), place: ui.querySelector('#hPlace'), placeO: ui.querySelector('#hPlaceO'), feed: ui.querySelector('#hFeed'), center: ui.querySelector('#hCenter') };
+  hudEls = { item: ui.querySelector('#hItem'), itemN: ui.querySelector('#hItemN'), coins: ui.querySelector('#hCoins'), rank: ui.querySelector('#hRank'), lap: ui.querySelector('#hLap'), time: ui.querySelector('#hTime'), mini: ui.querySelector('#hMini'), charge: ui.querySelector('#hCharge'), chargeI: ui.querySelector('#hChargeI'), place: ui.querySelector('#hPlace'), placeO: ui.querySelector('#hPlaceO'), feed: ui.querySelector('#hFeed'), center: ui.querySelector('#hCenter'), speed: ui.querySelector('#hSpeed') };
+  speedLines = Array.from({ length: 48 }, () => ({ a: Math.random() * Math.PI * 2, r: Math.random(), w: 1 + Math.random() * 2.5, l: 0.2 + Math.random() * 0.25 }));
   on('#hPause', () => togglePause()); bindTouch(); lastHud = {};
   // fondo del minimapa
   const td = r.td; const xs = td.p.map(p => p.x), zs = td.p.map(p => p.z); const mnx = Math.min(...xs), mnz = Math.min(...zs); const sc = 200 / Math.max(Math.max(...xs) - mnx, Math.max(...zs) - mnz);
@@ -266,12 +269,18 @@ function buildHud() {
 }
 function center(text, cls = 'big', dur = 1100) { if (!hudEls) return; hudEls.center.innerHTML = `<div class="center bung ${cls} pop">${text}</div>`; clearTimeout(msgTimer); msgTimer = setTimeout(() => { if (hudEls) hudEls.center.innerHTML = ''; }, dur); }
 function feed(text, col = '#ff4f9a') { if (!hudEls) return; const d = document.createElement('div'); d.className = 'dark'; d.style.borderColor = col; d.textContent = text; hudEls.feed.appendChild(d); setTimeout(() => d.remove(), 2800); while (hudEls.feed.children.length > 3) hudEls.feed.firstChild.remove(); }
-let rouletteI = 0;
+let rouletteI = 0, speedLines = [], speedI = 0;
+function drawSpeed(dt, h) {
+  const c = hudEls.speed; const W = innerWidth, H = innerHeight; if (c.width !== W) { c.width = W; c.height = H; } const g = c.getContext('2d'); g.clearRect(0, 0, W, H);
+  const target = h.boost ? 1 : h.speed01 > 0.92 ? 0.25 : 0; speedI += (target - speedI) * Math.min(1, dt * 6); if (speedI < 0.02 || h.state !== 'race') return;
+  const cx = W / 2, cy = H * 0.42, R = Math.hypot(W, H) / 2; g.lineCap = 'round';
+  for (const s of speedLines) { s.r += dt * (2.2 + s.w * 0.4); if (s.r > 1) { s.r = 0.35 + Math.random() * 0.2; s.a = Math.random() * Math.PI * 2; } const r1 = R * s.r, r2 = r1 + R * s.l; g.strokeStyle = `rgba(255,255,255,${0.55 * speedI * Math.min(1, (s.r - 0.35) * 4)})`; g.lineWidth = s.w; g.beginPath(); g.moveTo(cx + Math.cos(s.a) * r1, cy + Math.sin(s.a) * r1 * 0.7); g.lineTo(cx + Math.cos(s.a) * r2, cy + Math.sin(s.a) * r2 * 0.7); g.stroke(); }
+}
 function updateHud(dt) {
   const r = app.race; if (!r || !hudEls) return; const h = r.hud();
   if (h.coins !== lastHud.coins) hudEls.coins.textContent = '×' + String(h.coins).padStart(2, '0');
   const lap = `VUELTA <span style="color:#ffc93c">${h.lap}</span>/${h.laps}`; if (lap !== lastHud.lap) hudEls.lap.innerHTML = lap;
-  hudEls.time.textContent = fmtT(h.time);
+  hudEls.time.textContent = fmtT(h.time); drawSpeed(dt, h);
   if (h.place !== lastHud.place) { hudEls.place.textContent = h.place; hudEls.placeO.textContent = `º/${h.n}`; }
   // premio
   const itemKey = h.item === 'roulette' ? 'roulette' : (h.item || '') + h.count + (h.golden ? 'g' : '');
@@ -338,7 +347,7 @@ function showCupEnd() {
 
 // ---------- bucle principal ----------
 let last = performance.now(); let fpsN = 0, fpsT = 0, fps = 0;
-window.__raceInfo = () => { const r = app.race; if (!r) return { view: app.view, fps }; const p = r.player; return { calls: renderer.info.render.calls, tris: renderer.info.render.triangles, fps, state: r.state, t: +r.time.toFixed(1), lap: p.lap, place: p.place, speed: +p.speed.toFixed(1), lat: +(p.lat || 0).toFixed(1), item: p.item, coins: p.coins, hz: r.hazards.length, pj: r.projectiles.length }; };
+window.__app = app; window.__raceInfo = () => { const r = app.race; if (!r) return { view: app.view, fps }; const p = r.player; return { calls: renderer.info.render.calls, tris: renderer.info.render.triangles, fps, state: r.state, t: +r.time.toFixed(1), lap: p.lap, place: p.place, speed: +p.speed.toFixed(1), lat: +(p.lat || 0).toFixed(1), item: p.item, coins: p.coins, hz: r.hazards.length, pj: r.projectiles.length }; };
 function frame(now) {
   requestAnimationFrame(frame); renderer.info.autoReset = false; renderer.info.reset(); const dt = Math.min(0.05, (now - last) / 1000); last = now; fpsN++; fpsT += dt; if (fpsT > 1) { fps = fpsN; fpsN = 0; fpsT = 0; }
   if (app.mode === 'race' && app.race) {

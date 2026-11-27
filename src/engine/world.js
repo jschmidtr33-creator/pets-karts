@@ -75,7 +75,7 @@ function scatterOne(scene, geo, mat, list, opts = {}) {
 
 // ---------- temas ----------
 export const THEMES = {
-  park: { sunElev: 34, sunAz: 150, turb: 2.2, ray: 1.3, mie: 0.003, fog: 0xcde4f2, grassA: 0x5fbf3f, grassB: 0x3d9b35, far: 0xa9c47a, edge: 0xb39463, trees: ['leaf', 'leaf', 'leaf', 'leafLight', 'cherry', 'pine'], env: 0.6, hemi: [0xd6ecff, 0x5a8a3a, 0.75], sun: 0xfff1d6, sunI: 3.3 },
+  park: { sunElev: 34, sunAz: 150, turb: 2.2, ray: 1.3, mie: 0.003, fog: 0xcde4f2, grassA: 0x62c93c, grassB: 0x3fa52f, far: 0xa9c47a, edge: 0xb39463, trees: ['leaf', 'leaf', 'leaf', 'leafLight', 'cherry', 'pine'], env: 0.6, hemi: [0xd6ecff, 0x5a8a3a, 0.75], sun: 0xfff1d6, sunI: 3.3 },
   beach: { sunElev: 7, sunAz: 205, turb: 7, ray: 2.6, mie: 0.012, fog: 0xf3c9a0, grassA: 0xe9d39c, grassB: 0xdcc07e, far: 0x8fb05a, edge: 0xe9d39c, trees: ['palm', 'palm', 'palm', 'palm', 'bush'], env: 0.55, hemi: [0xffd2b0, 0x7a6a40, 0.7], sun: 0xffb36b, sunI: 3.6, ocean: true },
   autumn: { sunElev: 26, sunAz: 140, turb: 3, ray: 1.4, mie: 0.004, fog: 0xe8d9c4, grassA: 0x9bb04a, grassB: 0x6f8f3a, far: 0xb08a4a, edge: 0xa88456, trees: ['autumn', 'autumnRed', 'autumn', 'pine', 'leaf'], env: 0.6, hemi: [0xffe6c8, 0x6a5a2a, 0.7], sun: 0xffe0b0, sunI: 3.2 },
   volcano: { sunElev: 9, sunAz: 120, turb: 9, ray: 3.5, mie: 0.02, fog: 0xb8775a, grassA: 0x6a4a3a, grassB: 0x4a3028, far: 0x3a2420, edge: 0x5a3a2a, trees: ['dead', 'dead', 'bush'], env: 0.5, hemi: [0xffb08a, 0x3a2018, 0.65], sun: 0xff9a5a, sunI: 3.4, lava: true },
@@ -205,6 +205,24 @@ export function buildWorld(scene, renderer, opts = {}) {
   if (th.rainbow) {
     const cols = [[4, 0.6, 0.8], [4, 2, 0.4], [4, 3.6, 0.6], [0.8, 3.4, 1], [0.6, 1.8, 4], [2.2, 0.8, 4]];
     cols.forEach((c, i) => { const arc = new THREE.Mesh(new THREE.TorusGeometry(420 - i * 14, 7, 12, 120, Math.PI), new THREE.MeshBasicMaterial({ color: new THREE.Color(...c).multiplyScalar(0.45), transparent: true, opacity: 0.75, fog: false, toneMapped: false })); arc.position.set(20, -20, 650); scene.add(arc); });
+  }
+
+  // ---- flechas en las curvas ----
+  { const chevT = (dir) => canvasTex(512, 128, (g, W, H) => { g.fillStyle = '#1b1035'; g.fillRect(0, 0, W, H); g.fillStyle = '#ffd23f'; for (let x = -20; x < W; x += 110) { g.beginPath(); if (dir > 0) { g.moveTo(x, 14); g.lineTo(x + 50, 14); g.lineTo(x + 90, 64); g.lineTo(x + 50, 114); g.lineTo(x, 114); g.lineTo(x + 40, 64); } else { g.moveTo(x + 90, 14); g.lineTo(x + 40, 14); g.lineTo(x, 64); g.lineTo(x + 40, 114); g.lineTo(x + 90, 114); g.lineTo(x + 50, 64); } g.fill(); } g.strokeStyle = '#ff3d7f'; g.lineWidth = 10; g.strokeRect(5, 5, W - 10, H - 10); });
+    const mats = { 1: new THREE.MeshStandardMaterial({ map: chevT(1), roughness: 0.5, emissiveMap: chevT(1), emissive: 0xffffff, emissiveIntensity: th.night || th.lamps ? 0.8 : 0.15 }), [-1]: new THREE.MeshStandardMaterial({ map: chevT(-1), roughness: 0.5, emissiveMap: chevT(-1), emissive: 0xffffff, emissiveIntensity: th.night || th.lamps ? 0.8 : 0.15 }) };
+    const legM = new THREE.MeshStandardMaterial({ color: 0x555a66, metalness: 0.7, roughness: 0.4 }); const boardG = new THREE.BoxGeometry(6, 1.5, 0.25); const legG = new THREE.CylinderGeometry(0.12, 0.12, 1.4, 6);
+    const NS = 600; let lastU = -1;
+    for (let i = 0; i < NS; i++) { const u = i / NS; const a = curve.getTangentAt(u), b = curve.getTangentAt((u + 0.02) % 1); const turn = a.x * b.z - a.z * b.x; if (Math.abs(turn) < 0.16 || u - lastU < 0.012) continue; lastU = u;
+      const outer = turn > 0 ? 1 : -1; const o = new THREE.Object3D(); const { t } = placeOnTrack(o, curve, (u + 0.012) % 1, outer * (ROAD_W / 2 + 4.5));
+      const board = new THREE.Mesh(boardG, mats[outer > 0 ? -1 : 1]); board.position.copy(o.position).setY(1.9); board.rotation.y = Math.atan2(t.x, t.z) + Math.PI / 2 * outer + Math.PI / 2 * (outer > 0 ? 1 : -1) + Math.PI / 2; board.castShadow = true; scene.add(board);
+      for (const s of [-1.8, 1.8]) { const leg = new THREE.Mesh(legG, legM); leg.position.copy(board.position).addScaledVector(t, s).setY(0.7); scene.add(leg); } }
+  }
+  // ---- globos aerostáticos ----
+  if (!th.night && !th.lava && !th.snow) {
+    const stripes = [['#ff3d7f', '#ffd23f'], ['#19d3c5', '#ffffff'], ['#8b5cf6', '#ffd23f'], ['#ff7a1a', '#ffffff'], ['#2fbf71', '#ffd23f']].map(([a, b]) => new THREE.MeshStandardMaterial({ roughness: 0.6, map: canvasTex(256, 64, (g, W, H) => { for (let x = 0; x < W; x += 32) { g.fillStyle = (x / 32) % 2 ? a : b; g.fillRect(x, 0, 32, H); } }) }));
+    const basketM = new THREE.MeshStandardMaterial({ color: 0x8a5a2a, roughness: 0.9 }); const env = new THREE.SphereGeometry(7, 20, 14); env.scale(1, 1.15, 1); const bask = new THREE.BoxGeometry(2.4, 1.8, 2.4);
+    for (let i = 0; i < 9; i++) { const a = i / 9 * Math.PI * 2 + rnd(); const R = 160 + rnd() * 260; const x = Math.cos(a) * R + 20, z = Math.sin(a) * R + 100, y = 55 + rnd() * 70;
+      const e = new THREE.Mesh(env, stripes[i % 5]); e.position.set(x, y, z); e.rotation.y = rnd() * 3; scene.add(e); const b = new THREE.Mesh(bask, basketM); b.position.set(x, y - 11, z); scene.add(b); }
   }
 
   // ---- papel picado ----

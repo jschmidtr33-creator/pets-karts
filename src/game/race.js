@@ -4,6 +4,7 @@ import { buildWorld } from '../engine/world.js';
 import * as IT from '../engine/items.js';
 import { CHARS, CHAR_ORDER, finalStats } from './data.js';
 import { audio } from '../audio/audio.js';
+import { SpriteParticles, blobShadow } from '../engine/fx.js';
 
 const V3 = THREE.Vector3; const tmpV = new V3(), tmpV2 = new V3();
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -73,8 +74,9 @@ export class Race {
     const curve2 = new THREE.CatmullRomCurve3(track.pts.map(([x, z]) => new V3(x * 1.6, 0, z * 1.6)), true, 'centripetal');
     this.world = buildWorld(scene, renderer, { theme: track.theme, curve: curve2, treeCount: quality === 'baja' ? 260 : 480, grass: quality === 'baja' ? 3500 : 7000, shadowSize: quality === 'baja' ? 1024 : 2048, banners: [0.2, 0.45, 0.72], ads: [0.045, 0.13, 0.25, 0.47, 0.62, 0.88, 0.955] });
     this.curve = curve2; this.td = new TrackData(curve2);
-    this.glowP = new Particles(scene, 900, new THREE.MeshBasicMaterial({ toneMapped: false }));
-    this.solidP = new Particles(scene, 500, new THREE.MeshStandardMaterial({ roughness: 0.6 }));
+    this.smoke = new SpriteParticles(scene, 1200); this.glowS = new SpriteParticles(scene, 1400, { additive: true }); this.starsP = new SpriteParticles(scene, 160, { additive: true, star: true });
+    const legacy = (sp, k, alpha = 1) => ({ emit: (p, v, l, c, s, grav = 0, drag = 0) => sp.emit(p, v, l, c, s * k, { grav, drag, alpha }), update: () => {} });
+    this.glowP = legacy(this.glowS, 6); this.solidP = legacy(this.smoke, 7, 0.9); this.shake = 0;
     this.karts = []; this.objects = []; this.boxes = []; this.coins = []; this.pads = []; this.hazards = []; this.projectiles = []; this.waves = []; this.events = [];
     // parrilla de salida
     const pool = CHAR_ORDER.filter(c => c !== playerChar).sort(() => Math.random() - 0.5); const ids = [playerChar, ...(rivals || pool).filter(c => c !== playerChar)].slice(0, 8); this.ids = ids;
@@ -97,8 +99,8 @@ export class Race {
     const mesh = bakeKart(makeKart(id, { body })); mesh.rotation.order = 'YXZ'; this.scene.add(mesh);
     const fl = []; for (const s of [-1, 1]) { const f = IT.flame(1.3); f.rotation.x = -Math.PI / 2 - 0.35; f.position.set(s * 0.38, 1.25 + (body === 'buggy' ? 0.35 : 0), -2.25); f.visible = false; mesh.add(f); fl.push(f); }
     const shield = IT.bubbleShield(2.7); shield.position.y = 1.7; shield.visible = false; mesh.add(shield);
-    const front = mesh.userData.front;
-    return { id, isPlayer, mesh, flames: fl, shieldMesh: shield, front, stats, pos: new V3(), heading: 0, speed: 0, y: 0, vy: 0, visDrift: 0, drift: 0, driftCharge: 0, driftStage: 0, boost: 0, spin: 0, spinAng: 0, slide: 0, slow: 0, shield: 0, golden: 0, magnet: 0, coins: 0, item: null, count: 0, roulette: 0, idx: 0, lap: 0, passedHalf: true, progress: 0, place: 1, finished: false, finishTime: 0, offroad: false, steer: 0, wallT: 0, rocket: 0,
+    const front = mesh.userData.front; const shadow = blobShadow(); this.scene.add(shadow);
+    return { id, isPlayer, mesh, shadow, squash: 0, flames: fl, shieldMesh: shield, front, stats, pos: new V3(), heading: 0, speed: 0, y: 0, vy: 0, visDrift: 0, drift: 0, driftCharge: 0, driftStage: 0, boost: 0, spin: 0, spinAng: 0, slide: 0, slow: 0, shield: 0, golden: 0, magnet: 0, coins: 0, item: null, count: 0, roulette: 0, idx: 0, lap: 0, passedHalf: true, progress: 0, place: 1, finished: false, finishTime: 0, offroad: false, steer: 0, wallT: 0, rocket: 0,
       ai: { lane: 0, skill: 1, itemT: 0, laneT: rnd() * 10, driftHold: 0, stuck: 0 } };
   }
   _placeBoxes() {
@@ -134,7 +136,7 @@ export class Race {
     const racing = this.state === 'race' || this.state === 'finished';
     for (const k of this.karts) { if (racing) { const inp = k.isPlayer && !k.finished ? input : this._ai(k, dt); this._kartPhysics(k, inp, dt); } }
     if (racing) { this._collideKarts(); this._pickups(dt); this._updateHazards(dt); this._updateProjectiles(dt); this._ranking(); }
-    this._fx(dt); this._syncMeshes(dt); this._camera(dt); this.glowP.update(dt); this.solidP.update(dt);
+    this._fx(dt); this._syncMeshes(dt); this._camera(dt); const vh = (window.innerHeight || 800) * this.renderer.getPixelRatio(); this.smoke.update(dt, vh); this.glowS.update(dt, vh); this.starsP.update(dt, vh);
     if (this.state === 'finished') { this.finishT += dt; if (this.finishT > 5 && !this.done) { this.done = true; this.events.push({ type: 'results' }); } }
     const p = this.player; audio.updateEngine(clamp(Math.abs(p.speed) / 50, 0, 1), p.boost > 0, p.drift !== 0, p.offroad);
     this.world.aimSun(p.pos);
@@ -196,9 +198,9 @@ export class Race {
     // mover
     fwd(k.heading, tmpV); const side = new V3(tmpV.z, 0, -tmpV.x);
     k.pos.addScaledVector(tmpV, k.speed * dt); if (k.drift) k.pos.addScaledVector(side, -k.drift * spd * 0.1 * dt);
-    k.vy -= 22 * dt; k.y = Math.max(0, k.y + k.vy * dt); if (k.y === 0) k.vy = 0;
+    const wasAir = k.y > 0.05; k.vy -= 22 * dt; k.y = Math.max(0, k.y + k.vy * dt); if (k.y === 0) { if (wasAir) k.squash = 0.2; k.vy = 0; }
     // muros
-    const nr2 = this.td.nearest(k.pos, k.idx); if (Math.abs(nr2.lat) > WALL) { const n = this.td.n[nr2.idx]; k.pos.addScaledVector(n, (Math.sign(nr2.lat) * WALL - nr2.lat)); k.speed *= 0.55; const th = this.td.heading(nr2.idx); k.heading += wrapA(th - k.heading) * 0.35; if (k.isPlayer && k.wallT <= 0) { audio.sfx('bump'); k.wallT = 0.4; } }
+    const nr2 = this.td.nearest(k.pos, k.idx); if (Math.abs(nr2.lat) > WALL) { const n = this.td.n[nr2.idx]; k.pos.addScaledVector(n, (Math.sign(nr2.lat) * WALL - nr2.lat)); k.speed *= 0.55; const th = this.td.heading(nr2.idx); k.heading += wrapA(th - k.heading) * 0.35; if (k.isPlayer && k.wallT <= 0) { audio.sfx('bump'); k.wallT = 0.4; this.shake = 0.25; } }
     if (k.wallT > 0) k.wallT -= dt;
     // pads de turbo
     for (const p of this.pads) if (Math.abs(p.pos.x - k.pos.x) < 2.6 && Math.abs(p.pos.z - k.pos.z) < 2.6) { if (k.boost < 0.5) { k.boost = 1.0 * s.turbo; if (k.isPlayer) audio.sfx('boost'); } }
@@ -225,10 +227,10 @@ export class Race {
   }
   _pickups(dt) {
     for (const k of this.karts) {
-      for (const b of this.boxes) if (b.active && Math.abs(b.pos.x - k.pos.x) < 2.2 && Math.abs(b.pos.z - k.pos.z) < 2.2) { b.active = false; b.t = 2.5; b.g.visible = false; for (let i = 0; i < 14; i++) this.glowP.emit(b.pos, new V3((rnd() - 0.5) * 12, rnd() * 8, (rnd() - 0.5) * 12), 0.6, new THREE.Color().setHSL(rnd(), 1, 0.6).multiplyScalar(3), 0.15, 10);
+      for (const b of this.boxes) if (b.active && Math.abs(b.pos.x - k.pos.x) < 2.2 && Math.abs(b.pos.z - k.pos.z) < 2.2) { b.active = false; b.t = 2.5; b.g.visible = false; this._burst(b.g.position, 'box');
         if (!k.item && k.roulette <= 0) { k.item = rollItem(k.place, this.karts.length); k.count = k.item === 'triple' ? 3 : 1; k.roulette = k.isPlayer ? 1.3 : 0.1; k.ai.itemT = 0.8 + rnd() * 2.5; if (k.isPlayer) { audio.sfx('box'); this.events.push({ type: 'roulette' }); } } }
       const mr = k.magnet > 0 ? 12 : 1.8;
-      for (const c of this.coins) if (c.active) { const dx = c.pos.x - k.pos.x, dz = c.pos.z - k.pos.z; if (dx * dx + dz * dz < mr * mr) { c.active = false; c.t = 9; if (k.coins < 10) k.coins++; if (k.isPlayer) { audio.sfx('coin'); this.coinsGot = (this.coinsGot || 0) + 1; } for (let i = 0; i < 6; i++) this.glowP.emit(c.pos, new V3((rnd() - 0.5) * 6, rnd() * 6, (rnd() - 0.5) * 6), 0.5, new THREE.Color(3, 2.4, 0.6), 0.12, 8); } }
+      for (const c of this.coins) if (c.active) { const dx = c.pos.x - k.pos.x, dz = c.pos.z - k.pos.z; if (dx * dx + dz * dz < mr * mr) { c.active = false; c.t = 9; if (k.coins < 10) k.coins++; if (k.isPlayer) { audio.sfx('coin'); this.coinsGot = (this.coinsGot || 0) + 1; } this._burst(c.pos, 'coin'); } }
     }
   }
   _useItem(k) {
@@ -255,8 +257,8 @@ export class Race {
     if (kind === 'spin') { k.spin = 1.1; k.speed *= 0.35; k.drift = 0; k.coins = Math.max(0, k.coins - 3); }
     else if (kind === 'mud') { k.slow = 1.6; k.spin = 0.5; k.speed *= 0.5; k.drift = 0; }
     else if (kind === 'slip') { k.slide = 1.4; k.drift = 0; }
-    for (let i = 0; i < 10; i++) this.glowP.emit(k.pos.clone().setY(3.6), new V3(Math.cos(i) * 3, 2 + rnd() * 2, Math.sin(i) * 3), 1.1, new THREE.Color(3, 2.6, 0.5), 0.16, 2);
-    if (k.isPlayer) { audio.sfx(kind === 'mud' ? 'splash' : kind === 'slip' ? 'slip' : 'hit'); this.events.push({ type: 'hit' }); }
+    this._burst(k.pos.clone().setY(2.5 + k.y), 'hit');
+    if (k.isPlayer) { this.shake = 0.45; audio.sfx(kind === 'mud' ? 'splash' : kind === 'slip' ? 'slip' : 'hit'); this.events.push({ type: 'hit' }); }
     return true;
   }
   _updateHazards(dt) {
@@ -266,7 +268,7 @@ export class Race {
       if (h.type === 'falsa') h.m.rotation.y += dt * 1.4;
       for (const k of this.karts) { if (h.dead || (k === h.owner && h.t < 1)) continue; if (Math.abs(h.pos.x - k.pos.x) < (h.type === 'lodo' ? 2.8 : 2) && Math.abs(h.pos.z - k.pos.z) < (h.type === 'lodo' ? 2.8 : 2)) {
         const kind = h.type === 'lodo' ? 'mud' : h.type === 'pelos' ? 'slip' : 'spin';
-        if (this._hit(k, kind)) { if (h.type === 'falsa') { audio.sfx('boom'); for (let i = 0; i < 30; i++) this.glowP.emit(h.pos.clone().setY(1.2), new V3((rnd() - 0.5) * 14, rnd() * 10, (rnd() - 0.5) * 14), 0.7, new THREE.Color(4, 1, 0.4), 0.2, 6); } if (h.type === 'lodo') for (let i = 0; i < 18; i++) this.solidP.emit(k.pos.clone().setY(0.6), new V3((rnd() - 0.5) * 8, 3 + rnd() * 6, (rnd() - 0.5) * 8), 0.9, new THREE.Color(0.35, 0.22, 0.12), 0.22, 18);
+        if (this._hit(k, kind)) { if (h.type === 'falsa') { audio.sfx('boom'); this._burst(h.pos.clone().setY(1.2), 'boom'); if (k.isPlayer) this.shake = 0.7; } if (h.type === 'lodo') for (let i = 0; i < 18; i++) this.solidP.emit(k.pos.clone().setY(0.6), new V3((rnd() - 0.5) * 8, 3 + rnd() * 6, (rnd() - 0.5) * 8), 0.9, new THREE.Color(0.35, 0.22, 0.12), 0.22, 18);
           if (k.isPlayer && h.owner !== k) { } if (h.owner && h.owner.isPlayer && h.owner !== k) this.events.push({ type: 'feed', text: `${CHARS[k.id].name} cayó en tu ${ITEM_INFO[h.type].name}` }); }
         h.hits--; if (h.hits <= 0) h.dead = true; } }
       if (h.t > 40) h.dead = true;
@@ -294,20 +296,48 @@ export class Race {
     this.projectiles = this.projectiles.filter(p => !p.dead);
   }
   _fx(dt) {
+    const C = THREE.Color; const th = this.world.th;
     for (const k of this.karts) {
       const near = k.pos.distanceToSquared(this.player.pos) < 6400; if (!near) continue;
-      fwd(k.heading, tmpV); const side = tmpV2.set(tmpV.z, 0, -tmpV.x);
-      if (k.drift && k.driftStage > 0) { const col = [null, new THREE.Color(0.6, 1.4, 5), new THREE.Color(5, 1.8, 0.3), new THREE.Color(4.5, 0.8, 3.5)][k.driftStage]; for (const s of [-1, 1]) if (rnd() < 0.8) { const p = k.pos.clone().addScaledVector(tmpV, -1.3).addScaledVector(side, s * 1.3).setY(0.25); this.glowP.emit(p, new V3((rnd() - 0.5) * 3, 1.5 + rnd() * 3, (rnd() - 0.5) * 3).addScaledVector(tmpV, -6), 0.35, col, 0.07, 14); } }
-      if (k.boost > 0 && rnd() < 0.7) { const p = k.pos.clone().addScaledVector(tmpV, -2.6).setY(1.3 + k.y); this.glowP.emit(p, tmpV.clone().multiplyScalar(-8).add(new V3((rnd() - 0.5) * 2, rnd() * 2, (rnd() - 0.5) * 2)), 0.3, new THREE.Color(5, 1.6 + rnd(), 0.3), 0.12); }
-      if (k.offroad && Math.abs(k.speed) > 8 && rnd() < 0.5) { const p = k.pos.clone().addScaledVector(tmpV, -1.6).addScaledVector(side, (rnd() - 0.5) * 2).setY(0.3); const th = this.world.th; const col = th.snow ? new THREE.Color(0.95, 0.97, 1) : th.ocean ? new THREE.Color(0.85, 0.75, 0.5) : new THREE.Color(0.45, 0.6, 0.25); this.solidP.emit(p, new V3((rnd() - 0.5) * 3, 2 + rnd() * 2, (rnd() - 0.5) * 3), 0.6, col, 0.2, 6); }
-      if (k.spin > 0 && rnd() < 0.5) { const a = this.time * 8; this.glowP.emit(k.pos.clone().add(new V3(Math.cos(a) * 1.2, 4 + k.y, Math.sin(a) * 1.2)), new V3(0, 0.5, 0), 0.4, new THREE.Color(3.5, 3, 0.6), 0.13); }
-      if (k.golden > 0 && rnd() < 0.6) this.glowP.emit(k.pos.clone().add(new V3((rnd() - 0.5) * 3, 1 + rnd() * 2.5, (rnd() - 0.5) * 3)), new V3(0, 2, 0), 0.6, new THREE.Color(4, 3.2, 0.8), 0.1);
+      fwd(k.heading + k.visDrift, tmpV); const side = tmpV2.set(tmpV.z, 0, -tmpV.x); const spd = Math.abs(k.speed);
+      const wheel = (s) => k.pos.clone().addScaledVector(tmpV, -1.25).addScaledVector(side, s * 1.3).setY(0.35 + k.y);
+      // derrape: chispas del color de la carga, brillo en llantas y humo
+      if (k.drift) {
+        const col = [new C(2.2, 2.2, 2.4), new C(0.5, 1.5, 6), new C(6, 2, 0.3), new C(5, 0.8, 4.2)][k.driftStage];
+        for (const s of [-1, 1]) { const w = wheel(s);
+          if (k.driftStage > 0) { this.glowS.emit(w, new V3(0, 0, 0), 0.06, col, 1.6 + Math.random() * 0.8);
+            for (let i = 0; i < 2; i++) this.glowS.emit(w, new V3((rnd() - 0.5) * 5 + side.x * s * 3, 2 + rnd() * 4, (rnd() - 0.5) * 5 + side.z * s * 3).addScaledVector(tmpV, -5), 0.35, col, 0.35 + rnd() * 0.3, { grav: 16 }); }
+          if (rnd() < 0.6) this.smoke.emit(w.clone().setY(0.4), new V3((rnd() - 0.5), 1 + rnd(), (rnd() - 0.5)).addScaledVector(tmpV, -2), 0.8, th.night ? new C(0.6, 0.6, 0.7) : new C(0.95, 0.95, 0.97), 1.0, { grow: 3.2, alpha: 0.38, drag: 1.5 }); }
+      }
+      // turbo: llamarada brillante, brasas y estela de humo
+      if (k.boost > 0) { const ex = k.pos.clone().addScaledVector(tmpV, -2.5).setY(1.3 + k.y);
+        this.glowS.emit(ex, new V3(0, 0, 0), 0.05, new C(6, 2.2, 0.4), 3.2 + Math.random());
+        this.glowS.emit(ex, tmpV.clone().multiplyScalar(-10).add(new V3((rnd() - 0.5) * 3, rnd() * 2, (rnd() - 0.5) * 3)), 0.3, new C(5, 1.6 + rnd(), 0.3), 0.5, { grow: 0.1 });
+        if (rnd() < 0.5) this.smoke.emit(ex, tmpV.clone().multiplyScalar(-3).add(new V3(0, 1.5, 0)), 0.9, new C(0.55, 0.55, 0.6), 1.2, { grow: 3.5, alpha: 0.3, drag: 1 }); }
+      // tierra/nieve/arena fuera de pista y polvo suave a alta velocidad
+      if (k.offroad && spd > 8) { const col = th.snow ? new C(0.97, 0.98, 1) : th.ocean ? new C(0.9, 0.8, 0.55) : th.lava ? new C(0.35, 0.22, 0.18) : new C(0.55, 0.45, 0.3); for (const s of [-1, 1]) this.smoke.emit(wheel(s), new V3((rnd() - 0.5) * 3, 2 + rnd() * 2.5, (rnd() - 0.5) * 3).addScaledVector(tmpV, -3), 0.7, col, 0.8, { grow: 2.6, alpha: 0.65, grav: 3 }); }
+      else if (spd > 32 && rnd() < 0.25) this.smoke.emit(wheel(rnd() < 0.5 ? -1 : 1), new V3(0, 0.6, 0).addScaledVector(tmpV, -2), 0.5, new C(0.85, 0.85, 0.88), 0.8, { grow: 2.2, alpha: 0.14 });
+      // mareado: estrellitas girando
+      if (k.spin > 0 && rnd() < 0.7) { const a = this.time * 9 + rnd(); this.starsP.emit(k.pos.clone().add(new V3(Math.cos(a) * 1.3, 4.2 + k.y, Math.sin(a) * 1.3)), new V3(-Math.sin(a) * 3, 0.5, Math.cos(a) * 3), 0.45, new C(3.2, 2.7, 0.6), 0.55); }
+      if (k.golden > 0 && rnd() < 0.8) this.starsP.emit(k.pos.clone().add(new V3((rnd() - 0.5) * 3, 1 + rnd() * 2.5, (rnd() - 0.5) * 3)), new V3(0, 2, 0), 0.6, new C(4, 3.2, 0.8), 0.5);
+      if (k.shield > 0 && rnd() < 0.3) this.glowS.emit(k.pos.clone().add(new V3((rnd() - 0.5) * 4, 1 + rnd() * 3, (rnd() - 0.5) * 4)), new V3(0, 0.5, 0), 0.6, new C(0.6, 2.4, 2.6), 0.35);
     }
+  }
+  _burst(pos, kind) {
+    const C = THREE.Color;
+    if (kind === 'box') { for (let i = 0; i < 24; i++) { const a = i / 24 * Math.PI * 2; this.glowS.emit(pos, new V3(Math.cos(a) * 9, (rnd() - 0.3) * 4, Math.sin(a) * 9), 0.45, new C().setHSL(i / 24, 1, 0.6).multiplyScalar(3), 0.6, { drag: 3 }); }
+      for (let i = 0; i < 18; i++) this.smoke.emit(pos, new V3((rnd() - 0.5) * 10, 3 + rnd() * 7, (rnd() - 0.5) * 10), 1.0, new C().setHSL(rnd(), 0.9, 0.6), 0.45, { grav: 12, alpha: 1 });
+      this.glowS.emit(pos, new V3(0, 0, 0), 0.15, new C(3, 3, 3), 6); }
+    else if (kind === 'coin') { for (let i = 0; i < 8; i++) this.starsP.emit(pos, new V3((rnd() - 0.5) * 6, rnd() * 6, (rnd() - 0.5) * 6), 0.5, new C(4, 3, 0.8), 0.45, { grav: 6 }); }
+    else if (kind === 'hit') { for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; this.starsP.emit(pos, new V3(Math.cos(a) * 7, 3 + rnd() * 3, Math.sin(a) * 7), 0.7, new C(3.5, 3, 0.6), 0.9, { grav: 8, drag: 1.5 }); } this.glowS.emit(pos, new V3(), 0.12, new C(4, 3.5, 2), 5); }
+    else if (kind === 'boom') { this.glowS.emit(pos, new V3(), 0.25, new C(6, 2, 0.4), 12); for (let i = 0; i < 30; i++) this.glowS.emit(pos, new V3((rnd() - 0.5) * 16, rnd() * 10, (rnd() - 0.5) * 16), 0.6, new C(5, 1.5 + rnd(), 0.3), 0.7, { grav: 10 }); for (let i = 0; i < 12; i++) this.smoke.emit(pos, new V3((rnd() - 0.5) * 6, 3 + rnd() * 4, (rnd() - 0.5) * 6), 1.4, new C(0.3, 0.28, 0.3), 2, { grow: 6, alpha: 0.6, drag: 1.5 }); }
   }
   _syncMeshes(dt) {
     for (const k of this.karts) {
       k.visDrift += ((k.drift * 0.42) - k.visDrift) * Math.min(1, dt * 8);
-      const m = k.mesh; m.position.set(k.pos.x, k.y, k.pos.z); m.rotation.y = k.heading + k.visDrift + (k.spin > 0 ? k.spinAng : 0);
+      const m = k.mesh; m.position.set(k.pos.x, k.y, k.pos.z);
+      if (k.squash > 0) k.squash = Math.max(0, k.squash - dt * 1.2); const sq = Math.sin(k.squash * 15) * k.squash; m.scale.set(1 + sq * 0.5, 1 - sq, 1 + sq * 0.5);
+      k.shadow.position.set(k.pos.x, 0.07, k.pos.z); k.shadow.rotation.z = k.heading; const ss = 1 - Math.min(0.5, k.y * 0.15); k.shadow.scale.set(ss, ss, 1); m.rotation.y = k.heading + k.visDrift + (k.spin > 0 ? k.spinAng : 0);
       m.rotation.z = -k.steer * 0.05 * clamp(k.speed / 30, 0, 1) - k.drift * 0.05; m.rotation.x = k.boost > 0 ? -0.04 : 0;
       for (const w of k.front) w.rotation.y = k.steer * 0.45;
       const fl = k.boost > 0; for (const f of k.flames) { f.visible = fl; if (fl) f.scale.set(1, 0.8 + Math.random() * 0.5, 1); }
@@ -320,12 +350,13 @@ export class Race {
     else if (this.state === 'finished') { this.orbit = (this.orbit || 0) + dt * 0.4; const ang = p.heading + Math.PI + this.orbit; fwd(ang, tmpV); const want = tmpV2.copy(p.pos).addScaledVector(tmpV, 9); want.y = 3.2; this.camPos.lerp(want, 1 - Math.exp(-dt * 2)); this.camLook.copy(p.pos).setY(1.5); }
     else { const h = p.heading + p.visDrift * 0.45 + (p.spin > 0 ? 0 : 0); fwd(h, tmpV); const back = 8.8 + (p.boost > 0 ? 1.4 : 0); const want = tmpV2.copy(p.pos).addScaledVector(tmpV, -back); want.y = 3.5 + p.y * 0.5; this.camPos.lerp(want, 1 - Math.exp(-dt * 7)); const look = p.pos.clone().addScaledVector(tmpV, 7); look.y = 1.4; this.camLook.lerp(look, 1 - Math.exp(-dt * 10)); }
     cam.position.copy(this.camPos); cam.lookAt(this.camLook);
+    if (this.shake > 0) { this.shake = Math.max(0, this.shake - dt); const s = this.shake * 0.6; cam.position.x += (Math.random() - 0.5) * s; cam.position.y += (Math.random() - 0.5) * s; cam.rotation.z += (Math.random() - 0.5) * s * 0.05; }
     const fov = 64 + clamp(Math.abs(p.speed) / 50, 0, 1) * 6 + (p.boost > 0 ? 8 : 0); cam.fov += (fov - cam.fov) * Math.min(1, dt * 4); cam.updateProjectionMatrix();
   }
   results() {
     this._ranking(); const res = this.order.map((k, i) => ({ id: k.id, place: i + 1, time: k.finished ? k.finishTime : null, isPlayer: k.isPlayer }));
     return { list: res, player: res.find(r => r.isPlayer), coins: this.player.coins };
   }
-  hud() { const p = this.player; return { lap: clamp(p.lap, 1, LAPS), laps: LAPS, place: p.place, n: this.karts.length, coins: p.coins, item: p.roulette > 0 ? 'roulette' : p.item, count: p.count, time: this.state === 'intro' ? 0 : (p.finished ? p.finishTime : this.time - this.raceStart), drift: p.drift ? p.driftStage : -1, charge: p.driftCharge, order: this.order || this.karts, golden: p.golden > 0, shield: p.shield > 0, state: this.state, countdown: this.countdown }; }
-  dispose() { audio.stopEngine(); audio.setTempo(1); this.scene.traverse(o => { if (o.isMesh || o.isInstancedMesh) { o.geometry?.dispose?.(); } }); while (this.scene.children.length) this.scene.remove(this.scene.children[0]); }
+  hud() { const p = this.player; return { boost: p.boost > 0, speed01: clamp(Math.abs(p.speed) / 52, 0, 1), lap: clamp(p.lap, 1, LAPS), laps: LAPS, place: p.place, n: this.karts.length, coins: p.coins, item: p.roulette > 0 ? 'roulette' : p.item, count: p.count, time: this.state === 'intro' ? 0 : (p.finished ? p.finishTime : this.time - this.raceStart), drift: p.drift ? p.driftStage : -1, charge: p.driftCharge, order: this.order || this.karts, golden: p.golden > 0, shield: p.shield > 0, state: this.state, countdown: this.countdown }; }
+  dispose() { audio.stopEngine(); audio.setTempo(1); this.scene.traverse(o => { if (o.isMesh || o.isInstancedMesh || o.isPoints) { o.geometry?.dispose?.(); } }); while (this.scene.children.length) this.scene.remove(this.scene.children[0]); }
 }
