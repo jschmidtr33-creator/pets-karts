@@ -15,6 +15,7 @@ import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { Race, ITEM_INFO } from './game/race.js';
 import { gradePass } from './engine/fx.js';
 import * as D from './game/data.js';
+import * as PR from './game/progress.js';
 import { audio, SPECIES_VOICE } from './audio/audio.js';
 
 const V3 = THREE.Vector3;
@@ -142,6 +143,7 @@ function bindTouch() {
 const app = { mode: 'menu', view: 'boot', race: null, gp: null, menuT: 0 };
 function screen(html, cls = '') { ui.innerHTML = `<div class="scr ${cls}">${html}</div>`; ui.querySelectorAll('[data-sfx]').forEach(b => b.addEventListener('pointerenter', () => audio.sfx('click'))); return ui.firstChild; }
 function on(sel, fn) { ui.querySelectorAll(sel).forEach(el => el.addEventListener('click', (e) => { audio.init(); fn(el, e); })); }
+let notifyT = 0; function notify(list, col = '#2fbf71') { const now = Date.now(); notifyT = Math.max(notifyT, now); for (const t of list) { setTimeout(() => { audio.sfx('unlock'); toast(t, col); }, notifyT - now + 400); notifyT += 2700; } }
 function toast(text, col = '#ff3b30') { const t = document.createElement('div'); t.className = 'toast dark'; t.style.borderColor = col; t.textContent = text; ui.appendChild(t); setTimeout(() => t.remove(), 2600); }
 const chipsHtml = () => `<div class="chips"><div class="chip dark">${star('#ffb81c', 22)}<span>${D.totalStars()}/${D.MAX_STARS}</span></div><div class="chip dark" title="Monedas">${paw('#ffc93c', 22)}<span>${S.paws.toLocaleString('es')}</span></div></div>`;
 function loading(text = 'Cargando pista…') { const d = document.createElement('div'); d.className = 'scr modal'; d.style.background = 'rgba(6,8,12,.88)'; d.innerHTML = `<div style="text-align:center"><div style="animation:pulse 1s infinite">${paw('#ff3b30', 72)}</div><div class="bung" style="font-size:28px;margin-top:10px">${text}</div></div>`; ui.appendChild(d); return d; }
@@ -179,10 +181,38 @@ function showTitle() {
   screen(`<div class="shade"></div><div class="logo"><div class="row"><div class="paw" style="transform:rotate(-12deg)">${paw('#ff3b30', 90)}</div><div class="bung big w">RACE</div><div class="bung pink w">KARTS</div></div><div class="bung" style="margin-top:10px;font-size:clamp(14px,1.8vw,24px);letter-spacing:6px;text-shadow:0 3px 0 #0b0f17">GRAN PREMIO</div></div>
   <div class="hrow" style="position:absolute;right:max(14px,env(safe-area-inset-right));top:max(12px,env(safe-area-inset-top));justify-content:flex-end">${musicBtn()}${chipsHtml()}</div>
   <div class="chip dark" style="position:absolute;left:max(14px,env(safe-area-inset-left));top:max(12px,env(safe-area-inset-top));gap:10px"><span style="font-weight:800">Hola, <b style="color:#ffb81c">${(S.name || '').replace(/</g, '&lt;')}</b></span><button class="btn" id="who" style="padding:4px 10px;font-size:12px" data-sfx>CAMBIAR</button></div>
-  <div class="menu"><button class="btn primary" id="adv" data-sfx>MODO AVENTURA</button><button class="btn" id="free" data-sfx>CARRERA LIBRE</button><button class="btn" id="gar" data-sfx>GARAJE Y TIENDA</button><button class="btn" id="opt" data-sfx>OPCIONES</button><button class="btn" id="onl" data-sfx>ONLINE <span class="pill" style="background:#19d3c5;color:#0b0f17;margin-left:6px">PRONTO</span></button></div>`);
-  on('#adv', () => { audio.sfx('select'); showMap(); }); on('#free', () => { audio.sfx('select'); showSelect(() => showTrackPick()); }); on('#gar', () => { audio.sfx('select'); showGarage(); }); on('#who', () => { audio.sfx('select'); showName(); }); on('#opt', () => { audio.sfx('select'); showOptions(); });
+  <div class="menu"><button class="btn primary" id="adv" data-sfx>MODO AVENTURA</button><button class="btn" id="free" data-sfx>CARRERA LIBRE</button><button class="btn" id="gar" data-sfx>GARAJE Y TIENDA</button><button class="btn" id="ret" data-sfx style="position:relative">RETOS Y LOGROS${PR.pendingCount() ? `<span class="pill" style="background:#ff3b30;margin-left:8px">${PR.pendingCount()}</span>` : ''}</button><button class="btn" id="opt" data-sfx>OPCIONES</button><button class="btn" id="onl" data-sfx>ONLINE <span class="pill" style="background:#19d3c5;color:#0b0f17;margin-left:6px">PRONTO</span></button></div>`);
+  on('#adv', () => { audio.sfx('select'); showMap(); }); on('#free', () => { audio.sfx('select'); showSelect(() => showTrackPick()); }); on('#gar', () => { audio.sfx('select'); showGarage(); }); on('#who', () => { audio.sfx('select'); showName(); }); on('#ret', () => { audio.sfx('select'); showChallenges('d'); });
+  PR.checkAchievements(); if (PR.giftReady()) setTimeout(() => { if (app.view === 'title') showGift(); }, 500); on('#opt', () => { audio.sfx('select'); showOptions(); });
   on('#onl', () => { audio.sfx('wrong'); toast('El multijugador online llega en la próxima actualización'); });
   ui.querySelector('#adv').focus();
+}
+function showGift() {
+  const { n, pay } = PR.giftPreview(); const d = document.createElement('div'); d.className = 'scr modal'; d.style.background = 'rgba(6,8,12,.7)';
+  d.innerHTML = `<div class="dark" style="width:min(520px,92vw);padding:24px 26px;text-align:center"><div class="bung" style="font-size:32px;color:#ffb81c">PREMIO DIARIO</div>
+    <div style="font-weight:700;color:#c9d2e0;margin:4px 0 14px">Entra cada día para que el premio crezca. Racha: <b style="color:#fff">${n} ${n === 1 ? 'día' : 'días'}</b></div>
+    <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:6px">${PR.DAILY_GIFT.map((v, i) => { const cur = i === (n - 1) % 7; const past = i < (n - 1) % 7; return `<div style="padding:8px 2px;border-radius:10px;background:${cur ? 'linear-gradient(180deg,#ffcf4a,#ff8a00)' : past ? 'rgba(47,191,113,.3)' : 'rgba(255,255,255,.08)'};color:${cur ? '#0b0f17' : '#fff'};font-weight:900;font-size:12px"><div>DÍA ${i + 1}</div><div style="font-size:15px">${past ? '✓' : v}</div></div>`; }).join('')}</div>
+    <button class="btn primary" id="gift" style="margin-top:16px;width:100%;display:flex;align-items:center;justify-content:center;gap:8px">${paw('#fff3c4', 22)} RECLAMAR ${pay} MONEDAS</button></div>`;
+  ui.appendChild(d); d.querySelector('#gift').onclick = () => { audio.init(); PR.claimGift(); audio.sfx('buy'); d.remove(); showTitle(); toast('+' + pay + ' monedas', '#2fbf71'); };
+}
+function showChallenges(tab) {
+  app.view = 'retos'; const { daily, weekly } = PR.lists();
+  const bar = (p, n) => `<div class="bar" style="flex:1"><i style="width:${Math.min(100, (p / n) * 100)}%;background:${p >= n ? '#2fbf71' : '#ffb81c'}"></i></div><span style="font-weight:900;font-size:13px;min-width:54px;text-align:right">${p}/${n}</span>`;
+  const btn = (ready, claimed, pay, attr) => claimed ? `<span class="pill" style="background:#2fbf71;min-width:96px;text-align:center">COBRADO</span>` : `<button class="btn ${ready ? 'primary' : ''}" ${attr} ${ready ? '' : 'disabled'} style="padding:7px 10px;font-size:14px;min-width:96px;display:flex;align-items:center;justify-content:center;gap:4px" data-sfx>${paw(ready ? '#fff3c4' : '#ffc93c', 15)} ${pay}</button>`;
+  const row = (title, sub, inner, b) => `<div class="dark" style="padding:12px 14px;margin-bottom:8px;display:flex;align-items:center;gap:12px"><div style="flex:1;min-width:0"><div style="font-weight:900;font-size:16px">${title}</div>${sub ? `<div style="font-weight:700;font-size:12.5px;color:#aab4c8">${sub}</div>` : ''}<div style="display:flex;align-items:center;gap:8px;margin-top:6px">${inner}</div></div>${b}</div>`;
+  let body = '';
+  if (tab === 'd') body = `<div class="sub" style="margin-bottom:8px">Cambian cada día a medianoche.</div>` + daily.map((c, i) => row(PR.challengeText(c), '', bar(c.p, c.n), btn(c.p >= c.n, c.claimed, c.pay, `data-cl="d${i}"`))).join('');
+  if (tab === 'w') body = `<div class="sub" style="margin-bottom:8px">Cambian cada lunes. Dan más monedas.</div>` + weekly.map((c, i) => row(PR.challengeText(c), '', bar(c.p, c.n), btn(c.p >= c.n, c.claimed, c.pay, `data-cl="w${i}"`))).join('');
+  if (tab === 'l') { const st = S.ach || {}; const got = PR.ACHIEVEMENTS.filter(a => st[a.id]).length; body = `<div class="sub" style="margin-bottom:8px">${got}/${PR.ACHIEVEMENTS.length} logros conseguidos.</div>` + PR.ACHIEVEMENTS.map(a => row((st[a.id] ? '🏅 ' : '🔒 ') + a.text, a.desc, '', btn(st[a.id] === 'ready', st[a.id] === 'claimed', a.pay, `data-ach="${a.id}"`))).join(''); }
+  const cnt = (list) => list.filter(c => c.p >= c.n && !c.claimed).length; const achN = PR.ACHIEVEMENTS.filter(a => (S.ach || {})[a.id] === 'ready').length;
+  const tabB = (id, label, n) => `<button class="btn ${tab === id ? 'primary' : ''}" data-tab="${id}" style="padding:9px 14px;font-size:15px" data-sfx>${label}${n ? ` <span class="pill" style="background:#ff3b30;color:#fff">${n}</span>` : ''}</button>`;
+  screen(`<div style="position:absolute;inset:0;background:rgba(11,15,23,.6);backdrop-filter:blur(6px)"></div><div class="layout"><header><span class="bung outline title" style="color:#ffb81c">RETOS Y LOGROS</span><div class="hrow">${musicBtn()}${chipsHtml()}</div></header>
+  <div style="display:flex;gap:8px;flex-wrap:wrap">${tabB('d', 'DIARIOS', cnt(daily))}${tabB('w', 'SEMANALES', cnt(weekly))}${tabB('l', 'LOGROS', achN)}</div>
+  <main style="width:min(760px,100%);margin:10px auto 0">${body}</main><footer><button class="btn" id="bk" data-sfx>← VOLVER</button></footer></div>`);
+  on('[data-tab]', (el) => { audio.sfx('click'); showChallenges(el.dataset.tab); });
+  on('[data-cl]', (el) => { const v = el.dataset.cl; const pay = PR.claimChallenge(v[0], +v.slice(1)); if (pay) { audio.sfx('buy'); toast('+' + pay + ' monedas', '#2fbf71'); showChallenges(tab); } });
+  on('[data-ach]', (el) => { const pay = PR.claimAchievement(el.dataset.ach); if (pay) { audio.sfx('buy'); toast('+' + pay + ' monedas', '#2fbf71'); showChallenges(tab); } });
+  on('#bk', () => { audio.sfx('back'); showTitle(); });
 }
 function showMap() {
   app.view = 'map';
@@ -215,7 +245,7 @@ function showSelect(next) {
     on('[data-c]', (el) => { const id = el.dataset.c; sel = id; const v = SPECIES_VOICE[id]; audio.voice(v[0], v[1]); studio.set(sel, body); render(); });
     on('[data-bk]', () => { audio.sfx('back'); showTitle(); });
     on('[data-ok]', () => {
-      if (!D.charUnlocked(sel)) { if (D.buyChar(sel)) { audio.sfx('unlock'); toast('¡' + D.CHARS[sel].name + ' es tuyo!', '#2fbf71'); S.char = sel; D.persist(); render(); } else { audio.sfx('wrong'); toast(`Te faltan ${(D.CHAR_PRICE[sel] - S.paws).toLocaleString('es')} monedas. ¡Recoge monedas en las carreras!`); } return; }
+      if (!D.charUnlocked(sel)) { if (D.buyChar(sel)) { audio.sfx('unlock'); toast('¡' + D.CHARS[sel].name + ' es tuyo!', '#2fbf71'); S.char = sel; D.persist(); render(); notifyT = Date.now() + 2000; notify(PR.checkAchievements()); } else { audio.sfx('wrong'); toast(`Te faltan ${(D.CHAR_PRICE[sel] - S.paws).toLocaleString('es')} monedas. ¡Recoge monedas en las carreras!`); } return; }
       audio.sfx('select'); S.char = sel; S.kart = body; D.persist(); next(); });
   };
   render();
@@ -242,8 +272,8 @@ function showGarage() {
     <footer class="gfoot"><button class="btn" id="bk" data-sfx>← VOLVER</button><div class="kartrow">${D.KARTS.map(x => { const open = D.kartUnlocked(x); return `<button class="card ${x.id === body ? 'sel' : ''}" data-k="${x.id}" style="background:${open ? 'linear-gradient(170deg,#1f6f8b,#10233f)' : 'linear-gradient(170deg,#2a2440,#120a22)'}" data-sfx><img src="${kartIcon(x.id, !open)}" alt="" style="position:absolute;left:50%;top:-8%;transform:translateX(-50%);width:88%"><div class="cap"><div class="bung" style="font-size:13px">${x.name}</div><div style="font-weight:900;font-size:11px;color:${open ? '#9ff2e9' : '#ffb81c'}">${open ? (S.kart === x.id ? 'Equipado' : 'Tuyo') : paw('#ffc93c', 11) + ' ' + D.KART_PRICE[x.id].toLocaleString('es')}</div></div>${open ? '' : `<div style="position:absolute;left:50%;top:28%;transform:translateX(-50%)">${lock(34)}</div>`}</button>`; }).join('')}</div></footer></div>`);
     on('[data-k]', (el) => { body = el.dataset.k; audio.sfx('click'); studio.set(S.char, body); render(); });
     on('#eq', () => { S.kart = body; D.persist(); audio.sfx('buy'); render(); });
-    on('[data-u]', (el) => { const id = el.dataset.u; const UP = D.upgradesFor(body); const cost = D.upgradeCost(UP[id]); if (S.paws < cost || UP[id] >= 5) { audio.sfx('wrong'); return; } S.paws -= cost; UP[id]++; D.persist(); audio.sfx('buy'); render(); });
-    on('#buy', () => { if (D.buyKart(body)) { S.kart = body; D.persist(); audio.sfx('unlock'); toast('¡El ' + D.KARTS.find(x => x.id === body).name + ' es tuyo!', '#2fbf71'); render(); } else { audio.sfx('wrong'); toast(`Te faltan ${(D.KART_PRICE[body] - S.paws).toLocaleString('es')} monedas`); } });
+    on('[data-u]', (el) => { const id = el.dataset.u; const UP = D.upgradesFor(body); const cost = D.upgradeCost(UP[id]); if (S.paws < cost || UP[id] >= 5) { audio.sfx('wrong'); return; } S.paws -= cost; UP[id]++; D.persist(); audio.sfx('buy'); render(); notify(PR.checkAchievements()); });
+    on('#buy', () => { if (D.buyKart(body)) { S.kart = body; D.persist(); audio.sfx('unlock'); toast('¡El ' + D.KARTS.find(x => x.id === body).name + ' es tuyo!', '#2fbf71'); render(); notifyT = Date.now() + 2000; notify(PR.checkAchievements()); } else { audio.sfx('wrong'); toast(`Te faltan ${(D.KART_PRICE[body] - S.paws).toLocaleString('es')} monedas`); } });
     on('#bk', () => { audio.sfx('back'); showTitle(); });
   };
   render();
@@ -358,6 +388,7 @@ function showResults() {
   const before = snapshotUnlocks();
   S.stars[t.id] = Math.max(prevStars, stars); S.paws += paws; D.persist();
   const gp = app.gp; if (gp) { res.list.forEach(x => gp.points[x.id] = (gp.points[x.id] || 0) + D.POINTS[x.place - 1]); gp.history.push(me.place); }
+  const news = PR.recordRace({ place: me.place, track: t.id, stats: res.stats || {} });
   const after = snapshotUnlocks(); const newOnes = after.filter(x => !before.includes(x));
   audio.playMusic('menu');
   screen(`<div style="position:absolute;inset:0;background:rgba(11,15,23,.55)"></div><div class="layout" style="align-items:center">
@@ -365,7 +396,7 @@ function showResults() {
   <div class="hrow" style="justify-content:center"><div class="chip dark">${[0, 1, 2].map(i => star(i < stars ? '#ffb81c' : 'rgba(255,255,255,.25)', 24)).join('')}<span style="margin-left:4px">${stars > prevStars ? '¡NUEVO RÉCORD!' : t.name}</span></div><div class="chip dark" title="Monedas ganadas">${paw('#ffc93c', 22)}<span>+${paws} monedas (${res.coins} recogidas)</span></div></div></header>
   <main style="width:min(720px,100%)"><div class="dark res" style="width:100%">${res.list.map(x => `<div class="r ${x.isPlayer ? 'me' : ''}"><span class="bung" style="width:30px">${x.place}</span><img src="${portrait(x.id)}" style="background:${hex(D.CHARS[x.id].kart[0])}" alt=""><span style="flex:1">${x.isPlayer && S.name ? S.name.replace(/</g, '&lt;') + ' · ' + D.CHARS[x.id].name : D.CHARS[x.id].name}</span><span style="opacity:.85">${x.time != null ? fmtT(x.time) : ''}</span>${gp ? `<span class="bung" style="width:64px;text-align:right">+${D.POINTS[x.place - 1]}</span>` : ''}</div>`).join('')}</div></main>
   <footer style="justify-content:center">${gp ? `<button class="btn primary" id="nx">${gp.i < gp.tracks.length - 1 ? 'SIGUIENTE PISTA' : 'VER RESULTADOS DE LA COPA'}</button>` : `<button class="btn primary" id="again">REVANCHA</button><button class="btn" id="menu">MENÚ</button>`}</footer></div>`);
-  for (const n of newOnes) setTimeout(() => { audio.sfx('unlock'); toast('¡Desbloqueaste ' + n + '!', '#ffb81c'); }, 600);
+  notify(newOnes.map(n => '¡Desbloqueaste ' + n + '!'), '#ffb81c'); notify(news);
   if (me.place <= 3) audio.voice(...SPECIES_VOICE[S.char]);
   on('#again', () => { audio.sfx('select'); startRace(t); }); on('#menu', () => { audio.sfx('back'); exitRace(); });
   on('#nx', () => { audio.sfx('select'); gp.i++; if (gp.i < gp.tracks.length) startRace(gp.tracks[gp.i]); else showCupEnd(); });
@@ -375,14 +406,14 @@ function snapshotUnlocks() { const out = []; for (const c of D.CUPS) if (D.cupUn
 function showCupEnd() {
   const gp = app.gp; const cup = D.CUPS.find(c => c.id === gp.cup); if (app.race) { app.race.dispose(); app.race = null; } app.mode = 'menu';
   const table = Object.entries(gp.points).sort((a, b) => b[1] - a[1]); const myRank = table.findIndex(([id]) => id === S.char) + 1;
-  const before = snapshotUnlocks(); if (myRank <= 3) S.cupsWon[gp.cup] = true; S.paws += [300, 200, 120][myRank - 1] || 0; D.persist(); const newOnes = snapshotUnlocks().filter(x => !before.includes(x));
+  const before = snapshotUnlocks(); if (myRank <= 3) S.cupsWon[gp.cup] = true; const cupNews = myRank <= 3 ? PR.recordCup() : PR.checkAchievements(); S.paws += [300, 200, 120][myRank - 1] || 0; D.persist(); const newOnes = snapshotUnlocks().filter(x => !before.includes(x));
   audio.playMusic('menu'); audio.sfx(myRank <= 3 ? 'finish' : 'lap');
   const top = table.slice(0, 3); const pod = [1, 0, 2].map(i => top[i]).filter(Boolean);
   screen(`<div style="position:absolute;inset:0;background:radial-gradient(1000px 600px at 50% 20%,#4a2a8a,#0b0f17)"></div>
   <div style="position:absolute;left:0;right:0;top:3vh;text-align:center"><div class="bung big" style="font-size:clamp(36px,5vw,80px)">${myRank <= 3 ? '¡' + cup.name.toUpperCase() + '!' : cup.name.toUpperCase()}</div><div class="sub" style="margin-top:6px">${myRank === 1 ? '¡Campeón de la copa!' : myRank <= 3 ? 'Terminaste en el podio · Premio: ' + cup.prize : `Quedaste en el lugar ${myRank}. Termina en el podio para ganar la copa.`}</div></div>
   <div style="position:absolute;left:50%;transform:translateX(-50%);top:clamp(140px,22vh,220px);display:flex;align-items:flex-end;gap:clamp(8px,2vw,24px)">${pod.map(([id, pts]) => { const rank = table.findIndex(x => x[0] === id) + 1; const h = [0, 200, 150, 110][rank]; return `<div style="display:flex;flex-direction:column;align-items:center;width:clamp(110px,14vw,200px)">${rank === 1 ? trophy(80) : ''}<img src="${portrait(id)}" style="width:100%;" alt=""><div style="width:100%;height:${h}px;border-radius:16px 16px 0 0;background:${['', '#ffc93c', '#cfd6e6', '#ff9a5a'][rank]};border:4px solid #0b0f17;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#0b0f17"><span class="bung" style="font-size:48px">${rank}</span><span style="font-weight:900">${D.CHARS[id].name} · ${pts}</span></div></div>`; }).join('')}</div>
   <div style="position:absolute;left:0;right:0;bottom:4vh;display:flex;justify-content:center;gap:14px"><button class="btn primary" id="mp">MODO AVENTURA</button><button class="btn" id="mn">MENÚ</button></div>`);
-  for (const n of newOnes) setTimeout(() => { audio.sfx('unlock'); toast('¡Desbloqueaste ' + n + '!', '#ffb81c'); }, 700);
+  notify(newOnes.map(n => '¡Desbloqueaste ' + n + '!'), '#ffb81c'); notify(cupNews);
   app.gp = null; on('#mp', () => { audio.sfx('select'); showMap(); }); on('#mn', () => { audio.sfx('back'); showTitle(); });
 }
 

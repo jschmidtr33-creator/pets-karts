@@ -70,3 +70,8 @@ src/main.js   menús, HUD, controles y flujo del juego
 - Monedas por carrera: cada moneda recogida vale 10, más un premio según el puesto (150 al 1º).
 - Garaje y tienda: comprar carros (incluye Cohete y Monstruo) y mejorar cada carro por separado (Motor, Llantas, Turbo, Derrape, Peso).
 - Pilotos de pago, incluidos 5 premium originales: Tito, Bruno, Octavia, Fénix y Lumi.
+
+## Retos, logros y premio diario
+- 3 retos diarios (cambian a medianoche) y 3 semanales (cambian cada lunes), con monedas al cobrarlos.
+- 21 logros permanentes con premio en monedas.
+- Premio diario por entrar, que crece con la racha de días seguidos (50 → 300 al día 7).
