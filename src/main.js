@@ -368,7 +368,7 @@ function showCupEnd() {
 
 // ---------- bucle principal ----------
 let last = performance.now(); let fpsN = 0, fpsT = 0, fps = 0;
-window.__app = app; window.__raceInfo = () => { const r = app.race; if (!r) return { view: app.view, fps }; const p = r.player; return { pr: +pixelRatio().toFixed(2), calls: renderer.info.render.calls, tris: renderer.info.render.triangles, fps, state: r.state, t: +r.time.toFixed(1), lap: p.lap, place: p.place, speed: +p.speed.toFixed(1), lat: +(p.lat || 0).toFixed(1), item: p.item, coins: p.coins, hz: r.hazards.length, pj: r.projectiles.length }; };
+window.__app = app; window.__audio = audio; window.__raceInfo = () => { const r = app.race; if (!r) return { view: app.view, fps }; const p = r.player; return { pr: +pixelRatio().toFixed(2), calls: renderer.info.render.calls, tris: renderer.info.render.triangles, fps, state: r.state, t: +r.time.toFixed(1), lap: p.lap, place: p.place, speed: +p.speed.toFixed(1), lat: +(p.lat || 0).toFixed(1), item: p.item, coins: p.coins, hz: r.hazards.length, pj: r.projectiles.length }; };
 function frame(now) {
   requestAnimationFrame(frame); renderer.info.autoReset = false; renderer.info.reset(); const last0 = last; const dt = Math.min(0.05, (now - last) / 1000); last = now; fpsN++; fpsT += dt; if (fpsT > 1) { fps = fpsN; fpsN = 0; fpsT = 0; }
   if (app.mode === 'race' && app.race) {
@@ -377,7 +377,7 @@ function frame(now) {
       else if (f < 38 && curPR <= 1 && quality === 'alta' && !S.settings.qualityChosen) { setQuality('baja'); } } }
     const steps = +params.get('sim') || 1; for (let s = 0; s < steps; s++) { const sdt = steps > 1 ? 1 / 30 : dt; const inp = params.has('auto') ? r._ai(r.player, sdt) : readInput(); r.update(sdt, inp); if (s < steps - 1) updateHud(sdt); } r.aspect = lastW / Math.max(1, lastH); updateHud(dt); r.camera.aspect = innerWidth / innerHeight; draw(r.scene, r.camera);
   } else if (['select', 'garage'].includes(app.view) && studio) { studio.update(dt); draw(studio.scene, studio.cam); }
-  else if (menuScene) { app.menuT += dt; const f = menuWorld.focus; const a = Math.sin(app.menuT * 0.12) * 0.35; menuCam.fov = 44; menuCam.position.copy(f.p).addScaledVector(f.n, 4.5 + a * 6); menuCam.position.y = 2.4 + Math.sin(app.menuT * 0.2) * 0.4; const tg = menuWorld.curve.getPointAt(0.976); menuCam.lookAt(tg.x, 2.6, tg.z); draw(menuScene, menuCam); }
+  else if (menuScene) { app.menuT += dt; menuWorld.update?.(dt); const f = menuWorld.focus; const a = Math.sin(app.menuT * 0.12) * 0.35; menuCam.fov = 44; menuCam.position.copy(f.p).addScaledVector(f.n, 4.5 + a * 6); menuCam.position.y = 2.4 + Math.sin(app.menuT * 0.2) * 0.4; const tg = menuWorld.curve.getPointAt(0.976); menuCam.lookAt(tg.x, 2.6, tg.z); draw(menuScene, menuCam); }
 }
 
 // ---------- arranque ----------

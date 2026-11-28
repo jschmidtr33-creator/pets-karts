@@ -12,6 +12,8 @@ Juego de carreras de karts 3D en el navegador: derrapes, turbos, premios y tramp
 | Saltar y derrapar | Espacio / Shift | LB / RB | DERRAPE |
 | Usar premio | E / X / Enter | B / X | PREMIO |
 | Pausa | Esc / P | Start | II |
+
+En celular vertical: desliza para girar, desliza fuerte para derrapar y toca la pantalla para usar el premio (aceleración automática).
 | Silenciar música | M | | |
 
 - **Mini-turbo:** mantén el derrape en una curva. La chispa pasa de azul a naranja y luego a rosa; al soltar, sale el turbo.
@@ -22,10 +24,11 @@ Juego de carreras de karts 3D en el navegador: derrapes, turbos, premios y tramp
 
 - 11 pilotos: Kiara (San Bernardo), Michi (gato callejero), Volt (robot), Zorg (alienígena), Nova (astronauta), Draco (dragón), Ronin (ninja), Tibu (tiburón), Bao (panda), Catrina* (calavera) y Yeti*.
 - 5 karts: Clásico, Buggy Garra*, Bólido*, Burbuja* y Lowrider*.
-- 10 pistas en 4 copas: Turbo, Nitro*, Rayo* y Leyenda*.
+- 11 pistas largas (2.700-3.000 m por vuelta) en 4 copas: Turbo, Nitro*, Rayo* y Leyenda*. La Copa Leyenda trae dos pistas espaciales: Ruta Estelar y Estación Orbital.
+- Rampas turbo con acrobacias y rampas de cometa para planear sobre huecos.
 - 8 premios (Nitro, Triple Nitro, Nitro Dorado, Bumerán, Misil Rastreador, Escudo, Imán y Onda Sónica) y 4 trampas (Mancha de Aceite, Mina Rodante, Caja Falsa y Abrojos).
 - Garaje con mejoras de motor, llantas, turbo, derrape y peso, que se pagan con monedas.
-- Música épica y efectos 100% sintetizados con Web Audio, todos originales.
+- Música estilo videojuego (funk, calipso, disco, rock) y efectos 100% sintetizados con Web Audio, todos originales.
 
 \* Se desbloquean en el Modo Aventura. Las estrellas por pista son 3 por ganar, 2 por podio y 1 por quedar entre los 5 primeros.
 

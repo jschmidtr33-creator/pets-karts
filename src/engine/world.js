@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { Lensflare, LensflareElement } from 'three/addons/objects/Lensflare.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { canvasTex, trackCurve, placeOnTrack, ROAD_W, rnd, glow, mergeStatic } from './engine.js';
@@ -178,7 +179,8 @@ export function buildWorld(scene, renderer, opts = {}) {
   tg.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3)); tg.computeVertexNormals();
   const grassTex = canvasTex(512, 512, (g, w, h) => { g.fillStyle = '#bdbdbd'; g.fillRect(0, 0, w, h); for (let i = 0; i < 40000; i++) { const v = 140 + Math.random() * 115 | 0; g.fillStyle = `rgba(${v},${v},${v},0.55)`; g.fillRect(Math.random() * w, Math.random() * h, 1.2, 2 + Math.random() * 5); } }, [220, 220]);
   const terrain = new THREE.Mesh(tg, new THREE.MeshStandardMaterial({ vertexColors: true, map: grassTex, roughness: th.snow ? 0.6 : 0.95 })); terrain.receiveShadow = true; scene.add(terrain);
-  if (th.ocean) { const w = new THREE.Mesh(new THREE.PlaneGeometry(6000, 6000), new THREE.MeshPhysicalMaterial({ color: 0x1b8fb5, roughness: 0.06, metalness: 0.1, clearcoat: 1, transparent: true, opacity: 0.92 })); w.rotation.x = -Math.PI / 2; w.position.y = -2.5; scene.add(w); }
+  let waterN = null; if (th.ocean) { waterN = (() => { const S = 256, c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d'); const img = g.createImageData(S, S); for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const a = Math.sin(x / S * Math.PI * 8 + Math.sin(y / S * Math.PI * 4) * 2), b = Math.cos(y / S * Math.PI * 6 + Math.sin(x / S * Math.PI * 2) * 3); const i = (y * S + x) * 4; img.data[i] = (a * 0.35 + 0.5) * 255; img.data[i + 1] = (b * 0.35 + 0.5) * 255; img.data[i + 2] = 255; img.data[i + 3] = 255; } g.putImageData(img, 0, 0); const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(60, 60); return t; })();
+    const w = new THREE.Mesh(new THREE.PlaneGeometry(6000, 6000), new THREE.MeshPhysicalMaterial({ color: 0x1b8fb5, roughness: 0.08, metalness: 0.1, clearcoat: 1, transparent: true, opacity: 0.92, normalMap: waterN, normalScale: new THREE.Vector2(0.6, 0.6) })); w.rotation.x = -Math.PI / 2; w.position.y = -2.5; w.userData.keep = true; scene.add(w); }
 
   // ---- montañas ----
   const mtnMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 });
@@ -187,7 +189,15 @@ export function buildWorld(scene, renderer, opts = {}) {
 
   // ---- vegetación ----
   const geos = { autumn: broadleaf(C(0xc2571a), C(0xffb340), 2), autumnRed: broadleaf(C(0x9a2a1a), C(0xff6a3d), 6), candy: broadleaf(C(0xff7ac8), C(0xffd6f0), 3), candy2: broadleaf(C(0x7ab8ff), C(0xd6ecff), 5), candy3: broadleaf(C(0xb38aff), C(0xffe08a), 7), dead: deadTree(), leaf: broadleaf(C(0x2f8a3a), C(0x7fd34e), 0), leafLight: broadleaf(C(0x4aa53a), C(0xb7e35a), 4), cherry: broadleaf(C(0xd9669a), C(0xffc2dc), 8), pine: pine(false), pineSnow: pine(true), palm: palm(), bush: bush(C(0x2f7f35), C(0x6cc24a)) };
-  const vmat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 }); const vmatDS = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, side: THREE.DoubleSide });
+  const wind = { value: 0 }; const sway = (m, amp) => { m.onBeforeCompile = (s) => { s.uniforms.uWind = wind; s.vertexShader = 'uniform float uWind;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      #ifdef USE_INSTANCING
+        vec3 ip = vec3(instanceMatrix[3][0], 0.0, instanceMatrix[3][2]);
+      #else
+        vec3 ip = vec3(0.0);
+      #endif
+      float hgt = max(0.0, position.y); float w = sin(uWind * 1.7 + ip.x * 0.05 + ip.z * 0.04) + 0.5 * sin(uWind * 3.1 + ip.z * 0.09);
+      transformed.x += w * hgt * hgt * ${amp}; transformed.z += w * hgt * hgt * ${amp} * 0.6;`); }; m.customProgramCacheKey = () => 'sway' + amp; return m; };
+  const vmat = sway(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 }), '0.0016'); const vmatDS = sway(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, side: THREE.DoubleSide }), '0.06'); const rockMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 }); const vmatPalm = sway(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, side: THREE.DoubleSide }), '0.0022');
   const lists = {}; Object.keys(geos).forEach(k => lists[k] = []);
   let guard = 0, placed = 0;
   while (placed < (opts.treeCount ?? 650) && guard++ < 60000) {
@@ -195,7 +205,7 @@ export function buildWorld(scene, renderer, opts = {}) {
     const kind = th.trees[(rnd() * th.trees.length) | 0]; const s = (kind === 'bush' ? 0.9 : 1) * (0.85 + rnd() * 0.6) * (kind.startsWith('pine') ? 1.5 : kind === 'palm' ? 1.15 : 1.05);
     lists[kind].push({ x, y: h - 0.1, z, s, tilt: kind === 'palm' ? 0 : (rnd() - 0.5) * 0.08 }); placed++;
   }
-  for (const k in lists) if (lists[k].length) scatter(scene, geos[k], k === 'palm' ? vmatDS : vmat, lists[k]);
+  for (const k in lists) if (lists[k].length) scatter(scene, geos[k], k === 'palm' ? vmatPalm : vmat, lists[k]);
   // pasto, flores, rocas al borde
   const tuftG = th.snow ? null : tuft(th.ocean ? C(0x6f8f3a) : C(0x2f7f2a), th.ocean ? C(0xc9d47a) : C(0x9be05a));
   const tufts = [], flowers = [], rocks = [], bushes = [];
@@ -204,9 +214,9 @@ export function buildWorld(scene, renderer, opts = {}) {
     const r = rnd(); if (r < 0.75 && tuftG) tufts.push({ x: pos.x, y: h, z: pos.z, s: 0.8 + rnd() * 0.9 }); else if (r < 0.9 && !th.snow) flowers.push({ x: pos.x, y: h, z: pos.z, s: 0.8 + rnd() * 0.7, col: flowerCols[(rnd() * 5) | 0] }); else if (r < 0.95) rocks.push({ x: pos.x, y: h, z: pos.z, s: 0.4 + rnd() * 1.1, col: C(0xffffff) }); else bushes.push({ x: pos.x, y: h, z: pos.z, s: 0.6 + rnd() * 0.6 }); }
   if (tuftG) scatter(scene, tuftG, vmatDS, tufts, { cast: false });
   if (flowers.length) scatter(scene, flower(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6 }), flowers, { cast: false });
-  scatter(scene, rock(th.snow ? 0x8a93a3 : 0x9a948a), vmat, rocks);
+  scatter(scene, rock(th.snow ? 0x8a93a3 : 0x9a948a), rockMat, rocks);
   if (!th.snow) scatter(scene, geos.bush, vmat, bushes);
-  else scatter(scene, rock(0xf4f8ff), vmat, bushes.map(b => ({ ...b, s: b.s * 1.4, sy: 0.5 })));
+  else scatter(scene, rock(0xf4f8ff), rockMat, bushes.map(b => ({ ...b, s: b.s * 1.4, sy: 0.5 })));
 
   // ---- nubes ----
   const cloudM = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, emissive: th.ocean ? 0x6a3a28 : 0x7a8aa0, emissiveIntensity: th.ocean ? 0.5 : 0.35, fog: false });
@@ -290,8 +300,12 @@ export function buildWorld(scene, renderer, opts = {}) {
   // ---- nieve cayendo ----
   if (th.snow) { const g = new THREE.BufferGeometry(); const pos = []; for (let i = 0; i < 6000; i++) pos.push((rnd() - 0.5) * 300, rnd() * 60, (rnd() - 0.5) * 300); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); const flake = canvasTex(32, 32, (c) => { const gr = c.createRadialGradient(16, 16, 0, 16, 16, 16); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = gr; c.fillRect(0, 0, 32, 32); }); const pts = new THREE.Points(g, new THREE.PointsMaterial({ size: 0.35, map: flake, transparent: true, depthWrite: false })); scene.add(pts); scene.userData.snow = pts; }
 
+  if (!th.night && (opts.sunElev ?? th.sunElev) > 3) { const flareT = (r0, inner) => canvasTex(128, 128, (g) => { const gr = g.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, `rgba(255,248,230,${inner})`); gr.addColorStop(r0, 'rgba(255,220,170,0.25)'); gr.addColorStop(1, 'rgba(255,200,150,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128); });
+    const lf = new Lensflare(); lf.addElement(new LensflareElement(flareT(0.25, 1), 420, 0, new THREE.Color(1, 0.95, 0.85))); for (const [sz, d] of [[60, 0.35], [90, 0.6], [45, 0.75], [120, 1.0]]) lf.addElement(new LensflareElement(flareT(0.6, 0.35), sz, d, new THREE.Color(0.8, 0.9, 1)));
+    lf.position.copy(sun).multiplyScalar(2500); scene.add(lf); }
   mergeStatic(scene);
-  return { curve, aimSun, sun, hAt, dist, th, light: sl, startLights, ramps };
+  let tt = 0; const update = (dt) => { tt += dt; wind.value = tt; if (waterN) { waterN.offset.x += dt * 0.012; waterN.offset.y += dt * 0.007; } };
+  return { curve, aimSun, sun, hAt, dist, th, light: sl, startLights, ramps, update };
 }
 
 // ---------- objetos en pista ----------

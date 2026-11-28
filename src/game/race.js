@@ -143,7 +143,7 @@ export class Race {
     this._fx(dt); this._syncMeshes(dt); this._camera(dt); const vh = (window.innerHeight || 800) * this.renderer.getPixelRatio(); this.smoke.update(dt, vh); this.glowS.update(dt, vh); this.starsP.update(dt, vh);
     if (this.state === 'finished') { this.finishT += dt; if (this.finishT > 5 && !this.done) { this.done = true; this.events.push({ type: 'results' }); } }
     const p = this.player; audio.updateEngine(clamp(Math.abs(p.speed) / 50, 0, 1), p.boost > 0, p.drift !== 0, p.offroad);
-    this.world.aimSun(p.pos);
+    this.world.aimSun(p.pos); this.world.update?.(dt); this._ambient(dt);
     // animación de cajas y monedas
     const rot = this.time * 1.4; for (const b of this.boxes) { if (!b.active) { b.t -= dt; if (b.t <= 0) { b.active = true; b.g.visible = true; } } b.g.rotation.set(rot * 0.6, rot, 0.3); b.g.position.y = 1.6 + Math.sin(this.time * 2 + b.pos.x) * 0.2; }
     for (const c of this.coins) { if (!c.active) { c.t -= dt; if (c.t <= 0) c.active = true; } this._coinQ.setFromEuler(this._coinE.set(0, this.time * 3 + c.i * 0.4, 0)); this._coinM.compose(c.pos, this._coinQ, c.active ? this._coinS : this._coinZ); this.coinMesh.setMatrixAt(c.i, this._coinM); }
@@ -344,6 +344,15 @@ export class Race {
       if (k.golden > 0 && rnd() < 0.8) this.starsP.emit(k.pos.clone().add(new V3((rnd() - 0.5) * 3, 1 + rnd() * 2.5, (rnd() - 0.5) * 3)), new V3(0, 2, 0), 0.6, new C(4, 3.2, 0.8), 0.5);
       if (k.shield > 0 && rnd() < 0.3) this.glowS.emit(k.pos.clone().add(new V3((rnd() - 0.5) * 4, 1 + rnd() * 3, (rnd() - 0.5) * 4)), new V3(0, 0.5, 0), 0.6, new C(0.6, 2.4, 2.6), 0.35);
     }
+  }
+  _ambient(dt) {
+    const th = this.world.th; const p = this.player.pos; const C = THREE.Color; this._amb = (this._amb || 0) + dt; if (this._amb < 0.05) return; this._amb = 0;
+    const at = () => new V3(p.x + (rnd() - 0.5) * 70, 1 + rnd() * 12, p.z + (rnd() - 0.5) * 70);
+    if (th.space) this.glowS.emit(at(), new V3((rnd() - 0.5), (rnd() - 0.5), (rnd() - 0.5)), 3, new C().setHSL(rnd(), 0.8, 0.7).multiplyScalar(2.2), 0.25);
+    else if (th.night || th.lamps) this.glowS.emit(at().setY(0.8 + rnd() * 4), new V3((rnd() - 0.5) * 1.5, (rnd() - 0.5) * 0.8, (rnd() - 0.5) * 1.5), 3.5, new C(2.4, 3, 0.6), 0.22);
+    else if (th.lava) this.glowS.emit(at().setY(0.5), new V3((rnd() - 0.5), 2 + rnd() * 2, (rnd() - 0.5)), 3, new C(5, 1.4, 0.2), 0.18);
+    else if (th.snow) this.smoke.emit(at().setY(8 + rnd() * 8), new V3(0.6, -2.2, 0.3), 5, new C(1, 1, 1), 0.28, { alpha: 0.9 });
+    else this.smoke.emit(at(), new V3((rnd() - 0.5) * 1.2, 0.3, (rnd() - 0.5) * 1.2), 4, new C(1, 0.97, 0.8), 0.16, { alpha: 0.8 });
   }
   _burst(pos, kind) {
     const C = THREE.Color;
