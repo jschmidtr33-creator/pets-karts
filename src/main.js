@@ -105,7 +105,7 @@ let padPrev = {};
 function readInput() {
   const inp = { up: !!keys.up || touchState.auto, down: !!keys.down, left: !!keys.left || touchState.left, right: !!keys.right || touchState.right, drift: !!keys.drift || touchState.drift, itemEdge: itemQueued };
   itemQueued = false;
-  if (swipe.id !== null) { const dx = swipe.x - swipe.x0; inp.steerAmt = -Math.max(-1, Math.min(1, dx / 70)); inp.drift = inp.drift || Math.abs(dx) > 95; const dot = document.getElementById('swipeDot'); if (dot) dot.style.left = (66 + Math.max(-70, Math.min(70, dx * 0.7))) + 'px'; } else { const dot = document.getElementById('swipeDot'); if (dot) dot.style.left = '66px'; }
+  if (swipe.id !== null) { const dx = swipe.x - swipe.x0; inp.steerAmt = -Math.max(-1, Math.min(1, dx / 70)); inp.drift = inp.drift || Math.abs(dx) > 95; }
   const gp = navigator.getGamepads ? [...navigator.getGamepads()].find(Boolean) : null;
   if (gp) { const ax = gp.axes[0] || 0; if (Math.abs(ax) > 0.2) inp.steerAmt = -ax; const b = (i) => gp.buttons[i]?.pressed; inp.up ||= b(0) || b(7); inp.down ||= b(6); inp.drift ||= b(5) || b(4); const it = b(1) || b(2); if (it && !padPrev.it) inp.itemEdge = true; padPrev.it = it; if (b(9) && !padPrev.st) togglePause(); padPrev.st = b(9); }
   return inp;
@@ -122,8 +122,7 @@ function swipeControls() {
 function touchControls() {
   if (!isTouch) return ''; touchState.auto = true;
   if (innerHeight > innerWidth) return `<div class="touch"><div id="swipeZone" style="position:absolute;left:0;right:0;bottom:0;height:62%;pointer-events:auto;touch-action:none"></div>
-    <div id="swipeHint" class="dark" style="position:absolute;left:50%;bottom:calc(14vh + 40px);transform:translateX(-50%);padding:10px 16px;text-align:center;font-weight:600;font-size:14px;line-height:1.5;pointer-events:none;transition:opacity .6s">Desliza para girar · Desliza fuerte para derrapar<br>Toca para usar el premio</div>
-    <div id="swipeKnob" style="position:absolute;bottom:9vh;left:50%;width:150px;height:6px;margin-left:-75px;border-radius:3px;background:rgba(255,255,255,.25);pointer-events:none"><div id="swipeDot" style="position:absolute;top:-9px;left:66px;width:24px;height:24px;border-radius:50%;background:#ffb81c;box-shadow:0 0 12px #ffb81c"></div></div></div>`;
+    <div id="swipeHint" class="dark" style="position:absolute;left:50%;bottom:calc(14vh + 40px);transform:translateX(-50%);padding:10px 16px;text-align:center;font-weight:600;font-size:14px;line-height:1.5;pointer-events:none;transition:opacity .6s">Desliza para girar · Desliza fuerte para derrapar<br>Toca para usar el premio</div></div>`;
   return `<div class="touch" id="touch">
     <button class="tb" data-t="left" style="left:3vw;bottom:5vh;width:88px;height:88px" aria-label="Izquierda"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
     <button class="tb" data-t="right" style="left:calc(3vw + 104px);bottom:5vh;width:88px;height:88px" aria-label="Derecha"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button>
