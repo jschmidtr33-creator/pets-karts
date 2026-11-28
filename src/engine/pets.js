@@ -21,7 +21,7 @@ const fur = (hex, extra = {}) => phys({ color: hex, roughness: 0.62, sheen: 1, s
 const skinMat = (hex, extra = {}) => fur(hex, { roughness: 0.5, clearcoat: 0.3, ...extra });
 const gloss = (hex, extra = {}) => phys({ color: hex, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.08, ...extra });
 
-function sph(r, mat, pos, scale, seg = 20) { const m = new THREE.Mesh(new THREE.SphereGeometry(r, seg, Math.round(seg * 0.7)), mat); if (pos) m.position.set(...pos); if (scale) m.scale.set(...scale); return m; }
+function sph(r, mat, pos, scale, seg = 30) { const m = new THREE.Mesh(new THREE.SphereGeometry(r, seg, Math.round(seg * 0.7)), mat); if (pos) m.position.set(...pos); if (scale) m.scale.set(...scale); return m; }
 function caps(r, len, mat) { return new THREE.Mesh(new THREE.CapsuleGeometry(r, len, 6, 12), mat); }
 function cone(r, h, mat, seg = 16) { return new THREE.Mesh(new THREE.ConeGeometry(r, h, seg), mat); }
 function torus(R, r, mat, arc = Math.PI * 2) { return new THREE.Mesh(new THREE.TorusGeometry(R, r, 8, 28, arc), mat); }
@@ -55,6 +55,8 @@ function eyes(g, o) {
     const e = new THREE.Group(); e.position.set(sx * spread, y, z); e.scale.setScalar(s); e.rotation.y = sx * 0.28;
     e.add(sph(0.17, M.white, [0, 0, 0], [0.92, 1.18, 0.55]));
     e.add(sph(0.12, irisM, [0, -0.01, 0.066], [0.92, 1.12, 0.5]));
+    if (!glowIris) e.add(sph(0.085, gloss(new THREE.Color(iris).lerp(new THREE.Color(0xffffff), 0.35).getHex(), { roughness: 0.15 }), [0, -0.035, 0.085], [0.92, 0.8, 0.4]));
+    const lidLine = new THREE.Mesh(new THREE.TorusGeometry(0.165, 0.014, 6, 24, Math.PI * 0.85), M.black); lidLine.position.set(0, 0.012, 0.02); lidLine.rotation.z = Math.PI * 0.075; lidLine.scale.set(0.95, 1.2, 1); e.add(lidLine);
     e.add(sph(0.07, M.black, [0, -0.01, 0.09], cat ? [0.35, 1.1, 0.4] : [0.9, 1.05, 0.4]));
     e.add(sph(0.036, hiMat, [0.04, 0.06, 0.12]));
     e.add(sph(0.017, hiMat, [-0.035, -0.05, 0.12]));
@@ -285,12 +287,21 @@ export function makeCharacter(id) {
     shirt = 0xc8322a;
   }
   bodyFur = furMain;
-  const shirtM = phys({ color: shirt, roughness: 0.55, sheen: 0.8, sheenColor: new THREE.Color(0xffffff) });
+  // traje de piloto: tela con brillo suave, cuello, cremallera, emblema, hombreras y guantes
+  const shirtM = phys({ color: shirt, roughness: 0.5, clearcoat: 0.35, clearcoatRoughness: 0.4 });
+  const sc = new THREE.Color(shirt); const lum = sc.r * 0.3 + sc.g * 0.55 + sc.b * 0.15; const trimHex = lum > 0.55 ? 0x1b1d24 : 0xf4f6fb;
+  const trim = phys({ color: trimHex, roughness: 0.45, clearcoat: 0.6 }); const glove = phys({ color: 0x1b1d24, roughness: 0.55, clearcoat: 0.5 });
   g.add(sph(0.42, shirtM, [0, 0.2, 0], [1.05, 0.9, 0.85]));
+  const suitCollar = torus(0.24, 0.055, trim); P(suitCollar, 0, 0.5, 0.02, Math.PI / 2 - 0.15, 0, 0); g.add(suitCollar);
+  g.add(P(new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.36, 0.02), M.chrome), 0, 0.27, 0.36, -0.35, 0, 0));
+  const band = torus(0.405, 0.03, trim); P(band, 0, 0.17, 0, Math.PI / 2, 0, 0); band.scale.set(1.05, 0.85, 1); g.add(band);
+  g.add(P(new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.02, 24), M.gold), 0.17, 0.33, 0.33, Math.PI / 2 - 0.45, 0, 0));
   for (const sx of [-1, 1]) {
+    g.add(sph(0.14, trim, [sx * 0.36, 0.38, 0.02], [1, 0.7, 1]));
     const arm = caps(0.1, 0.42, shirtM); P(arm, sx * 0.38, 0.22, 0.35, Math.PI / 2 - 0.2, 0, sx * 0.35); g.add(arm);
-    g.add(sph(0.14, bodyFur, [sx * 0.3, 0.2, 0.72]));
-    for (let k = 0; k < 3; k++) g.add(sph(0.035, M.pink, [sx * 0.3 + (k - 1) * 0.06, 0.29, 0.8], [1, 0.6, 0.6], 12));
+    const cuff = torus(0.105, 0.035, trim); P(cuff, sx * 0.32, 0.2, 0.62, 0.2, sx * -0.35, 0); g.add(cuff);
+    g.add(sph(0.14, glove, [sx * 0.3, 0.2, 0.72], [1, 0.95, 1.05]));
+    g.add(sph(0.05, trim, [sx * 0.3, 0.3, 0.7], [1.6, 0.5, 1]));
   }
   g.traverse(o => { if (o.isMesh) o.castShadow = true; });
   g.userData.head = head;
