@@ -16,12 +16,16 @@ import { Race, ITEM_INFO } from './game/race.js';
 import { gradePass } from './engine/fx.js';
 import * as D from './game/data.js';
 import * as PR from './game/progress.js';
+import { cloud, Online } from './net/net.js';
+const online = new Online();
 import { audio, SPECIES_VOICE } from './audio/audio.js';
 
 const V3 = THREE.Vector3;
 const params = new URLSearchParams(location.search);
 const ui = document.getElementById('ui');
 const S = D.save;
+let cloudT = 0; D.hooks.onPersist = () => { if (!S.pin || params.has('auto')) return; clearTimeout(cloudT); cloudT = setTimeout(() => { const { pin, ...data } = S; cloud.save(S.name, S.pin, data).catch(() => {}); }, 2500); };
+const esc = (s) => String(s ?? '').replace(/[<>&"]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c]));
 const hex = (n) => '#' + n.toString(16).padStart(6, '0');
 const isTouch = matchMedia('(pointer: coarse)').matches;
 const fmtT = (t) => { if (t == null) return '—'; const m = Math.floor(t / 60), s = t - m * 60; return `${m}:${s.toFixed(2).padStart(5, '0')}`; };
@@ -159,32 +163,45 @@ function showBoot() {
   app.view = 'boot';
   screen(`<div class="shade"></div><div class="logo"><div class="row"><div class="paw" style="transform:rotate(-12deg)">${paw('#ff3b30', 90)}</div><div class="bung big w">RACE</div><div class="bung pink w">KARTS</div></div><div class="bung" style="margin-top:10px;font-size:clamp(14px,1.8vw,24px);letter-spacing:6px;text-shadow:0 3px 0 #0b0f17">GRAN PREMIO</div></div>
   <div class="press">${isTouch ? 'TOCA PARA EMPEZAR' : 'PRESIONA CUALQUIER TECLA'}</div>`);
-  const go = () => { removeEventListener('keydown', go); removeEventListener('pointerdown', go); audio.init(); audio.setVolumes(S.settings.music, S.settings.sfx); audio.playMusic('menu'); audio.sfx('select'); D.hasProfile() ? showTitle() : showName(); };
+  const go = () => { removeEventListener('keydown', go); removeEventListener('pointerdown', go); audio.init(); audio.setVolumes(S.settings.music, S.settings.sfx); audio.playMusic('menu'); audio.sfx('select'); if (D.hasProfile() && S.pin) { syncCloud(); showTitle(); } else showName(); };
   setTimeout(() => { addEventListener('keydown', go); addEventListener('pointerdown', go); }, 200);
 }
 function showName() {
   app.view = 'name'; const names = D.profileNames();
-  screen(`<div class="shade"></div><div class="modal"><div class="dark" style="width:min(460px,92vw);padding:24px 26px;display:flex;flex-direction:column;gap:12px">
-    <div class="bung" style="font-size:32px;color:#ffb81c">¿CÓMO TE LLAMAS?</div>
-    <div style="font-weight:700;font-size:14.5px;color:#c9d2e0">Tu nombre guarda tus monedas, carros, personajes y estrellas. Si sales, al volver escribe el mismo nombre y sigues donde ibas.</div>
-    <input id="nm" maxlength="16" autocomplete="nickname" placeholder="Tu nombre" value="${S.name || ''}" style="font:700 22px Barlow,sans-serif;padding:12px 14px;border-radius:10px;border:2px solid rgba(255,255,255,.3);background:rgba(0,0,0,.35);color:#fff;outline:none">
+  screen(`<div class="shade"></div><div class="modal"><div class="dark" style="width:min(470px,92vw);padding:24px 26px;display:flex;flex-direction:column;gap:12px">
+    <div class="bung" style="font-size:32px;color:#ffb81c">¿QUIÉN JUEGA?</div>
+    <div style="font-weight:700;font-size:14.5px;color:#c9d2e0">Tu nombre y una clave de 4 números guardan tus monedas, carros, pilotos y récords en la nube. Con ellos sigues tu partida en cualquier celular o computador.</div>
+    <input id="nm" maxlength="16" autocomplete="nickname" placeholder="Tu nombre" value="${esc(S.name)}" style="font:700 22px Barlow,sans-serif;padding:12px 14px;border-radius:10px;border:2px solid rgba(255,255,255,.3);background:rgba(0,0,0,.35);color:#fff;outline:none">
+    <input id="pin" maxlength="4" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="Clave de 4 números" value="${esc(S.pin || '')}" style="font:700 22px Barlow,sans-serif;letter-spacing:6px;padding:12px 14px;border-radius:10px;border:2px solid rgba(255,255,255,.3);background:rgba(0,0,0,.35);color:#fff;outline:none">
     <button class="btn primary" id="go" data-sfx>¡A CORRER!</button>
-    ${names.length ? `<div style="font-weight:800;font-size:13px;color:#aab4c8;margin-top:4px">O CONTINÚA COMO:</div><div style="display:flex;flex-wrap:wrap;gap:8px">${names.map(n => `<button class="btn" data-p="${n.replace(/"/g, '&quot;')}" style="padding:8px 14px;font-size:15px" data-sfx>${n.replace(/</g, '&lt;')}</button>`).join('')}</div>` : ''}
+    ${names.length ? `<div style="font-weight:800;font-size:13px;color:#aab4c8;margin-top:4px">EN ESTE DISPOSITIVO:</div><div style="display:flex;flex-wrap:wrap;gap:8px">${names.map(n => `<button class="btn" data-p="${esc(n)}" style="padding:8px 14px;font-size:15px" data-sfx>${esc(n)}</button>`).join('')}</div>` : ''}
   </div></div>`);
-  const inp = ui.querySelector('#nm'); setTimeout(() => inp.focus(), 50);
-  const go = (name) => { name = (name || '').trim(); if (!name) { audio.sfx('wrong'); toast('Escribe tu nombre'); inp.focus(); return; } const back = D.loadProfile(name); audio.setVolumes(S.settings.music, S.settings.sfx); audio.sfx('select'); toast(back ? '¡Hola de nuevo, ' + S.name + '!' : '¡Bienvenido, ' + S.name + '!', '#2fbf71'); showTitle(); };
-  on('#go', () => go(inp.value)); inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(inp.value); e.stopPropagation(); });
-  on('[data-p]', (el) => go(el.dataset.p));
+  const inp = ui.querySelector('#nm'), pin = ui.querySelector('#pin'); setTimeout(() => inp.focus(), 50);
+  pin.addEventListener('input', () => { pin.value = pin.value.replace(/\D/g, '').slice(0, 4); });
+  let busy = false;
+  const go = async () => {
+    const name = inp.value.trim(), p = pin.value.trim(); if (busy) return;
+    if (!name) { audio.sfx('wrong'); toast('Escribe tu nombre'); inp.focus(); return; }
+    if (!/^\d{4}$/.test(p)) { audio.sfx('wrong'); toast('La clave debe tener 4 números'); pin.focus(); return; }
+    busy = true; ui.querySelector('#go').textContent = 'CONECTANDO…';
+    try { const r = await cloud.login(name, p); D.adoptProfile(r.name, r.data, p); toast(r.created ? '¡Bienvenido, ' + S.name + '! Tu cuenta quedó creada' : '¡Hola de nuevo, ' + S.name + '!', '#2fbf71'); if (r.created) D.persist(); }
+    catch (err) { busy = false; ui.querySelector('#go').textContent = '¡A CORRER!'; if (err.status === 401 || err.status === 400) { audio.sfx('wrong'); toast(err.message); return; } D.loadProfile(name); S.pin = p; D.persist(); toast('Sin conexión: por ahora se guarda solo en este dispositivo', '#ffb81c'); }
+    audio.setVolumes(S.settings.music, S.settings.sfx); audio.sfx('select'); showTitle();
+  };
+  on('#go', go); for (const el of [inp, pin]) el.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); e.stopPropagation(); });
+  on('[data-p]', (el) => { const n = el.dataset.p; inp.value = n; const ps = JSON.parse(localStorage.getItem('racekarts.profiles.v1') || '{}'); pin.value = ps[n]?.pin || ''; if (pin.value) go(); else pin.focus(); });
 }
+// al abrir el juego, trae la versión más nueva de la nube
+function syncCloud() { if (!S.pin || !S.name) return; cloud.login(S.name, S.pin).then(r => { if (r.data && (r.data.updated || 0) > (S.updated || 0)) { D.adoptProfile(r.name, r.data, S.pin); if (app.view === 'title') showTitle(); } else if (!r.data || (r.data.updated || 0) < (S.updated || 0)) D.persist(); }).catch(() => {}); }
 function showTitle() {
   app.view = 'title'; app.mode = 'menu'; audio.playMusic('menu');
   screen(`<div class="shade"></div><div class="logo"><div class="row"><div class="paw" style="transform:rotate(-12deg)">${paw('#ff3b30', 90)}</div><div class="bung big w">RACE</div><div class="bung pink w">KARTS</div></div><div class="bung" style="margin-top:10px;font-size:clamp(14px,1.8vw,24px);letter-spacing:6px;text-shadow:0 3px 0 #0b0f17">GRAN PREMIO</div></div>
   <div class="hrow" style="position:absolute;right:max(14px,env(safe-area-inset-right));top:max(12px,env(safe-area-inset-top));justify-content:flex-end">${musicBtn()}${chipsHtml()}</div>
   <div class="chip dark" style="position:absolute;left:max(14px,env(safe-area-inset-left));top:max(12px,env(safe-area-inset-top));gap:10px"><span style="font-weight:800">Hola, <b style="color:#ffb81c">${(S.name || '').replace(/</g, '&lt;')}</b></span><button class="btn" id="who" style="padding:4px 10px;font-size:12px" data-sfx>CAMBIAR</button></div>
-  <div class="menu"><button class="btn primary" id="adv" data-sfx>MODO AVENTURA</button><button class="btn" id="free" data-sfx>CARRERA LIBRE</button><button class="btn" id="tt" data-sfx>CONTRARRELOJ</button><button class="btn" id="gar" data-sfx>GARAJE Y TIENDA</button><button class="btn" id="ret" data-sfx style="position:relative">RETOS Y LOGROS${PR.pendingCount() ? `<span class="pill" style="background:#ff3b30;margin-left:8px">${PR.pendingCount()}</span>` : ''}</button><button class="btn" id="opt" data-sfx>OPCIONES</button><button class="btn" id="onl" data-sfx>ONLINE <span class="pill" style="background:#19d3c5;color:#0b0f17;margin-left:6px">PRONTO</span></button></div>`);
+  <div class="menu"><button class="btn primary" id="adv" data-sfx>MODO AVENTURA</button><button class="btn" id="free" data-sfx>CARRERA LIBRE</button><button class="btn" id="tt" data-sfx>CONTRARRELOJ</button><button class="btn" id="gar" data-sfx>GARAJE Y TIENDA</button><button class="btn" id="ret" data-sfx style="position:relative">RETOS Y LOGROS${PR.pendingCount() ? `<span class="pill" style="background:#ff3b30;margin-left:8px">${PR.pendingCount()}</span>` : ''}</button><button class="btn" id="opt" data-sfx>OPCIONES</button><button class="btn" id="onl" data-sfx>ONLINE <span class="pill" style="background:#19d3c5;color:#0b0f17;margin-left:6px">NUEVO</span></button></div>`);
   on('#adv', () => { audio.sfx('select'); app.tt = false; showMap(); }); on('#free', () => { audio.sfx('select'); app.tt = false; showSelect(() => showTrackPick()); }); on('#tt', () => { audio.sfx('select'); app.tt = true; showSelect(() => showTrackPick(true)); }); on('#gar', () => { audio.sfx('select'); showGarage(); }); on('#who', () => { audio.sfx('select'); showName(); }); on('#ret', () => { audio.sfx('select'); showChallenges('d'); });
   PR.checkAchievements(); if (PR.giftReady()) setTimeout(() => { if (app.view === 'title') showGift(); }, 500); on('#opt', () => { audio.sfx('select'); showOptions(); });
-  on('#onl', () => { audio.sfx('wrong'); toast('El multijugador online llega en la próxima actualización'); });
+  on('#onl', () => { audio.sfx('select'); app.tt = false; showOnline(); });
   ui.querySelector('#adv').focus();
 }
 function showGift() {
@@ -213,6 +230,60 @@ function showChallenges(tab) {
   on('[data-cl]', (el) => { const v = el.dataset.cl; const pay = PR.claimChallenge(v[0], +v.slice(1)); if (pay) { audio.sfx('buy'); toast('+' + pay + ' monedas', '#2fbf71'); showChallenges(tab); } });
   on('[data-ach]', (el) => { const pay = PR.claimAchievement(el.dataset.ach); if (pay) { audio.sfx('buy'); toast('+' + pay + ' monedas', '#2fbf71'); showChallenges(tab); } });
   on('#bk', () => { audio.sfx('back'); showTitle(); });
+}
+// ---------- online ----------
+const myInfo = () => ({ name: S.name || 'Piloto', char: S.char, kart: S.kart, paint: D.customSel('paint').id, rim: D.customSel('rim').id });
+const lookOf = (i) => { const p = D.PAINTS.find(x => x.id === i.paint), rm = D.RIMS.find(x => x.id === i.rim); return { paint: p && p.body != null ? p : null, rim: rm && (rm.color != null || rm.neon) ? rm : null }; };
+online.on('players', (r) => { if (app.view === 'lobby' && r.state === 'lobby') showLobby(); });
+online.on('error', (m) => { audio.sfx('wrong'); toast(m.text); if (app.view === 'lobby' && !online.room) showOnline(); });
+online.on('start', (m) => { const t = D.TRACKS.find(x => x.id === m.track) || D.TRACKS[0]; const players = {}; for (const p of online.room.players) players[p.id] = { ...p, look: lookOf(p) }; document.getElementById('pauseM')?.remove(); if (app.race) { app.race.dispose(); app.race = null; } app.view = 'loading'; app.gp = null; app.tt = false; app.net = { grid: m.grid.filter(id => players[id]), me: online.you, players }; startRace(t); });
+online.on('go', () => { if (app.race?.net) { app.race.hold = false; if (hudEls) hudEls.center.innerHTML = ''; } });
+online.on('s', (m) => app.race?.net && app.race.netApply(m.id, m.d));
+online.on('ev', (m) => app.race?.net && app.race.netEvent(m.id, m.e));
+online.on('left', (m) => { if (app.race?.net) { app.race.netRemove(m.id); feed('Un piloto salió de la carrera'); } });
+online.on('close', () => { if (app.net || app.view === 'lobby') { toast('Se perdió la conexión con la sala', '#d7263d'); app.net = null; if (app.view === 'lobby') showOnline(); } });
+function showOnline() {
+  app.view = 'online'; app.net = null;
+  screen(`<div style="position:absolute;inset:0;background:rgba(11,15,23,.6);backdrop-filter:blur(6px)"></div><div class="layout"><header><span class="bung outline title" style="color:#19d3c5">ONLINE</span><div class="hrow">${musicBtn()}${chipsHtml()}</div></header>
+  <main style="display:flex;align-items:center;justify-content:center"><div class="dark" style="width:min(520px,94vw);padding:22px 24px;display:flex;flex-direction:column;gap:14px">
+    <div style="display:flex;align-items:center;gap:12px"><img src="${portrait(S.char)}" style="width:64px;height:64px;border-radius:50%;background:${hex(D.CHARS[S.char].kart[0])}" alt=""><div style="flex:1"><div class="bung" style="font-size:22px">${esc(S.name)}</div><div style="font-weight:800;color:#aab4c8;font-size:13px">${D.CHARS[S.char].name} · Kart ${D.KARTS.find(k => k.id === S.kart).name}</div></div><button class="btn" id="chg" style="padding:8px 12px;font-size:13px" data-sfx>CAMBIAR</button></div>
+    <div style="font-weight:700;font-size:14px;color:#c9d2e0">Juega con amigos: uno crea la sala y comparte el código de 4 letras; los demás lo escriben para entrar. Hasta 8 pilotos.</div>
+    <button class="btn primary" id="mk" data-sfx>CREAR SALA</button>
+    <div style="display:flex;gap:8px"><input id="code" maxlength="4" placeholder="CÓDIGO" autocomplete="off" style="flex:1;min-width:0;font:800 24px 'Barlow Condensed',sans-serif;letter-spacing:8px;text-transform:uppercase;text-align:center;padding:10px;border-radius:10px;border:2px solid rgba(255,255,255,.3);background:rgba(0,0,0,.35);color:#fff;outline:none"><button class="btn teal" id="jn" data-sfx>UNIRME</button></div>
+  </div></main><footer><button class="btn" id="bk" data-sfx>← VOLVER</button></footer></div>`);
+  const code = ui.querySelector('#code'); code.addEventListener('input', () => { code.value = code.value.toUpperCase().replace(/[^A-Z]/g, ''); }); code.addEventListener('keydown', (e) => { if (e.key === 'Enter') ui.querySelector('#jn').click(); e.stopPropagation(); });
+  const conn = async () => { try { await online.connect(); return true; } catch { audio.sfx('wrong'); toast('No se pudo conectar al servidor online'); return false; } };
+  on('#mk', async () => { if (await conn()) { app.view = 'lobby'; online.send({ t: 'create', info: myInfo() }); } });
+  on('#jn', async () => { if (code.value.length !== 4) { audio.sfx('wrong'); toast('El código tiene 4 letras'); return; } if (await conn()) { app.view = 'lobby'; online.send({ t: 'join', code: code.value, info: myInfo() }); } });
+  on('#chg', () => { audio.sfx('select'); showSelect(() => showOnline()); });
+  on('#bk', () => { audio.sfx('back'); online.leave(); showTitle(); });
+}
+function showLobby() {
+  const room = online.room; if (!room) return; app.view = 'lobby'; app.net = null; const host = room.host === online.you; if (!app.lobbyTrack || !D.trackUnlocked(D.TRACKS.find(t => t.id === app.lobbyTrack))) app.lobbyTrack = 'parque';
+  screen(`<div style="position:absolute;inset:0;background:rgba(11,15,23,.6);backdrop-filter:blur(6px)"></div><div class="layout"><header><span class="bung outline title" style="color:#19d3c5">SALA</span><div class="hrow">${musicBtn()}${chipsHtml()}</div></header>
+  <main style="display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start;justify-content:center">
+    <div class="dark" style="width:min(380px,94vw);padding:18px 20px"><div style="font-weight:800;color:#aab4c8;font-size:13px">CÓDIGO DE LA SALA</div><div class="bung" style="font-size:58px;letter-spacing:10px;color:#ffb81c;line-height:1.1">${room.code}</div><div style="font-weight:700;font-size:13px;color:#c9d2e0;margin-bottom:12px">Compártelo para que tus amigos entren desde Online → Unirme.</div>
+      ${room.players.map(p => `<div style="display:flex;align-items:center;gap:10px;padding:6px 0;border-top:1px solid rgba(255,255,255,.08)">${D.CHARS[p.char] ? `<img src="${portrait(p.char)}" style="width:42px;height:42px;border-radius:50%;background:${hex(D.CHARS[p.char].kart[0])}" alt="">` : ''}<span style="flex:1;font-weight:900">${esc(p.name)}${p.id === online.you ? ' <span style="color:#19d3c5">(tú)</span>' : ''}</span>${p.id === room.host ? '<span class="pill" style="background:#ffb81c;color:#0b0f17">ANFITRIÓN</span>' : ''}</div>`).join('')}
+      <div style="font-weight:800;font-size:12.5px;color:#aab4c8;margin-top:8px">${room.players.length}/8 pilotos</div></div>
+    <div class="dark" style="width:min(520px,94vw);padding:18px 20px">${host ? `<div style="font-weight:800;color:#aab4c8;font-size:13px;margin-bottom:8px">ELIGE LA PISTA</div><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px;max-height:44vh;overflow:auto">${D.TRACKS.filter(D.trackUnlocked).map(t => `<button class="trk" data-lt="${t.id}" style="max-width:none;outline:${t.id === app.lobbyTrack ? '3px solid #ffb81c' : 'none'}" data-sfx><img src="./thumbs/${t.id}.jpg" alt=""><div class="cap"><span class="bung" style="font-size:14px">${t.name}</span></div></button>`).join('')}</div>
+      <button class="btn primary" id="st" style="width:100%;margin-top:12px" data-sfx>EMPEZAR CARRERA</button>` : `<div class="bung" style="font-size:22px">Esperando al anfitrión…</div><div style="font-weight:700;color:#c9d2e0;margin-top:6px">La carrera empieza cuando el anfitrión elija la pista. Mientras tanto puedes cambiar tu piloto.</div>`}</div>
+  </main><footer><button class="btn" id="bk" data-sfx>← SALIR DE LA SALA</button><button class="btn" id="chg" data-sfx>CAMBIAR PILOTO</button></footer></div>`);
+  on('[data-lt]', (el) => { app.lobbyTrack = el.dataset.lt; audio.sfx('click'); showLobby(); });
+  on('#st', () => { audio.sfx('select'); online.send({ t: 'start', track: app.lobbyTrack }); });
+  on('#chg', () => { audio.sfx('select'); showSelect(() => { online.send({ t: 'hello', info: myInfo() }); showLobby(); }); });
+  on('#bk', () => { audio.sfx('back'); online.leave(); showOnline(); });
+}
+function showOnlineResults() {
+  const r = app.race; const res = r.results(); const me = res.player; hudEls = null; const paws = Math.round(D.pawsFor(me.place, res.coins) * (res.list.length > 1 ? 1 : 0.5)); S.paws += paws; D.persist();
+  const news = PR.recordRace({ place: me.place, track: app.track.id, stats: res.stats || {} }); audio.playMusic('menu');
+  const byPlace = {}; for (const k of r.karts) byPlace[k.place] = k;
+  screen(`<div style="position:absolute;inset:0;background:rgba(11,15,23,.55)"></div><div class="layout" style="align-items:center">
+  <header style="flex-direction:column;justify-content:center"><div class="bung ${me.place <= 3 ? 'big' : 'pink'}" style="font-size:clamp(40px,6vw,90px);line-height:1">FIN · ${me.place}º LUGAR</div><div class="chip dark">${paw('#ffc93c', 22)}<span>+${paws} monedas</span></div></header>
+  <main style="width:min(620px,100%)"><div class="dark res" style="width:100%">${res.list.map(x => { const k = byPlace[x.place]; return `<div class="r ${x.isPlayer ? 'me' : ''}"><span class="bung" style="width:30px">${x.place}</span><img src="${portrait(x.id)}" style="background:${hex(D.CHARS[x.id].kart[0])}" alt=""><span style="flex:1">${esc(x.isPlayer ? S.name : (k?.name || D.CHARS[x.id].name))}</span><span style="opacity:.85">${x.time != null ? fmtT(x.time) : 'en carrera…'}</span></div>`; }).join('')}</div></main>
+  <footer style="justify-content:center"><button class="btn primary" id="lb">VOLVER A LA SALA</button><button class="btn" id="out">SALIR</button></footer></div>`);
+  notify(news);
+  on('#lb', () => { audio.sfx('select'); if (app.race) { app.race.dispose(); app.race = null; } app.mode = 'menu'; app.net = null; if (online.room?.host === online.you) online.send({ t: 'lobby' }); showLobby(); });
+  on('#out', () => { audio.sfx('back'); online.leave(); exitRace(); });
 }
 function showMap() {
   app.view = 'map';
@@ -253,8 +324,9 @@ function showSelect(next) {
 function showTrackPick(tt = false) {
   app.view = 'tracks'; studio && (studio.offset = [0, 0]);
   screen(`<div style="position:absolute;inset:0;background:rgba(11,15,23,.6);backdrop-filter:blur(6px)"></div><div class="layout"><header><span class="bung outline title" style="color:#19d3c5">${tt ? 'CONTRARRELOJ' : 'CARRERA LIBRE'}</span><div class="hrow">${musicBtn()}${chipsHtml()}</div></header>
-  ${tt ? '<div class="sub" style="margin-bottom:8px">Corre solo contra el reloj con 3 Nitros. Tu mejor carrera queda grabada como un fantasma para que compitas contra él. Cada récord nuevo da 40 monedas.</div>' : ''}<main><div class="cards" style="grid-template-columns:repeat(auto-fill,minmax(260px,1fr))">${D.TRACKS.map(t => { const open = D.trackUnlocked(t); return `<button class="trk ${open ? '' : 'locked'}" data-t="${t.id}" style="max-width:none" data-sfx><img src="./thumbs/${t.id}.jpg" alt=""><div class="cap"><span class="bung" style="font-size:17px">${t.name}</span>${tt ? `<span class="bung" style="font-size:16px;color:${(S.records || {})[t.id] ? '#19d3c5' : '#aab4c8'}">${(S.records || {})[t.id] ? '⏱ ' + fmtT(S.records[t.id].time) : 'Sin récord'}</span>` : `<span style="display:flex;gap:2px">${[0, 1, 2].map(i => star(i < (S.stars[t.id] || 0) ? '#ffb81c' : 'rgba(255,255,255,.25)', 18)).join('')}</span>`}</div>${open ? '' : `<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding-bottom:26px">${lock(36)}</div>`}</button>`; }).join('')}</div></main><footer><button class="btn" id="bk" data-sfx>← VOLVER</button></footer></div>`);
+  ${tt ? '<div class="sub" style="margin-bottom:8px">Corre solo contra el reloj con 3 Nitros. Tu mejor carrera queda grabada como un fantasma para que compitas contra él. Cada récord nuevo da 40 monedas.</div>' : ''}<main><div class="cards" style="grid-template-columns:repeat(auto-fill,minmax(260px,1fr))">${D.TRACKS.map(t => { const open = D.trackUnlocked(t); return `<button class="trk ${open ? '' : 'locked'}" data-t="${t.id}" style="max-width:none" data-sfx><img src="./thumbs/${t.id}.jpg" alt=""><div class="cap"><span class="bung" style="font-size:17px">${t.name}</span>${tt ? `<span class="bung" style="font-size:16px;color:${(S.records || {})[t.id] ? '#19d3c5' : '#aab4c8'}">${(S.records || {})[t.id] ? '⏱ ' + fmtT(S.records[t.id].time) : 'Sin récord'}</span><span class="wb" data-wb="${t.id}" style="position:absolute;left:8px;top:8px;padding:3px 8px;border-radius:8px;background:rgba(11,15,23,.75);font-weight:800;font-size:12px;display:none"></span>` : `<span style="display:flex;gap:2px">${[0, 1, 2].map(i => star(i < (S.stars[t.id] || 0) ? '#ffb81c' : 'rgba(255,255,255,.25)', 18)).join('')}</span>`}</div>${open ? '' : `<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding-bottom:26px">${lock(36)}</div>`}</button>`; }).join('')}</div></main><footer><button class="btn" id="bk" data-sfx>← VOLVER</button></footer></div>`);
   on('#bk', () => { audio.sfx('back'); showTitle(); });
+  if (tt) cloud.bests().then(list => { for (const b of list) { const el = ui.querySelector(`[data-wb="${b.track}"]`); if (el) { el.style.display = 'block'; el.textContent = '🌎 ' + b.name + ' · ' + fmtT(b.time); } } }).catch(() => {});
   on('[data-t]', (el) => { const t = D.TRACKS.find(x => x.id === el.dataset.t); if (!D.trackUnlocked(t)) { audio.sfx('wrong'); toast('Consigue más estrellas en Modo Aventura'); return; } audio.sfx('select'); app.gp = null; app.tt = tt; startRace(t); });
 }
 function showGarage() {
@@ -322,11 +394,11 @@ function startRace(track) {
   setTimeout(() => {
     if (app.race) { app.race.dispose(); app.race = null; }
     const scene = new THREE.Scene();
-    const tt = !!app.tt && !app.gp; const ghost = tt ? loadGhost(track.id) : null;
-    const race = new Race({ renderer, scene, track, playerChar: S.char, playerKart: S.kart, upgrades: D.upgradesFor(S.kart), look: D.kartLook(), trail: D.customSel('trail'), quality, rivals: app.gp ? app.gp.rivals : null, tt, ghost });
+    const tt = !!app.tt && !app.gp && !app.net; const ghost = tt ? loadGhost(track.id) : null; const net = app.net || null;
+    const race = new Race({ renderer, scene, track, playerChar: S.char, playerKart: S.kart, upgrades: D.upgradesFor(S.kart), look: D.kartLook(), trail: D.customSel('trail'), quality, rivals: app.gp ? app.gp.rivals : null, tt, ghost, net });
     if (app.gp && app.gp.cup === 'arcoiris' && S.cupsWon.arcoiris) { race.player.item = 'dorada'; race.player.count = 1; }
     app.race = race; app.track = track; app.mode = 'race'; app.view = 'race'; l.remove();
-    audio.playMusic(track.music); buildHud(); if (params.has('auto')) window.__raceReady = true;
+    audio.playMusic(track.music); buildHud(); if (params.has('auto')) window.__raceReady = true; if (net) { online.send({ t: 'loaded' }); center('ESPERANDO A LOS DEMÁS…', 'pink', 60000); }
   }, 60);
 }
 let hudEls = null, miniBg = null, lastHud = {}, msgTimer = 0;
@@ -378,7 +450,7 @@ function updateHud(dt) {
   // mini-turbo
   hudEls.charge.style.opacity = h.drift >= 0 ? 1 : 0; if (h.drift >= 0) { const pct = Math.min(100, h.charge / 3 * 100); hudEls.chargeI.style.width = pct + '%'; hudEls.chargeI.style.background = ['#ffffff', '#3ab4ff', '#ff8a1f', '#ff4fd0'][h.drift]; }
   // ranking (cada 0.25 s)
-  r._rk = (r._rk || 0) + dt; if (!r.tt && r._rk > 0.25) { r._rk = 0; const me = r.player; const top = h.order.slice(0, 4); if (!top.includes(me)) top.push(me); hudEls.rank.innerHTML = top.map(k => `<div class="${k === me ? 'me' : ''}"><span class="n">${k.place}</span><img src="${portrait(k.id)}" style="background:${hex(D.CHARS[k.id].kart[0])}" alt=""><span>${k === me ? (S.name || D.CHARS[k.id].name).replace(/</g, '&lt;') : D.CHARS[k.id].name}</span></div>`).join(''); }
+  r._rk = (r._rk || 0) + dt; if (!r.tt && r._rk > 0.25) { r._rk = 0; const me = r.player; const top = h.order.slice(0, 4); if (!top.includes(me)) top.push(me); hudEls.rank.innerHTML = top.map(k => `<div class="${k === me ? 'me' : ''}"><span class="n">${k.place}</span><img src="${portrait(k.id)}" style="background:${hex(D.CHARS[k.id].kart[0])}" alt=""><span>${k === me ? esc(S.name || D.CHARS[k.id].name) : esc(k.name || D.CHARS[k.id].name)}</span></div>`).join(''); }
   // minimapa
   const g = hudEls.mini.getContext('2d'); g.clearRect(0, 0, 240, 240); g.drawImage(miniBg.c, 0, 0); if (r.ghostMesh && r.ghostMesh.visible) { const [gx, gy] = miniBg.mp(r.ghostMesh.position); g.beginPath(); g.arc(gx, gy, 7, 0, 7); g.fillStyle = 'rgba(255,255,255,.55)'; g.fill(); g.lineWidth = 2; g.strokeStyle = '#19d3c5'; g.stroke(); } for (const k of [...r.karts].reverse()) { const [x, y] = miniBg.mp(k.pos); g.beginPath(); g.arc(x, y, k.isPlayer ? 8 : 5.5, 0, 7); g.fillStyle = hex(D.CHARS[k.id].kart[0]); g.fill(); g.lineWidth = k.isPlayer ? 3 : 2; g.strokeStyle = '#fff'; g.stroke(); }
   // eventos
@@ -387,19 +459,21 @@ function updateHud(dt) {
     else if (e.type === 'go') center('¡YA!', 'big', 900);
     else if (e.type === 'msg') center(e.text, 'big', 1400);
     else if (e.type === 'feed') feed(e.text);
+    if (e.type === 'finish' && r.net) online.send({ t: 'fin', time: r.player.finishTime });
     else if (e.type === 'flash') { const f = document.createElement('div'); f.style.cssText = 'position:absolute;inset:0;background:#fff;opacity:.85;transition:opacity .5s;pointer-events:none'; hudEls.center.parentNode.appendChild(f); requestAnimationFrame(() => { f.style.opacity = 0; }); setTimeout(() => f.remove(), 600); }
     else if (e.type === 'finish') { const ord = r.tt ? fmtT(r.player.finishTime) : `${e.place}º LUGAR`; hudEls.center.innerHTML = `<div class="center pop" style="display:flex;flex-direction:column;align-items:center;gap:0"><div class="bung big" style="font-size:clamp(70px,13vw,190px);line-height:1">FIN</div><div class="bung ${e.place <= 3 ? 'big' : 'pink'}" style="font-size:clamp(34px,5.5vw,84px);line-height:1.1">${ord}</div></div>`; clearTimeout(msgTimer); if (hudEls.charge) hudEls.charge.style.opacity = 0; }
     else if (e.type === 'split') { const sp = document.getElementById('hSplits'); if (sp) { sp.style.display = 'flex'; } if (sp) sp.insertAdjacentHTML('beforeend', `<span style="font-weight:900;font-size:14px">Vuelta ${e.lap}: ${fmtT(e.t)}</span>`); center('VUELTA ' + e.lap + ' · ' + fmtT(e.t), 'big', 1300); }
-    else if (e.type === 'results') r.tt ? showTTResults() : showResults();
+    else if (e.type === 'results') r.net ? showOnlineResults() : r.tt ? showTTResults() : showResults();
   }
 }
 function togglePause() {
-  const r = app.race; if (!r || r.state === 'finished') return; r.paused = !r.paused;
+  const r = app.race; if (!r || r.state === 'finished') return;
+  if (r.net) { const ex = document.getElementById('pauseM'); if (ex) { ex.remove(); return; } const d = document.createElement('div'); d.className = 'scr modal'; d.id = 'pauseM'; d.innerHTML = `<div class="dark" style="padding:26px 30px;display:flex;flex-direction:column;gap:12px;min-width:280px;text-align:center"><div class="bung" style="font-size:30px;color:#ffb81c">CARRERA ONLINE</div><div style="font-weight:700;color:#c9d2e0">La carrera sigue mientras ves este menú.</div><button class="btn primary" id="pc">CONTINUAR</button><button class="btn" id="pq">SALIR DE LA SALA</button></div>`; ui.appendChild(d); d.querySelector('#pc').onclick = () => d.remove(); d.querySelector('#pq').onclick = () => { d.remove(); exitRace(); }; return; } r.paused = !r.paused;
   if (r.paused) { audio.sfx('back'); audio.updateEngine(0, false, false, false); const d = document.createElement('div'); d.className = 'scr modal'; d.id = 'pauseM'; d.innerHTML = `<div class="dark" style="padding:26px 30px;display:flex;flex-direction:column;gap:12px;min-width:280px;text-align:center"><div class="bung" style="font-size:36px;color:#ffb81c">PAUSA</div><button class="btn primary" id="pc">CONTINUAR</button><button class="btn" id="pr">REINICIAR</button><button class="btn" id="pq">SALIR AL MENÚ</button></div>`; ui.appendChild(d);
     d.querySelector('#pc').onclick = () => togglePause(); d.querySelector('#pr').onclick = () => { d.remove(); r.paused = false; startRace(app.track); }; d.querySelector('#pq').onclick = () => { d.remove(); exitRace(); }; d.querySelector('#pc').focus(); }
   else { audio.sfx('select'); document.getElementById('pauseM')?.remove(); }
 }
-function exitRace() { if (app.race) { app.race.dispose(); app.race = null; } app.mode = 'menu'; hudEls = null; app.gp = null; app.tt = false; touchState.auto = false; showTitle(); }
+function exitRace() { if (app.race) { app.race.dispose(); app.race = null; } app.mode = 'menu'; hudEls = null; app.gp = null; app.tt = false; if (app.net) { app.net = null; online.leave(); } touchState.auto = false; showTitle(); }
 
 function showResults() {
   const r = app.race; const res = r.results(); const me = res.player; const t = app.track; hudEls = null;
@@ -425,14 +499,17 @@ function showTTResults() {
   const r = app.race; const t = app.track; hudEls = null; const time = r.player.finishTime; S.records ||= {}; const prev = S.records[t.id];
   const isRec = !prev || time < prev.time; let pay = 0;
   if (isRec) { S.records[t.id] = { time, laps: r.lapTimes.slice(0, 3) }; saveGhost(t.id, r, time); pay = 40; S.paws += pay; }
+  const best0 = S.records[t.id]; const loadWorld = () => cloud.top(t.id).then(list => { const el = document.getElementById('world'); if (!el) return; el.innerHTML = list.length ? list.slice(0, 10).map((x, i) => `<div class="r ${x.name.toLowerCase() === S.name.toLowerCase() ? 'me' : ''}"><span class="bung" style="width:28px">${i + 1}</span>${D.CHARS[x.ch] ? `<img src="${portrait(x.ch)}" style="background:${hex(D.CHARS[x.ch].kart[0])}" alt="">` : ''}<span style="flex:1">${esc(x.name)}</span><span>${fmtT(x.time)}</span></div>`).join('') : '<div class="r"><span>Aún no hay récords en esta pista</span></div>'; }).catch(() => { const el = document.getElementById('world'); if (el) el.innerHTML = '<div class="r"><span>Sin conexión con el ranking</span></div>'; });
+  if (S.pin) cloud.record(S.name, S.pin, { track: t.id, time: best0.time, ch: S.char, kart: S.kart }).then(loadWorld, loadWorld); else setTimeout(loadWorld, 0);
   S.paws += r.player.coins * 5; D.persist(); audio.playMusic('menu'); if (isRec) audio.sfx('unlock');
   const diff = prev ? time - prev.time : null; const best = Math.min(...r.lapTimes.slice(0, 3));
   screen(`<div style="position:absolute;inset:0;background:rgba(11,15,23,.6)"></div><div class="layout" style="align-items:center">
   <header style="flex-direction:column;justify-content:center"><div class="bung ${isRec ? 'big' : 'pink'}" style="font-size:clamp(40px,6vw,86px);line-height:1">${isRec ? '¡NUEVO RÉCORD!' : 'FIN'}</div>
   <div class="bung" style="font-size:clamp(34px,5vw,64px);color:#fff">${fmtT(time)}</div>
   ${diff != null ? `<div class="chip dark" style="color:${diff < 0 ? '#2fbf71' : '#ff5a4a'}"><span>${diff < 0 ? '−' : '+'}${fmtT(Math.abs(diff))} vs. tu fantasma</span></div>` : '<div class="chip dark"><span>Primer tiempo: ya tienes fantasma en esta pista</span></div>'}</header>
-  <main style="width:min(520px,100%)"><div class="dark res" style="width:100%">${r.lapTimes.slice(0, 3).map((v, i) => `<div class="r ${v === best ? 'me' : ''}"><span class="bung" style="flex:1">Vuelta ${i + 1}</span><span>${fmtT(v)}${v === best ? ' · mejor' : ''}</span></div>`).join('')}
-  <div class="r"><span style="flex:1">Monedas</span><span>+${pay + r.player.coins * 5}${pay ? ' (récord +40)' : ''}</span></div></div></main>
+  <main style="width:min(520px,100%);overflow:auto"><div class="dark res" style="width:100%">${r.lapTimes.slice(0, 3).map((v, i) => `<div class="r ${v === best ? 'me' : ''}"><span class="bung" style="flex:1">Vuelta ${i + 1}</span><span>${fmtT(v)}${v === best ? ' · mejor' : ''}</span></div>`).join('')}
+  <div class="r"><span style="flex:1">Monedas</span><span>+${pay + r.player.coins * 5}${pay ? ' (récord +40)' : ''}</span></div></div>
+  <div class="bung" style="font-size:20px;margin:12px 0 6px;color:#19d3c5">🌎 RANKING MUNDIAL · ${esc(t.name)}</div><div class="dark res" id="world" style="width:100%"><div class="r"><span>Cargando…</span></div></div></main>
   <footer style="justify-content:center"><button class="btn primary" id="again">REINTENTAR</button><button class="btn" id="other">OTRA PISTA</button><button class="btn" id="menu">MENÚ</button></footer></div>`);
   on('#again', () => { audio.sfx('select'); startRace(t); }); on('#other', () => { audio.sfx('select'); if (app.race) { app.race.dispose(); app.race = null; } app.mode = 'menu'; showTrackPick(true); }); on('#menu', () => { audio.sfx('back'); exitRace(); });
   notify(PR.checkAchievements()); if (params.has('auto')) window.__results = true;
@@ -461,7 +538,7 @@ function frame(now) {
     const r = app.race; if (r.state === 'race' && !r.paused) { r._pf = (r._pf || 0) + (now - last0) / 1000; r._pn = (r._pn || 0) + 1; if (r._pf > 2) { const f = r._pn / r._pf; r._pf = 0; r._pn = 0;
       if (f < 45 && curPR > 1) { curPR = Math.max(1, curPR - 0.15); applyPR(); } else if (f > 57 && curPR < maxPR()) { curPR = Math.min(maxPR(), curPR + 0.1); applyPR(); }
       else if (f < 38 && curPR <= 1 && quality === 'alta' && !S.settings.qualityChosen) { setQuality('baja'); } } }
-    const steps = +params.get('sim') || 1; for (let s = 0; s < steps; s++) { const sdt = steps > 1 ? 1 / 30 : dt; const inp = params.has('auto') ? r._ai(r.player, sdt) : readInput(); r.update(sdt, inp); if (s < steps - 1) updateHud(sdt); } r.aspect = lastW / Math.max(1, lastH); updateHud(dt); r.camera.aspect = innerWidth / innerHeight; draw(r.scene, r.camera);
+    const steps = +params.get('sim') || 1; for (let s = 0; s < steps; s++) { const sdt = steps > 1 ? 1 / 30 : dt; const inp = params.has('auto') ? r._ai(r.player, sdt) : readInput(); r.update(sdt, inp); if (s < steps - 1) updateHud(sdt); } if (r.net && online.connected) { r._ns = (r._ns || 0) + dt; if (r._ns > 0.066 && r.state !== 'intro') { r._ns = 0; online.send({ t: 's', d: r.netState() }); } for (const e of r.netOut) online.send({ t: 'ev', e }); r.netOut.length = 0; } r.aspect = lastW / Math.max(1, lastH); updateHud(dt); r.camera.aspect = innerWidth / innerHeight; draw(r.scene, r.camera);
   } else if (['select', 'garage'].includes(app.view) && studio) { studio.update(dt); draw(studio.scene, studio.cam); }
   else if (menuScene) { app.menuT += dt; menuWorld.update?.(dt); const f = menuWorld.focus; const a = Math.sin(app.menuT * 0.12) * 0.35; menuCam.fov = 44; menuCam.position.copy(f.p).addScaledVector(f.n, 4.5 + a * 6); menuCam.position.y = 2.4 + Math.sin(app.menuT * 0.2) * 0.4; const tg = menuWorld.curve.getPointAt(0.976); menuCam.lookAt(tg.x, 2.6, tg.z); draw(menuScene, menuCam); }
 }

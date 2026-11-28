@@ -77,7 +77,8 @@ class TrackData {
 }
 
 export class Race {
-  constructor({ renderer, scene, track, playerChar, playerKart, upgrades, quality = 'alta', rivals, look = {}, trail = null, tt = false, ghost = null }) {
+  constructor({ renderer, scene, track, playerChar, playerKart, upgrades, quality = 'alta', rivals, look = {}, trail = null, tt = false, ghost = null, net = null }) {
+    this.net = net; this.hold = !!net; this.netOut = [];
     this.look = look; this.trail = trail; this.tt = tt; this.ghostData = ghost; this.rec = []; this.recT = 0; this.lapTimes = [];
     this.renderer = renderer; this.scene = scene; this.trackDef = track; this.time = 0; this.state = 'intro'; this.countdown = 4.2; this.paused = false;
     const curve2 = new THREE.CatmullRomCurve3(track.pts.map(([x, z]) => new V3(x * 1.6, 0, z * 1.6)), true, 'centripetal');
@@ -90,13 +91,18 @@ export class Race {
     this.st = { tricks: 0, turbos: 0, hits: 0, items: 0, boxes: 0, glides: 0 }; this.karts = []; this.objects = []; this.boxes = []; this.coins = []; this.pads = []; this.hazards = []; this.projectiles = []; this.waves = []; this.events = [];
     // parrilla de salida
     const pool = CHAR_ORDER.filter(c => c !== playerChar).sort(() => Math.random() - 0.5); const ids = tt ? [playerChar] : [playerChar, ...(rivals || pool).filter(c => c !== playerChar)].slice(0, 8); this.ids = ids;
-    ids.forEach((id, i) => {
-      const isP = i === 0; const last = ids.length - 1; const row = Math.floor((last - i) / 2); const lane = ((last - i) % 2 ? 1 : -1) * 4.8;
-      const body = isP ? playerKart : ['classic', 'buggy', 'bolido', 'burbuja', 'lowrider', 'cohete', 'monstruo'][(i * 5) % 7];
-      const k = this._makeKart(id, body, isP, isP ? finalStats(id, playerKart, upgrades) : finalStats(id, body, { motor: 1, llantas: 1, turbo: 1, derrape: 1, peso: 1 }));
+    // online: el jugador primero, luego los demás; la posición de salida la decide el servidor
+    const slots = net ? [net.me, ...net.grid.filter(x => x !== net.me)] : null; if (net) ids.length = 0, slots.forEach(n => ids.push(n === net.me ? playerChar : net.players[n].char));
+    ids.forEach((id, i0_) => {
+      const gi = net ? net.grid.indexOf(slots[i0_]) : i0_; const i = gi;
+      const isP = i0_ === 0; const last = ids.length - 1; const row = Math.floor((last - i) / 2); const lane = ((last - i) % 2 ? 1 : -1) * 4.8;
+      const info = net && !isP ? net.players[slots[i0_]] : null;
+      const body = isP ? playerKart : info ? info.kart : ['classic', 'buggy', 'bolido', 'burbuja', 'lowrider', 'cohete', 'monstruo'][(i * 5) % 7];
+      const k = this._makeKart(id, body, isP, isP ? finalStats(id, playerKart, upgrades) : finalStats(id, body, { motor: 1, llantas: 1, turbo: 1, derrape: 1, peso: 1 }), info);
       const u = 1 - (row * 8 + 6) / this.td.L; const i0 = this.td.at(Math.round(u * this.td.N));
       k.pos.copy(this.td.p[i0]).addScaledVector(this.td.n[i0], lane); k.heading = this.td.heading(i0); k.idx = i0;
       k.ai.lane = lane * 0.8; k.ai.skill = 0.93 + (i / ids.length) * 0.08 + rnd() * 0.02; this.karts.push(k);
+      if (info) { k.remote = true; k.netId = slots[i0_]; k.name = info.name; k.net = { x: k.pos.x, y: 0, z: k.pos.z, h: k.heading, sp: 0, lap: 0, idx: k.idx }; }
     });
     this.player = this.karts[0]; this.player.isPlayer = true;
     if (!tt) this._placeBoxes(); else { this.boxes = []; this.player.item = 'triple'; this.player.count = 3; } this._placeCoins();
@@ -106,8 +112,9 @@ export class Race {
     const p = this.player; fwd(p.heading, tmpV); this.camPos.copy(p.pos).addScaledVector(tmpV, 14).setY(4); this.camLook.copy(p.pos).setY(1.5);
   }
 
-  _makeKart(id, body, isPlayer, stats) {
-    const mesh = bakeKart(makeKart(id, { body, ...(isPlayer ? this.look : {}) })); mesh.rotation.order = 'YXZ'; this.scene.add(mesh);
+  _makeKart(id, body, isPlayer, stats, info = null) {
+    const mesh = bakeKart(makeKart(id, { body, ...(isPlayer ? this.look : info ? info.look : {}) }));
+    if (info) { const c = document.createElement('canvas'); c.width = 256; c.height = 64; const g = c.getContext('2d'); g.font = '800 34px Barlow, sans-serif'; g.textAlign = 'center'; g.fillStyle = 'rgba(11,15,23,.7)'; const w = Math.min(250, g.measureText(info.name).width + 30); g.beginPath(); g.roundRect(128 - w / 2, 8, w, 48, 24); g.fill(); g.fillStyle = '#fff'; g.fillText(info.name, 128, 45); const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthTest: false, transparent: true })); sp.scale.set(4, 1, 1); sp.position.y = 5.2; sp.renderOrder = 10; mesh.add(sp); } mesh.rotation.order = 'YXZ'; this.scene.add(mesh);
     const fl = []; for (const s of [-1, 1]) { const f = IT.flame(1.3); f.rotation.x = -Math.PI / 2 - 0.35; f.position.set(s * 0.38, 1.25 + (body === 'buggy' ? 0.35 : 0), -2.25); f.visible = false; mesh.add(f); fl.push(f); }
     const shield = IT.bubbleShield(2.7); shield.position.y = 1.7; shield.visible = false; mesh.add(shield);
     const front = mesh.userData.front; const shadow = blobShadow(); this.scene.add(shadow);
@@ -133,6 +140,17 @@ export class Race {
     const spots = []; for (const [u, lat] of [[0.05, -6.5], [0.16, 4], [0.22, 5.5], [0.35, -3], [0.42, 4], [0.53, -6], [0.6, 2], [0.69, 0], [0.77, 6.5], [0.86, -2], [0.93, -4]]) for (let k = 0; k < 5; k++) { if (this._gapAt(u + k * 0.0035)) continue; spots.push(this.td.place(u + k * 0.0035, lat).setY(1.1)); }
     this.coinMesh = new THREE.InstancedMesh(geo, [rim, face, face], spots.length); this.coinMesh.castShadow = true; this.scene.add(this.coinMesh);
     spots.forEach((pos, i) => this.coins.push({ i, pos, active: true, t: 0 })); this._coinM = new THREE.Matrix4(); this._coinQ = new THREE.Quaternion(); this._coinS = new V3(1, 1, 1); this._coinZ = new V3(0, 0, 0); this._coinE = new THREE.Euler();
+  }
+  // ---------- online ----------
+  netState() { const k = this.player; const r = (v) => Math.round(v * 100) / 100; return [r(k.pos.x), r(k.y), r(k.pos.z), r(k.heading), r(k.speed), k.lap, k.idx, k.boost > 0 ? 1 : 0, k.spin > 0 ? 1 : 0, r(k.visDrift || 0), k.finished ? r(k.finishTime) : 0]; }
+  netApply(id, d) { const k = this.karts.find(x => x.netId === id); if (!k) return; const [x, y, z, h, sp, lap, idx, b, s, vd, fin] = d; Object.assign(k.net, { x, y, z, h, sp, lap, idx, b, s, vd }); k.netT = 0; if (fin && !k.finished) { k.finished = true; k.finishTime = fin; } }
+  netEvent(id, e) { const k = this.karts.find(x => x.netId === id); if (!k || !e.it) return; k.pos.set(e.x, k.pos.y, e.z); k.heading = e.h; k.item = e.it; k.count = 1; k.roulette = 0; this._useItem(k); }
+  netRemove(id) { const k = this.karts.find(x => x.netId === id); if (!k) return; this.karts = this.karts.filter(x => x !== k); this.scene.remove(k.mesh); if (k.shadow) this.scene.remove(k.shadow); }
+  _netKart(k, dt) {
+    const n = k.net; k.netT = (k.netT || 0) + dt; const ex = Math.min(k.netT, 0.25); const tx = n.x + Math.sin(n.h) * n.sp * ex, tz = n.z + Math.cos(n.h) * n.sp * ex;
+    const a = Math.min(1, dt * 12); k.pos.x += (tx - k.pos.x) * a; k.pos.z += (tz - k.pos.z) * a; k.y += (n.y - k.y) * a;
+    let dh = n.h - k.heading; while (dh > Math.PI) dh -= Math.PI * 2; while (dh < -Math.PI) dh += Math.PI * 2; k.heading += dh * a;
+    k.speed = n.sp; k.lap = n.lap; k.idx = n.idx; k.progress = n.lap + n.idx / this.td.N; k.boost = n.b ? 0.1 : 0; k.spin = n.s ? Math.max(k.spin, 0.05) : 0; k.visDrift = n.vd || 0; k.air = k.y > 0.3; k.drift = 0;
   }
   _makeGhost(g) {
     const m = bakeKart(makeKart(g.char, { body: g.kart, ...(g.look || {}) })); m.rotation.order = 'YXZ';
@@ -170,12 +188,12 @@ export class Race {
   // ---------- bucle ----------
   update(dt, input) {
     if (this.paused) return; dt = Math.min(dt, 1 / 20); this.time += dt; this.events.length = 0;
-    if (this.state === 'intro') { this.countdown -= dt; const c = Math.ceil(this.countdown - 0.2); if (c !== this._lastC && c <= 3 && c >= 1) { audio.sfx('count', 0); this._lastC = c; this.events.push({ type: 'count', n: c }); const L = this.world.startLights || []; L.forEach((m, i) => { if (i < 4 - c) m.color.setRGB(4, 0.25, 0.15); }); }
+    if (this.state === 'intro' && this.hold) { this.countdown = 4.2; } else if (this.state === 'intro') { this.countdown -= dt; const c = Math.ceil(this.countdown - 0.2); if (c !== this._lastC && c <= 3 && c >= 1) { audio.sfx('count', 0); this._lastC = c; this.events.push({ type: 'count', n: c }); const L = this.world.startLights || []; L.forEach((m, i) => { if (i < 4 - c) m.color.setRGB(4, 0.25, 0.15); }); }
       if (input.up && this.countdown < 1.6) this.player.rocket += dt; if (input.up && this.countdown > 2.3) this.player.rocketBad = true;
       if (this.countdown <= 0.2) { this.state = 'race'; this.raceStart = this.time; audio.sfx('count', 1); (this.world.startLights || []).forEach(m => m.color.setRGB(0.3, 4, 0.8)); this.events.push({ type: 'go' }); audio.startEngine(); const p = this.player; if (p.rocket > 0.2 && p.rocket < 1.2 && !p.rocketBad) { p.boost = 1.1; p.speed = 30; audio.sfx('boost'); this.events.push({ type: 'msg', text: '¡SALIDA TURBO!' }); }
         for (const k of this.karts) if (!k.isPlayer && rnd() < 0.4) { k.boost = 0.6 + rnd() * 0.4; } } }
     const racing = this.state === 'race' || this.state === 'finished';
-    for (const k of this.karts) { if (racing) { const inp = k.isPlayer && !k.finished ? input : this._ai(k, dt); this._kartPhysics(k, inp, dt); } }
+    for (const k of this.karts) { if (k.remote) { this._netKart(k, dt); continue; } if (racing) { const inp = k.isPlayer && !k.finished ? input : this._ai(k, dt); this._kartPhysics(k, inp, dt); } }
     if (racing && this.tt) { this._record(dt); this._updateGhost(); }
     if (racing) { this._collideKarts(); this._pickups(dt); this._updateHazards(dt); this._updateProjectiles(dt); this._updateObstacles(dt); }
     this._ranking();
@@ -300,7 +318,7 @@ export class Race {
   }
   _useItem(k) {
     const it = k.item; if (!it || k.roulette > 0) { if (k.golden > 0 && k.boost < 0.3) { k.boost = 0.9 * k.stats.turbo; if (k.isPlayer) audio.sfx('boost'); } return; }
-    if (k.isPlayer) this.st.items++; const f = fwd(k.heading); const done = () => { k.count--; if (k.count <= 0) { k.item = null; k.count = 0; } };
+    if (k.isPlayer) { this.st.items++; if (this.net) this.netOut.push({ it, x: Math.round(k.pos.x * 100) / 100, z: Math.round(k.pos.z * 100) / 100, h: Math.round(k.heading * 1000) / 1000 }); } const f = fwd(k.heading); const done = () => { k.count--; if (k.count <= 0) { k.item = null; k.count = 0; } };
     if (it === 'croqueta' || it === 'triple') { k.boost = Math.max(k.boost, 1.15 * k.stats.turbo); if (k.isPlayer) audio.sfx('boost'); done(); }
     else if (it === 'dorada') { k.golden = 7.5; k.boost = 1 * k.stats.turbo; if (k.isPlayer) audio.sfx('boost'); done(); }
     else if (it === 'burbuja') { k.shield = 8; audio.sfx('shield'); done(); }

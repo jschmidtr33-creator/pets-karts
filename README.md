@@ -81,3 +81,9 @@ src/main.js   menús, HUD, controles y flujo del juego
 
 ## Contrarreloj
 - Corres solo con 3 Nitros. Tu mejor carrera por pista se graba como fantasma (translúcido, también en el minimapa) y se guarda en tu perfil. Récord nuevo: +40 monedas.
+
+## Nube, ranking mundial y online
+- Cuenta con nombre + clave de 4 números: el progreso se guarda en el servidor y se recupera en cualquier dispositivo.
+- Contrarreloj: ranking mundial por pista (top 20) y mejor tiempo mundial en cada pista.
+- Online: salas con código de 4 letras, hasta 8 pilotos, el anfitrión elige la pista.
+- Almacenamiento: usa Postgres si existe la variable DATABASE_URL (recomendado en Railway); si no, un archivo JSON en /data (volumen) o ./data.

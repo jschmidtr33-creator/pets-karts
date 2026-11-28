@@ -126,7 +126,9 @@ export function loadProfile(name) {
   for (const k of Object.keys(save)) delete save[k]; Object.assign(save, data, { name }); persist(); try { localStorage.setItem(LAST, name); } catch { /* sin almacenamiento */ }
   return !!key;
 }
-export function persist() { if (!save.name) return; try { const ps = readProfiles(); ps[save.name] = save; localStorage.setItem(PKEY, JSON.stringify(ps)); localStorage.setItem(LAST, save.name); } catch { /* sin almacenamiento */ } }
+export const hooks = { onPersist: null };
+export function adoptProfile(name, data, pin) { const ps = readProfiles(); const local = ps[Object.keys(ps).find(k => k.toLowerCase() === name.toLowerCase())]; const pick = !data ? (local || (Object.keys(ps).length ? fresh() : save)) : (local && (local.updated || 0) > (data.updated || 0) ? local : data); const s = fix(pick); for (const k of Object.keys(save)) delete save[k]; Object.assign(save, s, { name, pin }); persist(); }
+export function persist() { if (!save.name) return; save.updated = Date.now(); hooks.onPersist?.(); try { const ps = readProfiles(); ps[save.name] = save; localStorage.setItem(PKEY, JSON.stringify(ps)); localStorage.setItem(LAST, save.name); } catch { /* sin almacenamiento */ } }
 export function deleteProfile() { try { const ps = readProfiles(); delete ps[save.name]; localStorage.setItem(PKEY, JSON.stringify(ps)); localStorage.removeItem(LAST); localStorage.removeItem(OLD_KEY); } catch { /* nada */ } }
 export const totalStars = () => Object.values(save.stars).reduce((a, b) => a + b, 0);
 export const cupUnlocked = (cup) => totalStars() >= CUPS.find(c => c.id === cup).stars;
