@@ -5,7 +5,8 @@ export const cloud = {
   save: (name, pin, data) => json('./api/save', { name, pin, data }),
   record: (name, pin, rec) => json('./api/record', { name, pin, ...rec }),
   top: (track) => json('./api/records/' + track),
-  bests: () => json('./api/bests')
+  bests: () => json('./api/bests'),
+  msgs: (name) => json('./api/msg?name=' + encodeURIComponent(name))
 };
 
 // Cliente de salas online (WebSocket)

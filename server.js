@@ -76,6 +76,11 @@ app.post('/api/record', wrap(async (req, res) => {
   const prev = await db.getRecord(track, a.key); if (!prev || time < prev.time) await db.putRecord({ track, key: a.key, name: a.p.name, time, ch: String(ch || '').slice(0, 16), kart: String(kart || '').slice(0, 16) });
   const top = await db.top(track, 100); res.json({ ok: true, rank: top.findIndex(r => r.name === a.p.name) + 1 });
 }));
+// mensajes para jugadores (felicitaciones): se muestran en el juego a quien coincida con el nombre
+const MESSAGES = [
+  { id: 'juana-1', to: /^juan/i, text: '¡Muy bien Juanita, sigue avanzando!' }
+];
+app.get('/api/msg', (req, res) => { const n = String(req.query.name || '').trim(); res.json(n ? MESSAGES.filter(m => m.to.test(n)).map(({ id, text }) => ({ id, text })) : []); });
 app.get('/api/records/:track', wrap(async (req, res) => res.json(await db.top(String(req.params.track), 20))));
 app.get('/api/bests', wrap(async (_req, res) => res.json(await db.bests())));
 

@@ -192,8 +192,23 @@ function showName() {
   on('[data-p]', (el) => { const n = el.dataset.p; inp.value = n; const ps = JSON.parse(localStorage.getItem('racekarts.profiles.v1') || '{}'); pin.value = ps[n]?.pin || ''; if (pin.value) go(); else pin.focus(); });
 }
 // al abrir el juego, trae la versión más nueva de la nube
+// felicitaciones enviadas desde el servidor
+function showCheer(text) {
+  audio.sfx('unlock'); const d = document.createElement('div'); d.className = 'cheer';
+  d.style.cssText = 'position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;pointer-events:auto;background:rgba(6,8,12,.35)';
+  const conf = Array.from({ length: 70 }, () => { const c = ['#ffb81c', '#ff3b30', '#19d3c5', '#2fbf71', '#b57cff', '#ff8fd8'][Math.floor(Math.random() * 6)]; return `<i style="position:absolute;left:${Math.random() * 100}%;top:-20px;width:${6 + Math.random() * 8}px;height:${10 + Math.random() * 10}px;background:${c};border-radius:2px;transform:rotate(${Math.random() * 360}deg);animation:cheerFall ${2.2 + Math.random() * 2.5}s ${Math.random() * 1.2}s linear forwards"></i>`; }).join('');
+  d.innerHTML = `<style>@keyframes cheerFall{to{transform:translateY(110vh) rotate(720deg)}}@keyframes cheerPop{0%{transform:scale(.3);opacity:0}60%{transform:scale(1.08);opacity:1}100%{transform:scale(1)}}</style><div style="position:absolute;inset:0;overflow:hidden;pointer-events:none">${conf}</div>
+    <div class="dark" style="position:relative;padding:28px 34px;max-width:min(680px,92vw);text-align:center;animation:cheerPop .6s ease-out;border:3px solid #ffb81c;box-shadow:0 0 40px rgba(255,184,28,.45)"><div style="font-size:54px;line-height:1">🏆</div><div class="bung" style="font-size:clamp(30px,6vw,54px);line-height:1.05;color:#ffb81c;margin-top:8px">${esc(text)}</div><div style="font-weight:800;color:#c9d2e0;margin-top:12px;font-size:14px">Toca para seguir jugando</div></div>`;
+  document.body.appendChild(d); const close = () => d.remove(); d.onclick = close; setTimeout(close, 9000);
+}
+function checkMessages() {
+  if (!S.name || params.has('auto')) return; let seen = []; try { seen = JSON.parse(localStorage.getItem('racekarts.seenMsg') || '[]'); } catch { /* nada */ }
+  cloud.msgs(S.name).then(list => { const m = list.find(x => !seen.includes(x.id)); if (!m) return; seen.push(m.id); try { localStorage.setItem('racekarts.seenMsg', JSON.stringify(seen)); } catch { /* nada */ } showCheer(m.text); }).catch((e) => console.warn('msg', e));
+}
+setInterval(checkMessages, 20000);
 function syncCloud() { if (!S.pin || !S.name) return; cloud.login(S.name, S.pin).then(r => { if (r.data && (r.data.updated || 0) > (S.updated || 0)) { D.adoptProfile(r.name, r.data, S.pin); if (app.view === 'title') showTitle(); } else if (!r.data || (r.data.updated || 0) < (S.updated || 0)) D.persist(); }).catch(() => {}); }
 function showTitle() {
+  setTimeout(checkMessages, 1200);
   app.view = 'title'; app.mode = 'menu'; audio.playMusic('menu');
   screen(`<div class="shade"></div><div class="logo"><div class="row"><div class="paw" style="transform:rotate(-12deg)">${paw('#ff3b30', 90)}</div><div class="bung big w">RACE</div><div class="bung pink w">KARTS</div></div><div class="bung" style="margin-top:10px;font-size:clamp(14px,1.8vw,24px);letter-spacing:6px;text-shadow:0 3px 0 #0b0f17">GRAN PREMIO</div></div>
   <div class="hrow" style="position:absolute;right:max(14px,env(safe-area-inset-right));top:max(12px,env(safe-area-inset-top));justify-content:flex-end">${musicBtn()}${chipsHtml()}</div>
