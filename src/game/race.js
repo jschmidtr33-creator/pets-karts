@@ -72,8 +72,9 @@ export class Race {
   constructor({ renderer, scene, track, playerChar, playerKart, upgrades, quality = 'alta', rivals }) {
     this.renderer = renderer; this.scene = scene; this.trackDef = track; this.time = 0; this.state = 'intro'; this.countdown = 4.2; this.paused = false;
     const curve2 = new THREE.CatmullRomCurve3(track.pts.map(([x, z]) => new V3(x * 1.6, 0, z * 1.6)), true, 'centripetal');
-    this.world = buildWorld(scene, renderer, { theme: track.theme, curve: curve2, treeCount: quality === 'baja' ? 260 : 480, grass: quality === 'baja' ? 3500 : 7000, shadowSize: quality === 'baja' ? 1024 : 2048, banners: [0.2, 0.45, 0.72], ads: [0.045, 0.13, 0.25, 0.47, 0.62, 0.88, 0.955] });
-    this.curve = curve2; this.td = new TrackData(curve2);
+    this.world = buildWorld(scene, renderer, { theme: track.theme, curve: curve2, ramps: track.ramps || [], gaps: track.gaps || [], treeCount: quality === 'baja' ? 380 : 700, grass: quality === 'baja' ? 5000 : 10000, shadowSize: quality === 'baja' ? 1024 : 2048, banners: [0.18, 0.38, 0.6, 0.8], ads: [0.045, 0.11, 0.2, 0.3, 0.42, 0.52, 0.66, 0.75, 0.88, 0.955] });
+    this.curve = curve2; this.td = new TrackData(curve2); this.space = !!this.world.th.space; this.gaps = track.gaps || [];
+    this.rampIdx = (this.world.ramps || []).map(rp => ({ ...rp, i0: Math.round(rp.u * this.td.N) % this.td.N, i1: Math.round(rp.uEnd * this.td.N) % this.td.N }));
     this.smoke = new SpriteParticles(scene, 1200); this.glowS = new SpriteParticles(scene, 1400, { additive: true }); this.starsP = new SpriteParticles(scene, 160, { additive: true, star: true });
     const legacy = (sp, k, alpha = 1) => ({ emit: (p, v, l, c, s, grav = 0, drag = 0) => sp.emit(p, v, l, c, s * k, { grav, drag, alpha }), update: () => {} });
     this.glowP = legacy(this.glowS, 6); this.solidP = legacy(this.smoke, 7, 0.9); this.shake = 0;
@@ -90,7 +91,7 @@ export class Race {
     });
     this.player = this.karts[0]; this.player.isPlayer = true;
     this._placeBoxes(); this._placeCoins(); this._placePads();
-    this.camPos = new V3(); this.camLook = new V3(); this.camera = new THREE.PerspectiveCamera(64, 16 / 9, 0.1, 5000); this.introT = 0;
+    this.aspect = 16 / 9; this.camPos = new V3(); this.camLook = new V3(); this.camera = new THREE.PerspectiveCamera(64, 16 / 9, 0.1, 5000); this.introT = 0;
     this._syncMeshes(0);
     const p = this.player; fwd(p.heading, tmpV); this.camPos.copy(p.pos).addScaledVector(tmpV, 14).setY(4); this.camLook.copy(p.pos).setY(1.5);
   }
@@ -100,11 +101,13 @@ export class Race {
     const fl = []; for (const s of [-1, 1]) { const f = IT.flame(1.3); f.rotation.x = -Math.PI / 2 - 0.35; f.position.set(s * 0.38, 1.25 + (body === 'buggy' ? 0.35 : 0), -2.25); f.visible = false; mesh.add(f); fl.push(f); }
     const shield = IT.bubbleShield(2.7); shield.position.y = 1.7; shield.visible = false; mesh.add(shield);
     const front = mesh.userData.front; const shadow = blobShadow(); this.scene.add(shadow);
-    return { id, isPlayer, mesh, shadow, squash: 0, flames: fl, shieldMesh: shield, front, stats, pos: new V3(), heading: 0, speed: 0, y: 0, vy: 0, visDrift: 0, drift: 0, driftCharge: 0, driftStage: 0, boost: 0, spin: 0, spinAng: 0, slide: 0, slow: 0, shield: 0, golden: 0, magnet: 0, coins: 0, item: null, count: 0, roulette: 0, idx: 0, lap: 0, passedHalf: true, progress: 0, place: 1, finished: false, finishTime: 0, offroad: false, steer: 0, wallT: 0, rocket: 0,
+    const glider = IT.glider(CHARS[id].kart[1]); glider.visible = false; mesh.add(glider);
+    return { id, isPlayer, mesh, shadow, glider, gliding: false, air: false, trick: 0, frozen: 0, lastGood: 0, squash: 0, flames: fl, shieldMesh: shield, front, stats, pos: new V3(), heading: 0, speed: 0, y: 0, vy: 0, visDrift: 0, drift: 0, driftCharge: 0, driftStage: 0, boost: 0, spin: 0, spinAng: 0, slide: 0, slow: 0, shield: 0, golden: 0, magnet: 0, coins: 0, item: null, count: 0, roulette: 0, idx: 0, lap: 0, passedHalf: true, progress: 0, place: 1, finished: false, finishTime: 0, offroad: false, steer: 0, wallT: 0, rocket: 0,
       ai: { lane: 0, skill: 1, itemT: 0, laneT: rnd() * 10, driftHold: 0, stuck: 0 } };
   }
+  _gapAt(u) { return this.gaps.some(([a, b]) => u > a - 0.012 && u < b + 0.012); }
   _placeBoxes() {
-    for (const u of [0.13, 0.37, 0.61, 0.85]) for (let i = 0; i < 4; i++) { const lat = (i - 1.5) * 4.6; const g = new THREE.Group(); g.add(this._goodBox()); g.position.copy(this.td.place(u, lat)).setY(1.6); this.scene.add(g); this.boxes.push({ g, active: true, t: 0, pos: g.position.clone() }); }
+    for (const u of [0.1, 0.28, 0.46, 0.64, 0.82].map(u => this._gapAt(u) ? u + 0.05 : u)) for (let i = 0; i < 4; i++) { const lat = (i - 1.5) * 4.6; const g = new THREE.Group(); g.add(this._goodBox()); g.position.copy(this.td.place(u, lat)).setY(1.6); this.scene.add(g); this.boxes.push({ g, active: true, t: 0, pos: g.position.clone() }); }
   }
   _goodBox() {
     if (!this._boxTpl) { const tex = (() => { const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'); const gr = g.createLinearGradient(0, 0, 256, 256); ['#ff3d7f', '#ffc93c', '#19d3c5', '#8b5cf6'].forEach((col, i) => gr.addColorStop(i / 3, col)); g.fillStyle = gr; g.fillRect(0, 0, 256, 256); g.fillStyle = '#fff'; g.font = '800 190px "Barlow Condensed", Arial Narrow, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('?', 128, 140); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
@@ -117,13 +120,13 @@ export class Race {
     const coinTpl = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'); const gr = g.createRadialGradient(55, 50, 5, 64, 64, 64); gr.addColorStop(0, '#fff3b0'); gr.addColorStop(0.6, '#ffc93c'); gr.addColorStop(1, '#d48a00'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128); g.fillStyle = '#8a4f00'; g.beginPath(); g.moveTo(72, 18); g.lineTo(38, 72); g.lineTo(60, 72); g.lineTo(52, 112); g.lineTo(90, 54); g.lineTo(68, 54); g.closePath(); g.fill(); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
     const face = new THREE.MeshStandardMaterial({ map: coinTpl, metalness: 0.8, roughness: 0.25, emissive: 0x6a4200, emissiveIntensity: 0.7 }); const rim = new THREE.MeshStandardMaterial({ color: 0xffc94a, metalness: 1, roughness: 0.2, emissive: 0x4a3000 });
     const geo = new THREE.CylinderGeometry(0.7, 0.7, 0.15, 20); geo.rotateX(Math.PI / 2);
-    const spots = []; for (const [u, lat] of [[0.05, -6.5], [0.22, 5.5], [0.29, -3], [0.45, 4], [0.53, -6], [0.69, 0], [0.77, 6.5], [0.93, -4]]) for (let k = 0; k < 5; k++) spots.push(this.td.place(u + k * 0.0035, lat).setY(1.1));
+    const spots = []; for (const [u, lat] of [[0.05, -6.5], [0.16, 4], [0.22, 5.5], [0.35, -3], [0.42, 4], [0.53, -6], [0.6, 2], [0.69, 0], [0.77, 6.5], [0.86, -2], [0.93, -4]]) for (let k = 0; k < 5; k++) { if (this._gapAt(u + k * 0.0035)) continue; spots.push(this.td.place(u + k * 0.0035, lat).setY(1.1)); }
     this.coinMesh = new THREE.InstancedMesh(geo, [rim, face, face], spots.length); this.coinMesh.castShadow = true; this.scene.add(this.coinMesh);
     spots.forEach((pos, i) => this.coins.push({ i, pos, active: true, t: 0 })); this._coinM = new THREE.Matrix4(); this._coinQ = new THREE.Quaternion(); this._coinS = new V3(1, 1, 1); this._coinZ = new V3(0, 0, 0); this._coinE = new THREE.Euler();
   }
   _placePads() {
     const tex = (() => { const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'); for (let k = 0; k < 3; k++) { const y = 200 - k * 75; g.fillStyle = k % 2 ? '#ffd23f' : '#ff7a1a'; g.beginPath(); g.moveTo(20, y); g.lineTo(128, y - 70); g.lineTo(236, y); g.lineTo(236, y + 34); g.lineTo(128, y - 36); g.lineTo(20, y + 34); g.fill(); } const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
-    for (const [u, lat] of [[0.1, 5], [0.33, -5], [0.57, 0], [0.8, 5]]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(5, 6), new THREE.MeshBasicMaterial({ map: tex, transparent: true, toneMapped: false, color: new THREE.Color(2.2, 2.2, 2.2), depthWrite: false })); const i = this.td.at(Math.round(u * this.td.N)); m.position.copy(this.td.place(u, lat)).setY(0.09); m.rotation.set(0, this.td.heading(i), 0); m.rotateX(-Math.PI / 2); m.rotateZ(Math.PI); this.scene.add(m); this.pads.push({ pos: m.position.clone(), m }); }
+    for (const [u, lat] of [[0.07, 5], [0.24, -5], [0.4, 0], [0.57, 0], [0.73, -5], [0.9, 5]]) { if (this._gapAt(u)) continue; const m = new THREE.Mesh(new THREE.PlaneGeometry(5, 6), new THREE.MeshBasicMaterial({ map: tex, transparent: true, toneMapped: false, color: new THREE.Color(2.2, 2.2, 2.2), depthWrite: false })); const i = this.td.at(Math.round(u * this.td.N)); m.position.copy(this.td.place(u, lat)).setY(0.09); m.rotation.set(0, this.td.heading(i), 0); m.rotateX(-Math.PI / 2); m.rotateZ(Math.PI); this.scene.add(m); this.pads.push({ pos: m.position.clone(), m }); }
   }
 
   // ---------- bucle ----------
@@ -174,12 +177,13 @@ export class Race {
     const s = k.stats; let maxS = (37 + s.vel * 3.4) * (1 + Math.min(k.coins, 10) * 0.008) * (k.aiMul || 1); const acc = 17 + s.acc * 4.4; const turnRate = 1.55 + s.man * 0.2;
     // posición en pista
     const nr = this.td.nearest(k.pos, k.idx); const prevIdx = k.idx; k.idx = nr.idx; k.lat = nr.lat;
-    k.offroad = Math.abs(nr.lat) > OFF && k.boost <= 0;
+    k.offroad = !this.space && Math.abs(nr.lat) > OFF && k.boost <= 0 && k.y < 0.3;
     if (k.offroad) maxS *= clamp(0.52 + s.off, 0.4, 0.95);
     if (k.slow > 0) { k.slow -= dt; maxS *= 0.55; }
     if (k.boost > 0) { k.boost -= dt; maxS *= 1.38; k.speed = Math.max(k.speed, maxS * 0.9); }
     if (k.golden > 0) k.golden -= dt; if (k.shield > 0) k.shield -= dt; if (k.magnet > 0) k.magnet -= dt;
-    const ctrl = k.spin <= 0; let steer = inp.steerAmt ?? ((inp.left ? 1 : 0) - (inp.right ? 1 : 0)); k.steer += (steer - k.steer) * Math.min(1, dt * 10); steer = k.steer;
+    if (k.frozen > 0) { k.frozen -= dt; k.speed = 0; }
+    const ctrl = k.spin <= 0 && k.frozen <= 0; let steer = inp.steerAmt ?? ((inp.left ? 1 : 0) - (inp.right ? 1 : 0)); k.steer += (steer - k.steer) * Math.min(1, dt * 10); steer = k.steer;
     if (k.slide > 0) { k.slide -= dt; steer = Math.sin(this.time * 9 + k.pos.x) * 1.2; }
     if (k.spin > 0) { k.spin -= dt; k.spinAng += dt * 14; k.speed *= 1 - 2.5 * dt; }
     // acelerar / frenar
@@ -199,9 +203,21 @@ export class Race {
     // mover
     fwd(k.heading, tmpV); const side = new V3(tmpV.z, 0, -tmpV.x);
     k.pos.addScaledVector(tmpV, k.speed * dt); if (k.drift) k.pos.addScaledVector(side, -k.drift * spd * 0.1 * dt);
-    const wasAir = k.y > 0.05; k.vy -= 22 * dt; k.y = Math.max(0, k.y + k.vy * dt); if (k.y === 0) { if (wasAir) k.squash = 0.2; k.vy = 0; }
+    // suelo, rampas, planeo y vacío
+    const N0 = this.td.N; const nrG = this.td.nearest(k.pos, k.idx); const uG = nrG.idx / N0; const gap = this.gaps.some(([a, b]) => uG > a && uG < b);
+    const voidBelow = gap;
+    for (const rp of this.rampIdx) { const span = (rp.i1 - rp.i0 + N0) % N0; const d = (nrG.idx - rp.i0 + N0) % N0; const dPrev = (prevIdx - rp.i0 + N0) % N0;
+      if (Math.abs(nrG.lat) < HALF - 0.3 && k.vy <= 0.5) { if (d <= span && k.y <= rp.h + 0.2) k.y = Math.max(k.y, rp.h * d / span); if (dPrev <= span && d > span && d < span + 40 && k.y > rp.h * 0.6) { k.vy = rp.glide ? 9 : 8.5; k.air = true; k.gliding = rp.glide; k.trick = 0; if (!rp.glide) { k.boost = Math.max(k.boost, 0.6 * s.turbo); } if (k.isPlayer) { audio.sfx(rp.glide ? 'glide' : 'boost'); if (rp.glide) this.events.push({ type: 'msg', text: '¡A PLANEAR!' }); } } } }
+    if (k.air && !k.gliding && k.trick === 0 && inp.drift && !k._trickLatch && k.vy < 7.5) { k.trick = 0.5; k._trickLatch = true; if (k.isPlayer) audio.sfx('hop'); }
+    if (!inp.drift) k._trickLatch = false;
+    if (k.trick > 0) k.trick = Math.max(0.001, k.trick - dt);
+    const wasAir = k.y > 0.05; const grav = k.gliding ? 4.2 : 22; k.vy -= grav * dt; if (k.gliding) k.vy = Math.max(k.vy, -3.2);
+    k.y += k.vy * dt;
+    if (!voidBelow && k.y <= 0) { k.y = 0; if (wasAir || k.air) { k.squash = 0.2; if (k.trick > 0 && k.trick < 0.5) { k.boost = Math.max(k.boost, 0.8 * s.turbo); if (k.isPlayer) audio.sfx('boost'); } k.trick = 0; } k.vy = 0; k.air = false; k.gliding = false; k.lastGood = nrG.idx; }
+    else if (voidBelow && k.y < 0 && !k.air) k.air = true;
+    if (k.y < -22) this._respawn(k);
     // muros
-    const nr2 = this.td.nearest(k.pos, k.idx); if (Math.abs(nr2.lat) > WALL) { const n = this.td.n[nr2.idx]; k.pos.addScaledVector(n, (Math.sign(nr2.lat) * WALL - nr2.lat)); k.speed *= 0.55; const th = this.td.heading(nr2.idx); k.heading += wrapA(th - k.heading) * 0.35; if (k.isPlayer && k.wallT <= 0) { audio.sfx('bump'); k.wallT = 0.4; this.shake = 0.25; } }
+    const nr2 = this.td.nearest(k.pos, k.idx); const wallAt = this.space ? HALF + 0.3 : WALL; if (Math.abs(nr2.lat) > wallAt && !(this.space && k.y > 3)) { const n = this.td.n[nr2.idx]; k.pos.addScaledVector(n, (Math.sign(nr2.lat) * wallAt - nr2.lat)); k.speed *= 0.55; const th = this.td.heading(nr2.idx); k.heading += wrapA(th - k.heading) * 0.35; if (k.isPlayer && k.wallT <= 0) { audio.sfx('bump'); k.wallT = 0.4; this.shake = 0.25; if (this.space) for (let i = 0; i < 10; i++) this.glowS.emit(k.pos.clone().addScaledVector(n, Math.sign(nr2.lat) * 1.2).setY(0.8), new V3((rnd() - 0.5) * 4, rnd() * 4, (rnd() - 0.5) * 4), 0.4, new THREE.Color(1, 2.5, 4), 0.4); } }
     if (k.wallT > 0) k.wallT -= dt;
     // pads de turbo
     for (const p of this.pads) if (Math.abs(p.pos.x - k.pos.x) < 2.6 && Math.abs(p.pos.z - k.pos.z) < 2.6) { if (k.boost < 0.5) { k.boost = 1.0 * s.turbo; if (k.isPlayer) audio.sfx('boost'); } }
@@ -213,6 +229,11 @@ export class Race {
     if (prevIdx > N * 0.9 && k.idx < N * 0.1 && k.passedHalf) { k.lap++; k.passedHalf = false; if (k.lap > LAPS && !k.finished) this._finish(k); else if (k.isPlayer && k.lap > 1) { if (k.lap === LAPS) { audio.sfx('final'); audio.setTempo(1.08); this.events.push({ type: 'msg', text: '¡ÚLTIMA VUELTA!' }); } else { audio.sfx('lap'); this.events.push({ type: 'msg', text: `VUELTA ${k.lap}/${LAPS}` }); } } }
     if (prevIdx < N * 0.1 && k.idx > N * 0.9 && k.lap > 0) { /* reversa sobre la meta */ k.passedHalf = true; }
     k.progress = k.lap + k.idx / N;
+  }
+  _respawn(k) {
+    const N = this.td.N; let i = this.td.at(k.lastGood - Math.round(8 * this.td.perUnit)); while (this.gaps.some(([a, b]) => i / N > a - 0.005 && i / N < b + 0.005)) i = this.td.at(i - 10);
+    k.pos.copy(this.td.p[i]); k.heading = this.td.heading(i); k.idx = i; k.y = 5; k.vy = 0; k.speed = 0; k.air = true; k.gliding = false; k.drift = 0; k.boost = 0; k.frozen = 1.1; k.trick = 0;
+    if (k.isPlayer) { this.shake = 0.4; audio.sfx('hit'); this.events.push({ type: 'msg', text: '¡CAÍSTE!' }); }
   }
   _finish(k) {
     k.finished = true; k.finishTime = this.time - this.raceStart;
@@ -343,16 +364,19 @@ export class Race {
       for (const w of k.front) w.rotation.y = k.steer * 0.45;
       const fl = k.boost > 0; for (const f of k.flames) { f.visible = fl; if (fl) f.scale.set(1, 0.8 + Math.random() * 0.5, 1); }
       k.shieldMesh.visible = k.shield > 0; if (k.shield > 0) k.shieldMesh.rotation.y += dt;
+      k.glider.visible = k.gliding; if (k.gliding) { k.glider.scale.x = Math.min(1, k.glider.scale.x + dt * 4); k.glider.rotation.z = -k.steer * 0.25; } else k.glider.scale.x = 0.05;
+      if (k.trick > 0) m.rotation.x = -(1 - k.trick / 0.5) * Math.PI * 2;
+      k.shadow.visible = !(this.space && Math.abs(k.lat || 0) > HALF + 1) && k.y < 12;
     }
   }
   _camera(dt) {
     const p = this.player; const cam = this.camera;
     if (this.state === 'intro') { this.introT += dt; const a = Math.min(1, this.introT / 3.4); const e = a * a * (3 - 2 * a); const ang = p.heading + Math.PI * (1 - e); fwd(ang, tmpV); const want = tmpV2.copy(p.pos).addScaledVector(tmpV, -(9 + 7 * (1 - e))); want.y = 3.6 + 2 * (1 - e); this.camPos.lerp(want, 1 - Math.exp(-dt * 5)); fwd(p.heading, tmpV); this.camLook.copy(p.pos).addScaledVector(tmpV, 6 * e).setY(1.4); }
     else if (this.state === 'finished') { this.orbit = (this.orbit || 0) + dt * 0.4; const ang = p.heading + Math.PI + this.orbit; fwd(ang, tmpV); const want = tmpV2.copy(p.pos).addScaledVector(tmpV, 9); want.y = 3.2; this.camPos.lerp(want, 1 - Math.exp(-dt * 2)); this.camLook.copy(p.pos).setY(1.5); }
-    else { const h = p.heading + p.visDrift * 0.45 + (p.spin > 0 ? 0 : 0); fwd(h, tmpV); const back = 7.6 + (p.boost > 0 ? 1.2 : 0); const want = tmpV2.copy(p.pos).addScaledVector(tmpV, -back); want.y = 2.95 + p.y * 0.5; this.camPos.lerp(want, 1 - Math.exp(-dt * 7)); const look = p.pos.clone().addScaledVector(tmpV, 9); look.y = 1.55; this.camLook.lerp(look, 1 - Math.exp(-dt * 10)); }
+    else { const h = p.heading + p.visDrift * 0.45 + (p.spin > 0 ? 0 : 0); fwd(h, tmpV); const portrait = this.aspect < 1; const back = (portrait ? 9.4 : 7.6) + (p.boost > 0 ? 1.2 : 0); const want = tmpV2.copy(p.pos).addScaledVector(tmpV, -back); want.y = (portrait ? 4.1 : 2.95) + p.y + (p.gliding ? 1.5 : 0); this.camPos.lerp(want, 1 - Math.exp(-dt * 7)); const look = p.pos.clone().addScaledVector(tmpV, 9); look.y = 1.55 + p.y; this.camLook.lerp(look, 1 - Math.exp(-dt * 10)); }
     cam.position.copy(this.camPos); cam.lookAt(this.camLook);
     if (this.shake > 0) { this.shake = Math.max(0, this.shake - dt); const s = this.shake * 0.6; cam.position.x += (Math.random() - 0.5) * s; cam.position.y += (Math.random() - 0.5) * s; cam.rotation.z += (Math.random() - 0.5) * s * 0.05; }
-    const fov = 66 + clamp(Math.abs(p.speed) / 50, 0, 1) * 8 + (p.boost > 0 ? 9 : 0); cam.fov += (fov - cam.fov) * Math.min(1, dt * 4); cam.updateProjectionMatrix();
+    const fov = (this.aspect < 1 ? 84 : 66) + clamp(Math.abs(p.speed) / 50, 0, 1) * 8 + (p.boost > 0 ? 9 : 0); cam.fov += (fov - cam.fov) * Math.min(1, dt * 4); cam.updateProjectionMatrix();
   }
   results() {
     this._ranking(); const res = this.order.map((k, i) => ({ id: k.id, place: i + 1, time: k.finished ? k.finishTime : null, isPlayer: k.isPlayer }));

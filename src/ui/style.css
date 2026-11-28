@@ -165,3 +165,19 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;paddin
   .chip{padding:5px 10px}
   .mbtn{padding:6px 10px!important}
 }
+
+/* HUD vertical en celular (estilo Mario Kart Tour) */
+@media (orientation:portrait) and (max-width:600px){
+  .rank,.mini{display:none}
+  .itembox{width:78px;left:max(10px,env(safe-area-inset-left));top:max(10px,env(safe-area-inset-top))}
+  .itembox .pill{font-size:10px;padding:2px 8px;bottom:-11px}
+  .coins{left:96px;top:max(16px,calc(env(safe-area-inset-top) + 6px));padding:4px 10px 4px 6px}
+  .lapt{top:max(10px,env(safe-area-inset-top));right:12px}
+  .lapt .outline{font-size:24px!important}
+  #hud .hrow{top:96px!important;right:12px!important}
+  .place{right:14px;bottom:calc(14vh + 30px)}
+  .place .p{font-size:84px}.place .o{font-size:26px;margin-bottom:14px}
+  .chargebar{bottom:calc(9vh + 30px)}.chargebar .bar{width:170px;height:14px}
+  .center{font-size:64px;top:30%}
+  .feed{top:120px}.feed div{font-size:13px;padding:5px 12px}
+}

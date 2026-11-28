@@ -72,3 +72,14 @@ export const ITEMS = [
   { id: 'falsa', name: 'Caja Falsa', kind: 'trampa', desc: 'Parece premio… ¡pero explota!', make: fakeBox, col: '#d7263d' },
   { id: 'pelos', name: 'Bola de Pelos', kind: 'trampa', desc: 'Resbaladiza: te hace derrapar sin control.', make: hairball, col: '#d9b98a' }
 ];
+
+// Cometa (ala delta) para planear
+export function glider(accent = 0xffb81c) {
+  const g = new THREE.Group(); g.position.set(0, 3.9, -0.4);
+  const wing = new THREE.BufferGeometry(); wing.setAttribute('position', new THREE.Float32BufferAttribute([0, 0.35, 1.6, -3.4, -0.2, -0.9, 0, 0, -0.5, 0, 0.35, 1.6, 0, 0, -0.5, 3.4, -0.2, -0.9], 3)); wing.computeVertexNormals();
+  const cloth = new THREE.MeshStandardMaterial({ color: accent, side: THREE.DoubleSide, roughness: 0.55 }); g.add(new THREE.Mesh(wing, cloth));
+  const stripe = new THREE.BufferGeometry(); stripe.setAttribute('position', new THREE.Float32BufferAttribute([0, 0.37, 1.2, -1.6, 0.1, -0.2, 0, 0.02, -0.2, 0, 0.37, 1.2, 0, 0.02, -0.2, 1.6, 0.1, -0.2], 3)); stripe.computeVertexNormals(); g.add(new THREE.Mesh(stripe, new THREE.MeshStandardMaterial({ color: 0xffffff, side: THREE.DoubleSide, roughness: 0.5 })));
+  const rod = new THREE.MeshStandardMaterial({ color: 0x2a2f3a, metalness: 0.8, roughness: 0.3 });
+  for (const s of [-1, 1]) { const r = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 3.4, 6), rod); r.position.set(s * 1.0, -1.6, 0.1); r.rotation.z = s * 0.45; g.add(r); }
+  g.scale.x = 0.05; return g;
+}

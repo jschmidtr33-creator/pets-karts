@@ -105,13 +105,25 @@ let padPrev = {};
 function readInput() {
   const inp = { up: !!keys.up || touchState.auto, down: !!keys.down, left: !!keys.left || touchState.left, right: !!keys.right || touchState.right, drift: !!keys.drift || touchState.drift, itemEdge: itemQueued };
   itemQueued = false;
+  if (swipe.id !== null) { const dx = swipe.x - swipe.x0; inp.steerAmt = -Math.max(-1, Math.min(1, dx / 70)); inp.drift = inp.drift || Math.abs(dx) > 95; const dot = document.getElementById('swipeDot'); if (dot) dot.style.left = (66 + Math.max(-70, Math.min(70, dx * 0.7))) + 'px'; } else { const dot = document.getElementById('swipeDot'); if (dot) dot.style.left = '66px'; }
   const gp = navigator.getGamepads ? [...navigator.getGamepads()].find(Boolean) : null;
   if (gp) { const ax = gp.axes[0] || 0; if (Math.abs(ax) > 0.2) inp.steerAmt = -ax; const b = (i) => gp.buttons[i]?.pressed; inp.up ||= b(0) || b(7); inp.down ||= b(6); inp.drift ||= b(5) || b(4); const it = b(1) || b(2); if (it && !padPrev.it) inp.itemEdge = true; padPrev.it = it; if (b(9) && !padPrev.st) togglePause(); padPrev.st = b(9); }
   return inp;
 }
 const touchState = { left: false, right: false, drift: false, auto: false };
+const swipe = { id: null, x0: 0, x: 0, t0: 0, moved: false };
+function swipeControls() {
+  const zone = document.getElementById('swipeZone'); if (!zone) return;
+  const down = (e) => { audio.init(); swipe.id = e.pointerId; swipe.x0 = swipe.x = e.clientX; swipe.t0 = performance.now(); swipe.moved = false; zone.setPointerCapture?.(e.pointerId); };
+  const move = (e) => { if (e.pointerId !== swipe.id) return; swipe.x = e.clientX; if (Math.abs(swipe.x - swipe.x0) > 12) swipe.moved = true; };
+  const up = (e) => { if (e.pointerId !== swipe.id) return; if (!swipe.moved && performance.now() - swipe.t0 < 260) itemQueued = true; swipe.id = null; touchState.steer = 0; touchState.drift = false; };
+  zone.addEventListener('pointerdown', down); zone.addEventListener('pointermove', move); zone.addEventListener('pointerup', up); zone.addEventListener('pointercancel', up);
+}
 function touchControls() {
   if (!isTouch) return ''; touchState.auto = true;
+  if (innerHeight > innerWidth) return `<div class="touch"><div id="swipeZone" style="position:absolute;left:0;right:0;bottom:0;height:62%;pointer-events:auto;touch-action:none"></div>
+    <div id="swipeHint" class="dark" style="position:absolute;left:50%;bottom:calc(14vh + 40px);transform:translateX(-50%);padding:10px 16px;text-align:center;font-weight:600;font-size:14px;line-height:1.5;pointer-events:none;transition:opacity .6s">Desliza para girar · Desliza fuerte para derrapar<br>Toca para usar el premio</div>
+    <div id="swipeKnob" style="position:absolute;bottom:9vh;left:50%;width:150px;height:6px;margin-left:-75px;border-radius:3px;background:rgba(255,255,255,.25);pointer-events:none"><div id="swipeDot" style="position:absolute;top:-9px;left:66px;width:24px;height:24px;border-radius:50%;background:#ffb81c;box-shadow:0 0 12px #ffb81c"></div></div></div>`;
   return `<div class="touch" id="touch">
     <button class="tb" data-t="left" style="left:3vw;bottom:5vh;width:88px;height:88px" aria-label="Izquierda"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
     <button class="tb" data-t="right" style="left:calc(3vw + 104px);bottom:5vh;width:88px;height:88px" aria-label="Derecha"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button>
@@ -265,10 +277,10 @@ function buildHud() {
     <canvas id="hSpeed" style="position:absolute;inset:0;width:100%;height:100%"></canvas>
     <div class="feed" id="hFeed"></div><div id="hCenter"></div>
     <div class="hrow" style="position:absolute;right:clamp(14px,2.4vw,36px);top:clamp(110px,11vw,150px);pointer-events:auto"><button class="btn mbtn" data-music aria-label="Música">${S.settings.music > 0 ? '♪ SÍ' : '♪ NO'}</button><button class="btn" id="hPause" style="padding:8px 14px;font-size:14px" aria-label="Pausa">II</button></div>
-  </div>${touchControls()}<div class="rotate"><div style="font-size:64px;transform:rotate(90deg)">📱</div><div class="bung" style="font-size:24px">GIRA TU CELULAR</div><div style="font-weight:900">Race Karts se juega con el celular en horizontal</div></div>`);
+  </div>${touchControls()}`);
   hudEls = { item: ui.querySelector('#hItem'), itemN: ui.querySelector('#hItemN'), coins: ui.querySelector('#hCoins'), rank: ui.querySelector('#hRank'), lap: ui.querySelector('#hLap'), time: ui.querySelector('#hTime'), mini: ui.querySelector('#hMini'), charge: ui.querySelector('#hCharge'), chargeI: ui.querySelector('#hChargeI'), place: ui.querySelector('#hPlace'), placeO: ui.querySelector('#hPlaceO'), feed: ui.querySelector('#hFeed'), center: ui.querySelector('#hCenter'), speed: ui.querySelector('#hSpeed') };
   speedLines = Array.from({ length: 48 }, () => ({ a: Math.random() * Math.PI * 2, r: Math.random(), w: 1 + Math.random() * 2.5, l: 0.2 + Math.random() * 0.25 }));
-  on('#hPause', () => togglePause()); bindTouch(); lastHud = {};
+  on('#hPause', () => togglePause()); bindTouch(); swipeControls(); setTimeout(() => { const h = document.getElementById('swipeHint'); if (h) h.style.opacity = 0; }, 6000); lastHud = {};
   // fondo del minimapa
   const td = r.td; const xs = td.p.map(p => p.x), zs = td.p.map(p => p.z); const mnx = Math.min(...xs), mnz = Math.min(...zs); const sc = 200 / Math.max(Math.max(...xs) - mnx, Math.max(...zs) - mnz);
   const mp = (p) => [(p.x - mnx) * sc + 20, (p.z - mnz) * sc + 20]; miniBg = { mp };
@@ -363,7 +375,7 @@ function frame(now) {
     const r = app.race; if (r.state === 'race' && !r.paused) { r._pf = (r._pf || 0) + (now - last0) / 1000; r._pn = (r._pn || 0) + 1; if (r._pf > 2) { const f = r._pn / r._pf; r._pf = 0; r._pn = 0;
       if (f < 45 && curPR > 1) { curPR = Math.max(1, curPR - 0.15); applyPR(); } else if (f > 57 && curPR < maxPR()) { curPR = Math.min(maxPR(), curPR + 0.1); applyPR(); }
       else if (f < 38 && curPR <= 1 && quality === 'alta' && !S.settings.qualityChosen) { setQuality('baja'); } } }
-    const steps = +params.get('sim') || 1; for (let s = 0; s < steps; s++) { const sdt = steps > 1 ? 1 / 30 : dt; const inp = params.has('auto') ? r._ai(r.player, sdt) : readInput(); r.update(sdt, inp); if (s < steps - 1) updateHud(sdt); } updateHud(dt); r.camera.aspect = innerWidth / innerHeight; draw(r.scene, r.camera);
+    const steps = +params.get('sim') || 1; for (let s = 0; s < steps; s++) { const sdt = steps > 1 ? 1 / 30 : dt; const inp = params.has('auto') ? r._ai(r.player, sdt) : readInput(); r.update(sdt, inp); if (s < steps - 1) updateHud(sdt); } r.aspect = lastW / Math.max(1, lastH); updateHud(dt); r.camera.aspect = innerWidth / innerHeight; draw(r.scene, r.camera);
   } else if (['select', 'garage'].includes(app.view) && studio) { studio.update(dt); draw(studio.scene, studio.cam); }
   else if (menuScene) { app.menuT += dt; const f = menuWorld.focus; const a = Math.sin(app.menuT * 0.12) * 0.35; menuCam.fov = 44; menuCam.position.copy(f.p).addScaledVector(f.n, 4.5 + a * 6); menuCam.position.y = 2.4 + Math.sin(app.menuT * 0.2) * 0.4; const tg = menuWorld.curve.getPointAt(0.976); menuCam.lookAt(tg.x, 2.6, tg.z); draw(menuScene, menuCam); }
 }

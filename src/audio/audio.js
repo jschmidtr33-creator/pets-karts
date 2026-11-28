@@ -10,7 +10,9 @@ const SONGS = {
   snow:    { bpm: 136, root: 52, scale: 'minor', prog: [0, 5, 2, 6], bass: 'drive', drums: 'epic', lead: 'strings', chords: 'strings', power: true },
   night:   { bpm: 148, root: 45, scale: 'minor', prog: [0, 5, 2, 6], bass: 'drive', drums: 'rock', lead: 'guitar', chords: 'power' },
   volcano: { bpm: 168, root: 40, scale: 'minor', prog: [0, 5, 6, 4], bass: 'gallop', drums: 'metal', lead: 'guitar', chords: 'power' },
-  rainbow: { bpm: 156, root: 48, scale: 'major', prog: [0, 4, 5, 3], bass: 'drive', drums: 'anthem', lead: 'brass', chords: 'strings', power: true }
+  rainbow: { bpm: 156, root: 48, scale: 'major', prog: [0, 4, 5, 3], bass: 'drive', drums: 'anthem', lead: 'brass', chords: 'strings', power: true },
+  space: { bpm: 150, root: 45, scale: 'minor', prog: [0, 5, 2, 6], bass: 'gallop', drums: 'anthem', lead: 'softsaw', chords: 'strings', power: true },
+  orbit: { bpm: 158, root: 47, scale: 'dorian', prog: [0, 6, 5, 4], bass: 'drive', drums: 'rock', lead: 'guitar', chords: 'power' }
 };
 const DRUMS = {
   anthem: { k: 'x.....x.x.......', s: '....x.......x...', h: 'x.x.x.x.x.x.x.x.', hv: 0.45 },
@@ -149,6 +151,7 @@ export class GameAudio {
       case 'squeak': this._tone('sine', 1800, t, 0.12, 0.12, d, { slide: 2600 }); this._tone('sine', 2200, t + 0.13, 0.1, 0.1, d, { slide: 1700 }); break;
       case 'slip': this._tone('sine', 900, t, 0.5, 0.1, d, { slide: 200 }); break;
       case 'magnet': this._tone('sine', 200, t, 0.6, 0.15, d, { slide: 900, vib: true }); break;
+      case 'glide': this._noise(t, 0.9, 0.25, d, 'bandpass', 500, 1, { sweep: 1400 }); [67, 72, 76].forEach((n, k) => this._tone('triangle', mtof(n), t + k * 0.08, 0.3, 0.12, d)); break;
       case 'sonic': this._tone('sawtooth', 80, t, 0.6, 0.3, d, { slide: 40, lp: 900 }); this._noise(t, 0.5, 0.3, d, 'lowpass', 1200, 1, { sweep: 200 }); break;
       case 'lap': [72, 76, 79, 84].forEach((n, k) => this._tone('square', mtof(n), t + k * 0.08, 0.12, 0.13, d)); break;
       case 'final': [67, 72, 76, 79, 84, 88].forEach((n, k) => this._tone('square', mtof(n), t + k * 0.07, 0.14, 0.13, d, { lp: 3500 })); break;
