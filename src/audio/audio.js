@@ -157,6 +157,8 @@ export class GameAudio {
       case 'slip': this._tone('sine', 900, t, 0.5, 0.1, d, { slide: 200 }); break;
       case 'magnet': this._tone('sine', 200, t, 0.6, 0.15, d, { slide: 900, vib: true }); break;
       case 'glide': this._noise(t, 0.9, 0.25, d, 'bandpass', 500, 1, { sweep: 1400 }); [67, 72, 76].forEach((n, k) => this._tone('triangle', mtof(n), t + k * 0.08, 0.3, 0.12, d)); break;
+      case 'thunder': this._noise(t, 1.2, 0.5, d, 'lowpass', 2400, 1, { sweep: 120 }); this._tone('sawtooth', 60, t, 1, 0.3, d, { slide: 30, lp: 400 }); this._noise(t, 0.15, 0.5, d, 'highpass', 3000); break;
+      case 'ghost': this.voice('alien', 0.6); break;
       case 'sonic': this._tone('sawtooth', 80, t, 0.6, 0.3, d, { slide: 40, lp: 900 }); this._noise(t, 0.5, 0.3, d, 'lowpass', 1200, 1, { sweep: 200 }); break;
       case 'lap': [72, 76, 79, 84].forEach((n, k) => this._tone('square', mtof(n), t + k * 0.08, 0.12, 0.13, d)); break;
       case 'final': [67, 72, 76, 79, 84, 88].forEach((n, k) => this._tone('square', mtof(n), t + k * 0.07, 0.14, 0.13, d, { lp: 3500 })); break;

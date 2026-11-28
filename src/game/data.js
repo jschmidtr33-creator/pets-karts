@@ -39,8 +39,11 @@ export const TRACKS = [
 ];
 TRACKS.push({ id: 'orbital', name: 'Estación Orbital', cup: 'arcoiris', theme: 'orbit', music: 'orbit', ramps: [{"u":  0.189,  "glide":  true},  {"u":  0.361,  "glide":  true},  {"u":  0.524},  {"u":  0.654},  {"u":  0.818}], gaps: [[0.201, 0.231], [0.373, 0.403]], pts: [[315, 0], [236, 45], [214, 88], [186, 129], [126, 143], [100, 207], [30, 193], [-25, 159], [-72, 148], [-161, 182], [-220, 153], [-349, 143], [-336, 65], [-353, 0], [-239, -46], [-173, -71], [-165, -115], [-124, -140], [-78, -161], [-30, -195], [32, -207], [82, -170], [155, -176], [252, -175], [338, -139], [306, -59]] });
 // rampas turbo en las pistas clásicas
-const BOOST_RAMPS = {parque:  [0.531,  0.793],  playa:  [0.258,  0.769],  cumbre:  [0.32,  0.879],  mercado:  [0.147,  0.641],  bosque:  [0.494,  0.883],  muelle:  [0.188,  0.848],  neon:  [0.163,  0.537],  volcan:  [0.328,  0.671],  castillo:  [0.347,  0.568]};
+const BOOST_RAMPS = {parque: [0.121, 0.242, 0.395, 0.522, 0.615], playa: [0.085, 0.185, 0.275, 0.526, 0.616], cumbre: [0.117, 0.26, 0.394, 0.5, 0.674], mercado: [0.137, 0.329, 0.421, 0.56, 0.65], bosque: [0.112, 0.211, 0.313, 0.501, 0.674], muelle: [0.113, 0.205, 0.337, 0.429, 0.544], neon: [0.17, 0.333, 0.431, 0.61, 0.761], volcan: [0.081, 0.175, 0.326, 0.419, 0.51], castillo: [0.082, 0.258, 0.356, 0.466, 0.556]};
 for (const t of TRACKS) if (BOOST_RAMPS[t.id]) t.ramps = BOOST_RAMPS[t.id].map(u => ({ u }));
+// rampas turbo extra en las pistas espaciales (además de las de cometa)
+const SPACE_RAMPS = {arcoiris: [0.468, 0.56, 0.651, 0.749], orbital: [0.095, 0.277, 0.529, 0.644]};
+for (const t of TRACKS) if (SPACE_RAMPS[t.id]) t.ramps = [...t.ramps.filter(r => r.glide), ...SPACE_RAMPS[t.id].map(u => ({ u }))];
 export const CUPS = [
   { id: 'croqueta', name: 'Copa Turbo', col: '#ff4f9a', stars: 0, prize: 'Kart Buggy Garra' },
   { id: 'hueso', name: 'Copa Nitro', col: '#3ab4ff', stars: 6, prize: 'Kart Bólido + Catrina' },

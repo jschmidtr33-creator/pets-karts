@@ -320,6 +320,7 @@ function updateHud(dt) {
     else if (e.type === 'go') center('¡YA!', 'big', 900);
     else if (e.type === 'msg') center(e.text, 'big', 1400);
     else if (e.type === 'feed') feed(e.text);
+    else if (e.type === 'flash') { const f = document.createElement('div'); f.style.cssText = 'position:absolute;inset:0;background:#fff;opacity:.85;transition:opacity .5s;pointer-events:none'; hudEls.center.parentNode.appendChild(f); requestAnimationFrame(() => { f.style.opacity = 0; }); setTimeout(() => f.remove(), 600); }
     else if (e.type === 'finish') { const ord = `${e.place}º LUGAR`; hudEls.center.innerHTML = `<div class="center pop" style="display:flex;flex-direction:column;align-items:center;gap:0"><div class="bung big" style="font-size:clamp(70px,13vw,190px);line-height:1">FIN</div><div class="bung ${e.place <= 3 ? 'big' : 'pink'}" style="font-size:clamp(34px,5.5vw,84px);line-height:1.1">${ord}</div></div>`; clearTimeout(msgTimer); if (hudEls.charge) hudEls.charge.style.opacity = 0; }
     else if (e.type === 'results') showResults();
   }

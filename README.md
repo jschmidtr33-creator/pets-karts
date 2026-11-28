@@ -58,3 +58,9 @@ src/audio/    música y efectos sintetizados (audio.js)
 src/ui/       estilos
 src/main.js   menús, HUD, controles y flujo del juego
 ```
+
+## Premios y trampas (nuevos)
+- **Rayo**: encoge y frena a todos los rivales. **Bala**: piloto automático a máxima velocidad, invencible.
+- **Fantasma**: invisible e intocable, roba el premio de un rival. **Bomba**: se lanza en arco y explota.
+- **Triple Misil**: tres misiles teledirigidos. **Pegamento**, **Barril explosivo** y **Tornado**: trampas nuevas.
+- Más rampas turbo (5 por pista, también en las espaciales), 7 filas de cajas de premio, y conos y cajas en la pista que salen volando (las cajas a veces dan un Nitro).
