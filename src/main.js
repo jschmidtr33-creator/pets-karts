@@ -181,8 +181,8 @@ function showTitle() {
   screen(`<div class="shade"></div><div class="logo"><div class="row"><div class="paw" style="transform:rotate(-12deg)">${paw('#ff3b30', 90)}</div><div class="bung big w">RACE</div><div class="bung pink w">KARTS</div></div><div class="bung" style="margin-top:10px;font-size:clamp(14px,1.8vw,24px);letter-spacing:6px;text-shadow:0 3px 0 #0b0f17">GRAN PREMIO</div></div>
   <div class="hrow" style="position:absolute;right:max(14px,env(safe-area-inset-right));top:max(12px,env(safe-area-inset-top));justify-content:flex-end">${musicBtn()}${chipsHtml()}</div>
   <div class="chip dark" style="position:absolute;left:max(14px,env(safe-area-inset-left));top:max(12px,env(safe-area-inset-top));gap:10px"><span style="font-weight:800">Hola, <b style="color:#ffb81c">${(S.name || '').replace(/</g, '&lt;')}</b></span><button class="btn" id="who" style="padding:4px 10px;font-size:12px" data-sfx>CAMBIAR</button></div>
-  <div class="menu"><button class="btn primary" id="adv" data-sfx>MODO AVENTURA</button><button class="btn" id="free" data-sfx>CARRERA LIBRE</button><button class="btn" id="gar" data-sfx>GARAJE Y TIENDA</button><button class="btn" id="ret" data-sfx style="position:relative">RETOS Y LOGROS${PR.pendingCount() ? `<span class="pill" style="background:#ff3b30;margin-left:8px">${PR.pendingCount()}</span>` : ''}</button><button class="btn" id="opt" data-sfx>OPCIONES</button><button class="btn" id="onl" data-sfx>ONLINE <span class="pill" style="background:#19d3c5;color:#0b0f17;margin-left:6px">PRONTO</span></button></div>`);
-  on('#adv', () => { audio.sfx('select'); showMap(); }); on('#free', () => { audio.sfx('select'); showSelect(() => showTrackPick()); }); on('#gar', () => { audio.sfx('select'); showGarage(); }); on('#who', () => { audio.sfx('select'); showName(); }); on('#ret', () => { audio.sfx('select'); showChallenges('d'); });
+  <div class="menu"><button class="btn primary" id="adv" data-sfx>MODO AVENTURA</button><button class="btn" id="free" data-sfx>CARRERA LIBRE</button><button class="btn" id="tt" data-sfx>CONTRARRELOJ</button><button class="btn" id="gar" data-sfx>GARAJE Y TIENDA</button><button class="btn" id="ret" data-sfx style="position:relative">RETOS Y LOGROS${PR.pendingCount() ? `<span class="pill" style="background:#ff3b30;margin-left:8px">${PR.pendingCount()}</span>` : ''}</button><button class="btn" id="opt" data-sfx>OPCIONES</button><button class="btn" id="onl" data-sfx>ONLINE <span class="pill" style="background:#19d3c5;color:#0b0f17;margin-left:6px">PRONTO</span></button></div>`);
+  on('#adv', () => { audio.sfx('select'); app.tt = false; showMap(); }); on('#free', () => { audio.sfx('select'); app.tt = false; showSelect(() => showTrackPick()); }); on('#tt', () => { audio.sfx('select'); app.tt = true; showSelect(() => showTrackPick(true)); }); on('#gar', () => { audio.sfx('select'); showGarage(); }); on('#who', () => { audio.sfx('select'); showName(); }); on('#ret', () => { audio.sfx('select'); showChallenges('d'); });
   PR.checkAchievements(); if (PR.giftReady()) setTimeout(() => { if (app.view === 'title') showGift(); }, 500); on('#opt', () => { audio.sfx('select'); showOptions(); });
   on('#onl', () => { audio.sfx('wrong'); toast('El multijugador online llega en la próxima actualización'); });
   ui.querySelector('#adv').focus();
@@ -250,12 +250,12 @@ function showSelect(next) {
   };
   render();
 }
-function showTrackPick() {
+function showTrackPick(tt = false) {
   app.view = 'tracks'; studio && (studio.offset = [0, 0]);
-  screen(`<div style="position:absolute;inset:0;background:rgba(11,15,23,.6);backdrop-filter:blur(6px)"></div><div class="layout"><header><span class="bung outline title" style="color:#19d3c5">CARRERA LIBRE</span><div class="hrow">${musicBtn()}${chipsHtml()}</div></header>
-  <main><div class="cards" style="grid-template-columns:repeat(auto-fill,minmax(260px,1fr))">${D.TRACKS.map(t => { const open = D.trackUnlocked(t); return `<button class="trk ${open ? '' : 'locked'}" data-t="${t.id}" style="max-width:none" data-sfx><img src="./thumbs/${t.id}.jpg" alt=""><div class="cap"><span class="bung" style="font-size:17px">${t.name}</span><span style="display:flex;gap:2px">${[0, 1, 2].map(i => star(i < (S.stars[t.id] || 0) ? '#ffb81c' : 'rgba(255,255,255,.25)', 18)).join('')}</span></div>${open ? '' : `<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding-bottom:26px">${lock(36)}</div>`}</button>`; }).join('')}</div></main><footer><button class="btn" id="bk" data-sfx>← VOLVER</button></footer></div>`);
+  screen(`<div style="position:absolute;inset:0;background:rgba(11,15,23,.6);backdrop-filter:blur(6px)"></div><div class="layout"><header><span class="bung outline title" style="color:#19d3c5">${tt ? 'CONTRARRELOJ' : 'CARRERA LIBRE'}</span><div class="hrow">${musicBtn()}${chipsHtml()}</div></header>
+  ${tt ? '<div class="sub" style="margin-bottom:8px">Corre solo contra el reloj con 3 Nitros. Tu mejor carrera queda grabada como un fantasma para que compitas contra él. Cada récord nuevo da 40 monedas.</div>' : ''}<main><div class="cards" style="grid-template-columns:repeat(auto-fill,minmax(260px,1fr))">${D.TRACKS.map(t => { const open = D.trackUnlocked(t); return `<button class="trk ${open ? '' : 'locked'}" data-t="${t.id}" style="max-width:none" data-sfx><img src="./thumbs/${t.id}.jpg" alt=""><div class="cap"><span class="bung" style="font-size:17px">${t.name}</span>${tt ? `<span class="bung" style="font-size:16px;color:${(S.records || {})[t.id] ? '#19d3c5' : '#aab4c8'}">${(S.records || {})[t.id] ? '⏱ ' + fmtT(S.records[t.id].time) : 'Sin récord'}</span>` : `<span style="display:flex;gap:2px">${[0, 1, 2].map(i => star(i < (S.stars[t.id] || 0) ? '#ffb81c' : 'rgba(255,255,255,.25)', 18)).join('')}</span>`}</div>${open ? '' : `<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding-bottom:26px">${lock(36)}</div>`}</button>`; }).join('')}</div></main><footer><button class="btn" id="bk" data-sfx>← VOLVER</button></footer></div>`);
   on('#bk', () => { audio.sfx('back'); showTitle(); });
-  on('[data-t]', (el) => { const t = D.TRACKS.find(x => x.id === el.dataset.t); if (!D.trackUnlocked(t)) { audio.sfx('wrong'); toast('Consigue más estrellas en Modo Aventura'); return; } audio.sfx('select'); app.gp = null; startRace(t); });
+  on('[data-t]', (el) => { const t = D.TRACKS.find(x => x.id === el.dataset.t); if (!D.trackUnlocked(t)) { audio.sfx('wrong'); toast('Consigue más estrellas en Modo Aventura'); return; } audio.sfx('select'); app.gp = null; app.tt = tt; startRace(t); });
 }
 function showGarage() {
   app.view = 'garage'; if (!studio) studio = buildStudio(); studio.offset = innerWidth > 900 ? [-0.12, 0.08] : [0, 0.25]; let body = S.kart; let tab = 'mej'; let prev = null; studio.set(S.char, body);
@@ -314,12 +314,16 @@ function startCup(cupId) {
   const tracks = D.TRACKS.filter(t => t.cup === cupId); app.gp = { cup: cupId, tracks, i: 0, points: {}, history: [], rivals: D.CHAR_ORDER.filter(c => c !== S.char).sort(() => Math.random() - 0.5).slice(0, 7) };
   startRace(tracks[0]);
 }
+const ghostKey = (id) => `racekarts.ghost.${S.name}.${id}`;
+function loadGhost(id) { try { const g = JSON.parse(localStorage.getItem(ghostKey(id)) || 'null'); if (!g) return null; const p = D.PAINTS.find(x => x.id === g.paint), rm = D.RIMS.find(x => x.id === g.rim); g.look = { paint: p && p.body != null ? p : null, rim: rm && (rm.color != null || rm.neon) ? rm : null }; return g; } catch { return null; } }
+function saveGhost(id, race, time) { try { localStorage.setItem(ghostKey(id), JSON.stringify({ char: S.char, kart: S.kart, paint: D.customSel('paint').id, rim: D.customSel('rim').id, dt: 0.1, time, s: race.rec })); } catch { /* sin espacio */ } }
 function startRace(track) {
   const l = loading(`Cargando ${track.name}…`); audio.stopMusic();
   setTimeout(() => {
     if (app.race) { app.race.dispose(); app.race = null; }
     const scene = new THREE.Scene();
-    const race = new Race({ renderer, scene, track, playerChar: S.char, playerKart: S.kart, upgrades: D.upgradesFor(S.kart), look: D.kartLook(), trail: D.customSel('trail'), quality, rivals: app.gp ? app.gp.rivals : null });
+    const tt = !!app.tt && !app.gp; const ghost = tt ? loadGhost(track.id) : null;
+    const race = new Race({ renderer, scene, track, playerChar: S.char, playerKart: S.kart, upgrades: D.upgradesFor(S.kart), look: D.kartLook(), trail: D.customSel('trail'), quality, rivals: app.gp ? app.gp.rivals : null, tt, ghost });
     if (app.gp && app.gp.cup === 'arcoiris' && S.cupsWon.arcoiris) { race.player.item = 'dorada'; race.player.count = 1; }
     app.race = race; app.track = track; app.mode = 'race'; app.view = 'race'; l.remove();
     audio.playMusic(track.music); buildHud(); if (params.has('auto')) window.__raceReady = true;
@@ -340,6 +344,7 @@ function buildHud() {
     <div class="feed" id="hFeed"></div><div id="hCenter"></div>
     <div class="hrow" style="position:absolute;right:clamp(14px,2.4vw,36px);top:clamp(110px,11vw,150px);pointer-events:auto"><button class="btn mbtn" data-music aria-label="Música">${S.settings.music > 0 ? '♪ SÍ' : '♪ NO'}</button><button class="btn" id="hPause" style="padding:8px 14px;font-size:14px" aria-label="Pausa">II</button></div>
   </div>${touchControls()}`);
+  if (r.tt) { ui.querySelector('.place').style.display = 'none'; const rec = (S.records || {})[app.track.id]; ui.querySelector('#hRank').outerHTML = `<div class="rank" id="hRank"><div class="me" style="flex-direction:column;align-items:flex-start;gap:2px;padding:8px 14px"><span style="font-size:12px;opacity:.8">RÉCORD</span><span class="bung" style="font-size:22px">${rec ? fmtT(rec.time) : '—'}</span></div><div id="hSplits" style="display:none;flex-direction:column;align-items:flex-start;gap:2px;padding:6px 14px"></div></div>`; }
   hudEls = { item: ui.querySelector('#hItem'), itemN: ui.querySelector('#hItemN'), coins: ui.querySelector('#hCoins'), rank: ui.querySelector('#hRank'), lap: ui.querySelector('#hLap'), time: ui.querySelector('#hTime'), mini: ui.querySelector('#hMini'), charge: ui.querySelector('#hCharge'), chargeI: ui.querySelector('#hChargeI'), place: ui.querySelector('#hPlace'), placeO: ui.querySelector('#hPlaceO'), feed: ui.querySelector('#hFeed'), center: ui.querySelector('#hCenter'), speed: ui.querySelector('#hSpeed') };
   speedLines = Array.from({ length: 48 }, () => ({ a: Math.random() * Math.PI * 2, r: Math.random(), w: 1 + Math.random() * 2.5, l: 0.2 + Math.random() * 0.25 }));
   on('#hPause', () => togglePause()); bindTouch(); swipeControls(); setTimeout(() => { const h = document.getElementById('swipeHint'); if (h) h.style.opacity = 0; }, 6000); lastHud = {};
@@ -373,9 +378,9 @@ function updateHud(dt) {
   // mini-turbo
   hudEls.charge.style.opacity = h.drift >= 0 ? 1 : 0; if (h.drift >= 0) { const pct = Math.min(100, h.charge / 3 * 100); hudEls.chargeI.style.width = pct + '%'; hudEls.chargeI.style.background = ['#ffffff', '#3ab4ff', '#ff8a1f', '#ff4fd0'][h.drift]; }
   // ranking (cada 0.25 s)
-  r._rk = (r._rk || 0) + dt; if (r._rk > 0.25) { r._rk = 0; const me = r.player; const top = h.order.slice(0, 4); if (!top.includes(me)) top.push(me); hudEls.rank.innerHTML = top.map(k => `<div class="${k === me ? 'me' : ''}"><span class="n">${k.place}</span><img src="${portrait(k.id)}" style="background:${hex(D.CHARS[k.id].kart[0])}" alt=""><span>${k === me ? (S.name || D.CHARS[k.id].name).replace(/</g, '&lt;') : D.CHARS[k.id].name}</span></div>`).join(''); }
+  r._rk = (r._rk || 0) + dt; if (!r.tt && r._rk > 0.25) { r._rk = 0; const me = r.player; const top = h.order.slice(0, 4); if (!top.includes(me)) top.push(me); hudEls.rank.innerHTML = top.map(k => `<div class="${k === me ? 'me' : ''}"><span class="n">${k.place}</span><img src="${portrait(k.id)}" style="background:${hex(D.CHARS[k.id].kart[0])}" alt=""><span>${k === me ? (S.name || D.CHARS[k.id].name).replace(/</g, '&lt;') : D.CHARS[k.id].name}</span></div>`).join(''); }
   // minimapa
-  const g = hudEls.mini.getContext('2d'); g.clearRect(0, 0, 240, 240); g.drawImage(miniBg.c, 0, 0); for (const k of [...r.karts].reverse()) { const [x, y] = miniBg.mp(k.pos); g.beginPath(); g.arc(x, y, k.isPlayer ? 8 : 5.5, 0, 7); g.fillStyle = hex(D.CHARS[k.id].kart[0]); g.fill(); g.lineWidth = k.isPlayer ? 3 : 2; g.strokeStyle = '#fff'; g.stroke(); }
+  const g = hudEls.mini.getContext('2d'); g.clearRect(0, 0, 240, 240); g.drawImage(miniBg.c, 0, 0); if (r.ghostMesh && r.ghostMesh.visible) { const [gx, gy] = miniBg.mp(r.ghostMesh.position); g.beginPath(); g.arc(gx, gy, 7, 0, 7); g.fillStyle = 'rgba(255,255,255,.55)'; g.fill(); g.lineWidth = 2; g.strokeStyle = '#19d3c5'; g.stroke(); } for (const k of [...r.karts].reverse()) { const [x, y] = miniBg.mp(k.pos); g.beginPath(); g.arc(x, y, k.isPlayer ? 8 : 5.5, 0, 7); g.fillStyle = hex(D.CHARS[k.id].kart[0]); g.fill(); g.lineWidth = k.isPlayer ? 3 : 2; g.strokeStyle = '#fff'; g.stroke(); }
   // eventos
   for (const e of r.events) {
     if (e.type === 'count') center(String(e.n), 'pink', 900);
@@ -383,8 +388,9 @@ function updateHud(dt) {
     else if (e.type === 'msg') center(e.text, 'big', 1400);
     else if (e.type === 'feed') feed(e.text);
     else if (e.type === 'flash') { const f = document.createElement('div'); f.style.cssText = 'position:absolute;inset:0;background:#fff;opacity:.85;transition:opacity .5s;pointer-events:none'; hudEls.center.parentNode.appendChild(f); requestAnimationFrame(() => { f.style.opacity = 0; }); setTimeout(() => f.remove(), 600); }
-    else if (e.type === 'finish') { const ord = `${e.place}º LUGAR`; hudEls.center.innerHTML = `<div class="center pop" style="display:flex;flex-direction:column;align-items:center;gap:0"><div class="bung big" style="font-size:clamp(70px,13vw,190px);line-height:1">FIN</div><div class="bung ${e.place <= 3 ? 'big' : 'pink'}" style="font-size:clamp(34px,5.5vw,84px);line-height:1.1">${ord}</div></div>`; clearTimeout(msgTimer); if (hudEls.charge) hudEls.charge.style.opacity = 0; }
-    else if (e.type === 'results') showResults();
+    else if (e.type === 'finish') { const ord = r.tt ? fmtT(r.player.finishTime) : `${e.place}º LUGAR`; hudEls.center.innerHTML = `<div class="center pop" style="display:flex;flex-direction:column;align-items:center;gap:0"><div class="bung big" style="font-size:clamp(70px,13vw,190px);line-height:1">FIN</div><div class="bung ${e.place <= 3 ? 'big' : 'pink'}" style="font-size:clamp(34px,5.5vw,84px);line-height:1.1">${ord}</div></div>`; clearTimeout(msgTimer); if (hudEls.charge) hudEls.charge.style.opacity = 0; }
+    else if (e.type === 'split') { const sp = document.getElementById('hSplits'); if (sp) { sp.style.display = 'flex'; } if (sp) sp.insertAdjacentHTML('beforeend', `<span style="font-weight:900;font-size:14px">Vuelta ${e.lap}: ${fmtT(e.t)}</span>`); center('VUELTA ' + e.lap + ' · ' + fmtT(e.t), 'big', 1300); }
+    else if (e.type === 'results') r.tt ? showTTResults() : showResults();
   }
 }
 function togglePause() {
@@ -393,7 +399,7 @@ function togglePause() {
     d.querySelector('#pc').onclick = () => togglePause(); d.querySelector('#pr').onclick = () => { d.remove(); r.paused = false; startRace(app.track); }; d.querySelector('#pq').onclick = () => { d.remove(); exitRace(); }; d.querySelector('#pc').focus(); }
   else { audio.sfx('select'); document.getElementById('pauseM')?.remove(); }
 }
-function exitRace() { if (app.race) { app.race.dispose(); app.race = null; } app.mode = 'menu'; hudEls = null; app.gp = null; touchState.auto = false; showTitle(); }
+function exitRace() { if (app.race) { app.race.dispose(); app.race = null; } app.mode = 'menu'; hudEls = null; app.gp = null; app.tt = false; touchState.auto = false; showTitle(); }
 
 function showResults() {
   const r = app.race; const res = r.results(); const me = res.player; const t = app.track; hudEls = null;
@@ -414,6 +420,22 @@ function showResults() {
   on('#again', () => { audio.sfx('select'); startRace(t); }); on('#menu', () => { audio.sfx('back'); exitRace(); });
   on('#nx', () => { audio.sfx('select'); gp.i++; if (gp.i < gp.tracks.length) startRace(gp.tracks[gp.i]); else showCupEnd(); });
   if (params.has('auto')) window.__results = true;
+}
+function showTTResults() {
+  const r = app.race; const t = app.track; hudEls = null; const time = r.player.finishTime; S.records ||= {}; const prev = S.records[t.id];
+  const isRec = !prev || time < prev.time; let pay = 0;
+  if (isRec) { S.records[t.id] = { time, laps: r.lapTimes.slice(0, 3) }; saveGhost(t.id, r, time); pay = 40; S.paws += pay; }
+  S.paws += r.player.coins * 5; D.persist(); audio.playMusic('menu'); if (isRec) audio.sfx('unlock');
+  const diff = prev ? time - prev.time : null; const best = Math.min(...r.lapTimes.slice(0, 3));
+  screen(`<div style="position:absolute;inset:0;background:rgba(11,15,23,.6)"></div><div class="layout" style="align-items:center">
+  <header style="flex-direction:column;justify-content:center"><div class="bung ${isRec ? 'big' : 'pink'}" style="font-size:clamp(40px,6vw,86px);line-height:1">${isRec ? '¡NUEVO RÉCORD!' : 'FIN'}</div>
+  <div class="bung" style="font-size:clamp(34px,5vw,64px);color:#fff">${fmtT(time)}</div>
+  ${diff != null ? `<div class="chip dark" style="color:${diff < 0 ? '#2fbf71' : '#ff5a4a'}"><span>${diff < 0 ? '−' : '+'}${fmtT(Math.abs(diff))} vs. tu fantasma</span></div>` : '<div class="chip dark"><span>Primer tiempo: ya tienes fantasma en esta pista</span></div>'}</header>
+  <main style="width:min(520px,100%)"><div class="dark res" style="width:100%">${r.lapTimes.slice(0, 3).map((v, i) => `<div class="r ${v === best ? 'me' : ''}"><span class="bung" style="flex:1">Vuelta ${i + 1}</span><span>${fmtT(v)}${v === best ? ' · mejor' : ''}</span></div>`).join('')}
+  <div class="r"><span style="flex:1">Monedas</span><span>+${pay + r.player.coins * 5}${pay ? ' (récord +40)' : ''}</span></div></div></main>
+  <footer style="justify-content:center"><button class="btn primary" id="again">REINTENTAR</button><button class="btn" id="other">OTRA PISTA</button><button class="btn" id="menu">MENÚ</button></footer></div>`);
+  on('#again', () => { audio.sfx('select'); startRace(t); }); on('#other', () => { audio.sfx('select'); if (app.race) { app.race.dispose(); app.race = null; } app.mode = 'menu'; showTrackPick(true); }); on('#menu', () => { audio.sfx('back'); exitRace(); });
+  notify(PR.checkAchievements()); if (params.has('auto')) window.__results = true;
 }
 function snapshotUnlocks() { const out = []; for (const c of D.CUPS) if (D.cupUnlocked(c.id)) out.push(c.name); for (const k of D.KARTS) if (D.kartUnlocked(k)) out.push('el kart ' + k.name); for (const id of D.CHAR_ORDER) if (D.charUnlocked(id)) out.push('a ' + D.CHARS[id].name); return out; }
 function showCupEnd() {
@@ -451,7 +473,7 @@ async function boot() {
   if (params.has('thumb')) return renderThumb(params.get('thumb'));
   const l = loading('Preparando la pista…'); await new Promise(r => setTimeout(r, 30)); buildMenuScene(); l.remove();
   requestAnimationFrame(frame);
-  if (params.has('auto')) { if (!S.name) S.name = 'Prueba'; const t = D.TRACKS.find(x => x.id === params.get('auto')) || D.TRACKS[0]; S.char = params.get('char') || 'kiara'; startRace(t); return; }
+  if (params.has('auto')) { if (!S.name) S.name = 'Prueba'; app.tt = params.has('tt'); const t = D.TRACKS.find(x => x.id === params.get('auto')) || D.TRACKS[0]; S.char = params.get('char') || 'kiara'; startRace(t); return; }
   showBoot();
 }
 // miniaturas para el mapa (se generan con un script al compilar)

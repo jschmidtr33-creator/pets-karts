@@ -59,6 +59,8 @@ export const ACHIEVEMENTS = [
   { id: 'allK', text: 'Garaje lleno', desc: 'Ten todos los carros', pay: 1000, ok: () => KARTS.every(kartUnlocked) },
   { id: 'max', text: 'A fondo', desc: 'Lleva una mejora al nivel máximo', pay: 200, ok: () => Object.values(save.kartUps).some(u => Object.values(u).some(v => v >= 5)) },
   { id: 'style', text: 'Con estilo', desc: 'Compra una pintura, rines o estela', pay: 60, ok: () => { const o = save.custom?.owned; return !!o && (o.paint.length + o.rim.length + o.trail.length) >= 1; } },
+  { id: 'tt', text: 'Contra el reloj', desc: 'Marca un récord en Contrarreloj', pay: 60, ok: () => Object.keys(save.records || {}).length >= 1 },
+  { id: 'ttAll', text: 'Dueño del cronómetro', desc: 'Marca récord en todas las pistas', pay: 800, ok: () => TRACKS.every(t => (save.records || {})[t.id]) },
   { id: 'streak7', text: 'Fiel a la pista', desc: 'Entra 7 días seguidos', pay: 500, ok: () => (save.streak?.n || 0) >= 7 }
 ];
 

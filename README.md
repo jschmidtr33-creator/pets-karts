@@ -78,3 +78,6 @@ src/main.js   menús, HUD, controles y flujo del juego
 
 ## Personalización
 - En el Garaje, pestañas Pintura (14), Rines (7) y Estela de turbo (7), compradas con monedas y con vista previa antes de comprar.
+
+## Contrarreloj
+- Corres solo con 3 Nitros. Tu mejor carrera por pista se graba como fantasma (translúcido, también en el minimapa) y se guarda en tu perfil. Récord nuevo: +40 monedas.
