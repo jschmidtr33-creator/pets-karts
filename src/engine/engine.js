@@ -38,7 +38,7 @@ export const glow = (r, g, b) => new THREE.MeshBasicMaterial({ color: new THREE.
 
 // ---------- renderer ----------
 export function makeRenderer(w, h, opts = {}) {
-  const r = new THREE.WebGLRenderer({ antialias: false, preserveDrawingBuffer: true, alpha: !!opts.alpha });
+  const r = new THREE.WebGLRenderer({ antialias: !!opts.antialias, preserveDrawingBuffer: true, alpha: !!opts.alpha });
   r.setPixelRatio(1); r.setSize(w, h);
   r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = opts.exposure ?? 0.95;
   r.outputColorSpace = THREE.SRGBColorSpace;

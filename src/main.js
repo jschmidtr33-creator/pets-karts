@@ -49,12 +49,15 @@ function makeComposer() {
 }
 makeComposer();
 function setQuality(q) { quality = q; applyPR(); }
-function draw(scene, cam) { cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); bloomPass.enabled = quality === 'alta'; renderPass.scene = scene; renderPass.camera = cam; composer.render(); }
-function applyPR() { renderer.setPixelRatio(pixelRatio()); renderer.setSize(innerWidth, innerHeight); composer.setPixelRatio(pixelRatio()); composer.setSize(innerWidth, innerHeight); }
-addEventListener('resize', () => applyPR());
+function draw(scene, cam) { syncSize(); cam.aspect = lastW / lastH; cam.updateProjectionMatrix(); bloomPass.enabled = quality === 'alta'; renderPass.scene = scene; renderPass.camera = cam; composer.render(); }
+function applyPR() { syncSize(true); }
+let lastW = 0, lastH = 0;
+const viewSize = () => { const vv = window.visualViewport; return [Math.round(vv ? vv.width : innerWidth), Math.round(vv ? vv.height : innerHeight)]; };
+function syncSize(force) { const [w, h] = viewSize(); if (!force && w === lastW && h === lastH) return; lastW = w; lastH = h; renderer.setPixelRatio(pixelRatio()); renderer.setSize(w, h); composer.setPixelRatio(pixelRatio()); composer.setSize(w, h); }
+addEventListener('resize', () => syncSize()); addEventListener('orientationchange', () => { setTimeout(() => syncSize(true), 250); setTimeout(() => syncSize(true), 800); }); window.visualViewport?.addEventListener('resize', () => syncSize());
 
 // ---------- miniaturas 3D para la interfaz ----------
-const snapR = makeRenderer(256, 256, { alpha: true, exposure: 1.0 }); snapR.shadowMap.enabled = false; const snapEnv = studioEnv(snapR);
+const snapR = makeRenderer(360, 360, { alpha: true, exposure: 1.0, antialias: true }); snapR.shadowMap.enabled = false; const snapEnv = studioEnv(snapR);
 const cache = {};
 function snap(key, build, camPos, look, fov = 30) {
   if (cache[key]) return cache[key];
