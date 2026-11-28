@@ -70,22 +70,24 @@ function numberTex(n, bg) {
     g.fillStyle = '#141018'; g.font = '800 150px "Barlow Condensed", Arial Narrow, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(n), 128, 140);
   });
 }
-function wheel(r, w, hub) {
+function wheel(r, w, hub, rimM = M.chrome) {
   const g = new THREE.Group();
   const tire = new THREE.Mesh(new THREE.CylinderGeometry(r, r, w, 24, 1), M.rubber); tire.rotation.z = Math.PI / 2; g.add(tire);
   const tread = new THREE.Mesh(new THREE.TorusGeometry(r - 0.02, 0.06, 6, 24), M.rubber);
   for (const s of [-1, 1]) { const t = tread.clone(); t.rotation.y = Math.PI / 2; t.position.x = s * w * 0.42; g.add(t); }
   for (const s of [-1, 1]) {
-    const rim = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.62, r * 0.62, 0.06, 20), M.chrome); rim.rotation.z = Math.PI / 2; rim.position.x = s * (w / 2 + 0.005); g.add(rim);
+    const rim = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.62, r * 0.62, 0.06, 20), rimM); rim.rotation.z = Math.PI / 2; rim.position.x = s * (w / 2 + 0.005); g.add(rim);
     const cap = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.28, r * 0.32, 0.1, 16), hub); cap.rotation.z = Math.PI / 2; cap.position.x = s * (w / 2 + 0.05); g.add(cap);
-    for (let k = 0; k < 5; k++) { const sp = new THREE.Mesh(new THREE.BoxGeometry(0.04, r * 0.95, 0.09), M.chrome); sp.position.x = s * (w / 2 + 0.03); sp.rotation.x = k * Math.PI / 5; g.add(sp); }
+    for (let k = 0; k < 5; k++) { const sp = new THREE.Mesh(new THREE.BoxGeometry(0.04, r * 0.95, 0.09), rimM); sp.position.x = s * (w / 2 + 0.03); sp.rotation.x = k * Math.PI / 5; g.add(sp); }
   }
   return g;
 }
 export function makeKart(id, opts = {}) {
-  const c = CHARS[id]; const [bodyHex, accHex] = c.kart;
-  const paint = phys({ color: bodyHex, metalness: 0.35, roughness: 0.28, clearcoat: 1, clearcoatRoughness: 0.04 });
-  const acc = phys({ color: accHex, metalness: 0.3, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.05 });
+  const c = CHARS[id]; const pt = opts.paint; const [bodyHex, accHex] = pt ? [pt.body, pt.acc] : c.kart;
+  const fin = (hex) => pt?.finish === 'metal' ? std({ color: hex, metalness: 0.9, roughness: 0.18 }) : pt?.finish === 'mate' ? std({ color: hex, metalness: 0.1, roughness: 0.75 }) : phys({ color: hex, metalness: 0.35, roughness: 0.28, clearcoat: 1, clearcoatRoughness: 0.04 });
+  const paint = fin(bodyHex);
+  const acc = pt?.neon ? glow(...pt.neon) : fin(accHex);
+  const rimO = opts.rim; const rimM = !rimO ? M.chrome : rimO.neon ? glow(...rimO.neon) : rimO.metal ? std({ color: rimO.color, metalness: 1, roughness: 0.2 }) : phys({ color: rimO.color, roughness: 0.3, clearcoat: 1 });
   const k = new THREE.Group(); const chassis = new THREE.Group(); k.add(chassis);
   const add = (geo, mat, p, rot) => { const m = new THREE.Mesh(geo, mat); m.position.set(...p); if (rot) m.rotation.set(...rot); chassis.add(m); return m; };
   add(new RoundedBoxGeometry(1.9, 0.42, 3.1, 3, 0.19), paint, [0, 0.52, 0]);
@@ -111,8 +113,8 @@ export function makeKart(id, opts = {}) {
   const hub = phys({ color: accHex, metalness: 0.5, roughness: 0.25, clearcoat: 1 });
   const wr = [];
   for (const s of [-1, 1]) {
-    const rw = wheel(0.56, 0.56, hub); rw.position.set(s * 1.28, 0.56, -1.15); k.add(rw);
-    const fw = wheel(0.45, 0.42, hub); fw.position.set(s * 1.12, 0.45, 1.3); fw.rotation.y = opts.steer || 0; k.add(fw); wr.push(rw);
+    const rw = wheel(0.56, 0.56, hub, rimM); rw.position.set(s * 1.28, 0.56, -1.15); k.add(rw);
+    const fw = wheel(0.45, 0.42, hub, rimM); fw.position.set(s * 1.12, 0.45, 1.3); fw.rotation.y = opts.steer || 0; k.add(fw); wr.push(rw);
   }
   const allW = []; k.children.forEach(o => { if (o !== chassis) allW.push(o); });
   const body = opts.body || 'classic';

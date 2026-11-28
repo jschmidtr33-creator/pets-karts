@@ -58,6 +58,7 @@ export const ACHIEVEMENTS = [
   { id: 'buyK', text: 'Carro nuevo', desc: 'Compra tu primer carro', pay: 80, ok: () => save.ownedKarts.length >= 2 },
   { id: 'allK', text: 'Garaje lleno', desc: 'Ten todos los carros', pay: 1000, ok: () => KARTS.every(kartUnlocked) },
   { id: 'max', text: 'A fondo', desc: 'Lleva una mejora al nivel máximo', pay: 200, ok: () => Object.values(save.kartUps).some(u => Object.values(u).some(v => v >= 5)) },
+  { id: 'style', text: 'Con estilo', desc: 'Compra una pintura, rines o estela', pay: 60, ok: () => { const o = save.custom?.owned; return !!o && (o.paint.length + o.rim.length + o.trail.length) >= 1; } },
   { id: 'streak7', text: 'Fiel a la pista', desc: 'Entra 7 días seguidos', pay: 500, ok: () => (save.streak?.n || 0) >= 7 }
 ];
 

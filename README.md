@@ -75,3 +75,6 @@ src/main.js   menús, HUD, controles y flujo del juego
 - 3 retos diarios (cambian a medianoche) y 3 semanales (cambian cada lunes), con monedas al cobrarlos.
 - 21 logros permanentes con premio en monedas.
 - Premio diario por entrar, que crece con la racha de días seguidos (50 → 300 al día 7).
+
+## Personalización
+- En el Garaje, pestañas Pintura (14), Rines (7) y Estela de turbo (7), compradas con monedas y con vista previa antes de comprar.

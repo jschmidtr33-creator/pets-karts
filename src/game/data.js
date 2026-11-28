@@ -28,6 +28,50 @@ export const UPGRADES = [
   { id: 'derrape', name: 'Derrape', col: '#3ad6ff', desc: 'Carga del mini-turbo' },
   { id: 'peso', name: 'Peso', col: '#b388ff', desc: 'Resistencia a choques' }
 ];
+// ---------- personalización (se compra con monedas) ----------
+export const PAINTS = [
+  { id: 'orig', name: 'Original', price: 0 },
+  { id: 'rojo', name: 'Rojo Fuego', body: 0xd7261e, acc: 0x15181f, finish: 'brillo', price: 60 },
+  { id: 'azul', name: 'Azul Eléctrico', body: 0x1f5bd6, acc: 0xf4f6fb, finish: 'brillo', price: 60 },
+  { id: 'lima', name: 'Verde Lima', body: 0x7bd320, acc: 0x15181f, finish: 'brillo', price: 60 },
+  { id: 'chicle', name: 'Rosa Chicle', body: 0xff5fa8, acc: 0xffffff, finish: 'brillo', price: 60 },
+  { id: 'naranja', name: 'Naranja Racing', body: 0xff7a1a, acc: 0x1b1d24, finish: 'brillo', price: 60 },
+  { id: 'mate', name: 'Negro Mate', body: 0x1c1d22, acc: 0xff3b30, finish: 'mate', price: 100 },
+  { id: 'perla', name: 'Blanco Perla', body: 0xf4f2ee, acc: 0x8a93a6, finish: 'brillo', price: 100 },
+  { id: 'militar', name: 'Verde Militar', body: 0x4b5a32, acc: 0xc9b07a, finish: 'mate', price: 100 },
+  { id: 'galaxia', name: 'Morado Galaxia', body: 0x5a2aa8, acc: 0x19d3c5, finish: 'metal', price: 200 },
+  { id: 'cromo', name: 'Cromo', body: 0xe3e6ee, acc: 0x1f5bd6, finish: 'metal', price: 250 },
+  { id: 'oro', name: 'Oro Puro', body: 0xffc94a, acc: 0x2a1a00, finish: 'metal', price: 300 },
+  { id: 'neoncian', name: 'Neón Cian', body: 0x10141c, acc: 0x00e5ff, neon: [0.15, 1.5, 1.9], finish: 'brillo', price: 300 },
+  { id: 'neonrosa', name: 'Neón Rosa', body: 0x10141c, acc: 0xff3fa4, neon: [1.9, 0.2, 1.1], finish: 'brillo', price: 300 }
+];
+export const RIMS = [
+  { id: 'cromo', name: 'Cromo', price: 0 },
+  { id: 'negra', name: 'Negras', color: 0x15181f, price: 50 },
+  { id: 'roja', name: 'Rojas', color: 0xd7261e, price: 80 },
+  { id: 'blanca', name: 'Blancas', color: 0xf4f6fb, price: 80 },
+  { id: 'dorada', name: 'Doradas', color: 0xffc94a, metal: true, price: 150 },
+  { id: 'neonazul', name: 'Neón Azul', neon: [0.2, 1, 2.2], price: 200 },
+  { id: 'neonverde', name: 'Neón Verde', neon: [0.4, 2.2, 0.4], price: 200 }
+];
+export const TRAILS = [
+  { id: 'fuego', name: 'Fuego', col: [6, 2.2, 0.4], price: 0 },
+  { id: 'hielo', name: 'Hielo', col: [1.2, 3.2, 6], price: 120 },
+  { id: 'veneno', name: 'Veneno', col: [1.2, 6, 0.8], price: 120 },
+  { id: 'plasma', name: 'Plasma', col: [3.6, 0.8, 6], price: 150 },
+  { id: 'chicle', name: 'Chicle', col: [6, 1, 3.4], price: 150 },
+  { id: 'oro', name: 'Oro', col: [6, 4.4, 0.8], price: 200 },
+  { id: 'arcoiris', name: 'Arcoíris', rainbow: true, price: 400 }
+];
+const CUSTOM_LIST = { paint: PAINTS, rim: RIMS, trail: TRAILS };
+const CUSTOM_DEF = { paint: 'orig', rim: 'cromo', trail: 'fuego' };
+const cust = () => (save.custom ||= { owned: { paint: [], rim: [], trail: [] }, paint: 'orig', rim: 'cromo', trail: 'fuego' });
+export const customOwned = (kind, id) => CUSTOM_LIST[kind].find(x => x.id === id)?.price === 0 || cust().owned[kind].includes(id);
+export const customSel = (kind) => CUSTOM_LIST[kind].find(x => x.id === cust()[kind]) || CUSTOM_LIST[kind].find(x => x.id === CUSTOM_DEF[kind]);
+export function buyCustom(kind, id) { const it = CUSTOM_LIST[kind].find(x => x.id === id); if (!it || customOwned(kind, id) || save.paws < it.price) return false; save.paws -= it.price; cust().owned[kind].push(id); cust()[kind] = id; persist(); return true; }
+export function equipCustom(kind, id) { if (!customOwned(kind, id)) return false; cust()[kind] = id; persist(); return true; }
+// lo que recibe makeKart para el carro del jugador
+export const kartLook = () => { const p = customSel('paint'), r = customSel('rim'); return { paint: p.body != null ? p : null, rim: r.color != null || r.neon ? r : null }; };
 export const upgradeCost = (lvl) => 40 + lvl * 40;
 
 // Pistas: puntos de control (x, z) del circuito y tema visual/musical

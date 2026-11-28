@@ -77,7 +77,8 @@ class TrackData {
 }
 
 export class Race {
-  constructor({ renderer, scene, track, playerChar, playerKart, upgrades, quality = 'alta', rivals }) {
+  constructor({ renderer, scene, track, playerChar, playerKart, upgrades, quality = 'alta', rivals, look = {}, trail = null }) {
+    this.look = look; this.trail = trail;
     this.renderer = renderer; this.scene = scene; this.trackDef = track; this.time = 0; this.state = 'intro'; this.countdown = 4.2; this.paused = false;
     const curve2 = new THREE.CatmullRomCurve3(track.pts.map(([x, z]) => new V3(x * 1.6, 0, z * 1.6)), true, 'centripetal');
     this.world = buildWorld(scene, renderer, { theme: track.theme, curve: curve2, ramps: track.ramps || [], gaps: track.gaps || [], treeCount: quality === 'baja' ? 380 : 700, grass: quality === 'baja' ? 5000 : 10000, shadowSize: quality === 'baja' ? 1024 : 2048, banners: [0.18, 0.38, 0.6, 0.8], ads: [0.045, 0.11, 0.2, 0.3, 0.42, 0.52, 0.66, 0.75, 0.88, 0.955] });
@@ -105,7 +106,7 @@ export class Race {
   }
 
   _makeKart(id, body, isPlayer, stats) {
-    const mesh = bakeKart(makeKart(id, { body })); mesh.rotation.order = 'YXZ'; this.scene.add(mesh);
+    const mesh = bakeKart(makeKart(id, { body, ...(isPlayer ? this.look : {}) })); mesh.rotation.order = 'YXZ'; this.scene.add(mesh);
     const fl = []; for (const s of [-1, 1]) { const f = IT.flame(1.3); f.rotation.x = -Math.PI / 2 - 0.35; f.position.set(s * 0.38, 1.25 + (body === 'buggy' ? 0.35 : 0), -2.25); f.visible = false; mesh.add(f); fl.push(f); }
     const shield = IT.bubbleShield(2.7); shield.position.y = 1.7; shield.visible = false; mesh.add(shield);
     const front = mesh.userData.front; const shadow = blobShadow(); this.scene.add(shadow);
@@ -370,8 +371,11 @@ export class Race {
       }
       // turbo: llamarada brillante, brasas y estela de humo
       if (k.boost > 0) { const ex = k.pos.clone().addScaledVector(tmpV, -2.5).setY(1.3 + k.y);
-        this.glowS.emit(ex, new V3(0, 0, 0), 0.05, new C(6, 2.2, 0.4), 3.2 + Math.random());
-        this.glowS.emit(ex, tmpV.clone().multiplyScalar(-10).add(new V3((rnd() - 0.5) * 3, rnd() * 2, (rnd() - 0.5) * 3)), 0.3, new C(5, 1.6 + rnd(), 0.3), 0.5, { grow: 0.1 });
+        let c1 = new C(6, 2.2, 0.4), c2 = new C(5, 1.6 + rnd(), 0.3); const tr = k.isPlayer && this.trail;
+        if (tr) { if (tr.rainbow) { c1 = new C().setHSL((this.time * 0.8) % 1, 1, 0.5).multiplyScalar(5); c2 = new C().setHSL((this.time * 0.8 + 0.15 + rnd() * 0.2) % 1, 1, 0.5).multiplyScalar(4.5); } else { c1 = new C(...tr.col); c2 = new C(...tr.col).multiplyScalar(0.8 + rnd() * 0.3); } }
+        this.glowS.emit(ex, new V3(0, 0, 0), 0.05, c1, 3.2 + Math.random());
+        this.glowS.emit(ex, tmpV.clone().multiplyScalar(-10).add(new V3((rnd() - 0.5) * 3, rnd() * 2, (rnd() - 0.5) * 3)), 0.3, c2, 0.5, { grow: 0.1 });
+        if (tr) for (let i = 0; i < 2; i++) this.glowS.emit(ex.clone().add(new V3((rnd() - 0.5) * 1.5, rnd() - 0.3, (rnd() - 0.5) * 1.5)), tmpV.clone().multiplyScalar(-4), 0.7, c2, 0.4);
         if (rnd() < 0.5) this.smoke.emit(ex, tmpV.clone().multiplyScalar(-3).add(new V3(0, 1.5, 0)), 0.9, new C(0.55, 0.55, 0.6), 1.2, { grow: 3.5, alpha: 0.3, drag: 1 }); }
       // tierra/nieve/arena fuera de pista y polvo suave a alta velocidad
       if (k.offroad && spd > 8) { const col = th.snow ? new C(0.97, 0.98, 1) : th.ocean ? new C(0.9, 0.8, 0.55) : th.lava ? new C(0.35, 0.22, 0.18) : new C(0.55, 0.45, 0.3); for (const s of [-1, 1]) this.smoke.emit(wheel(s), new V3((rnd() - 0.5) * 3, 2 + rnd() * 2.5, (rnd() - 0.5) * 3).addScaledVector(tmpV, -3), 0.7, col, 0.8, { grow: 2.6, alpha: 0.65, grav: 3 }); }
