@@ -4,7 +4,7 @@ export { CHARS };
 
 export const CHAR_ORDER = ['kiara', 'michi', 'volt', 'nova', 'bao', 'zorg', 'ronin', 'tibu', 'draco', 'catrina', 'yeti', 'tito', 'bruno', 'octavia', 'fenix', 'lumi'];
 // Precio en monedas de cada piloto (0 = gratis desde el inicio)
-export const CHAR_PRICE = { kiara: 0, michi: 0, volt: 0, nova: 0, bao: 0, zorg: 600, ronin: 900, tibu: 1200, draco: 1500, catrina: 2000, yeti: 2500, tito: 3500, bruno: 4500, octavia: 5500, fenix: 7000, lumi: 9000 };
+export const CHAR_PRICE = { kiara: 0, michi: 0, volt: 0, nova: 0, bao: 0, zorg: 150, ronin: 200, tibu: 300, draco: 400, catrina: 500, yeti: 600, tito: 800, bruno: 1000, octavia: 1200, fenix: 1500, lumi: 1800 };
 // Pilotos que se desbloquean ganando copas
 export const CHAR_UNLOCK = { catrina: { cup: 'hueso', text: 'Gana la Copa Nitro' }, yeti: { cup: 'estambre', text: 'Gana la Copa Rayo' } };
 
@@ -19,7 +19,7 @@ export const KARTS = [
   { id: 'monstruo', name: 'Monstruo', desc: 'Llantas gigantes: aplasta todo y no le importa la tierra', mod: { vel: 0.6, acc: 0.5, man: 0, peso: 1.6, off: 0.5 }, unlock: null }
 ];
 // Precio en monedas de cada carro
-export const KART_PRICE = { classic: 0, buggy: 800, burbuja: 1200, bolido: 1800, lowrider: 2400, cohete: 6000, monstruo: 8000 };
+export const KART_PRICE = { classic: 0, buggy: 200, burbuja: 300, bolido: 450, lowrider: 600, cohete: 1300, monstruo: 1600 };
 
 export const UPGRADES = [
   { id: 'motor', name: 'Motor', col: '#ff4f9a', desc: 'Velocidad máxima' },
@@ -28,7 +28,7 @@ export const UPGRADES = [
   { id: 'derrape', name: 'Derrape', col: '#3ad6ff', desc: 'Carga del mini-turbo' },
   { id: 'peso', name: 'Peso', col: '#b388ff', desc: 'Resistencia a choques' }
 ];
-export const upgradeCost = (lvl) => 100 + lvl * 100;
+export const upgradeCost = (lvl) => 40 + lvl * 40;
 
 // Pistas: puntos de control (x, z) del circuito y tema visual/musical
 export const TRACKS = [
