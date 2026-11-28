@@ -64,3 +64,9 @@ src/main.js   menús, HUD, controles y flujo del juego
 - **Fantasma**: invisible e intocable, roba el premio de un rival. **Bomba**: se lanza en arco y explota.
 - **Triple Misil**: tres misiles teledirigidos. **Pegamento**, **Barril explosivo** y **Tornado**: trampas nuevas.
 - Más rampas turbo (5 por pista, también en las espaciales), 7 filas de cajas de premio, y conos y cajas en la pista que salen volando (las cajas a veces dan un Nitro).
+
+## Monedas, tienda y perfiles
+- Al entrar se pide el nombre: cada nombre es un perfil con su progreso guardado (monedas, carros, pilotos, mejoras y estrellas). Al volver, se escribe el mismo nombre o se toca en "Continúa como".
+- Monedas por carrera: cada moneda recogida vale 10, más un premio según el puesto (150 al 1º).
+- Garaje y tienda: comprar carros (incluye Cohete y Monstruo) y mejorar cada carro por separado (Motor, Llantas, Turbo, Derrape, Peso).
+- Pilotos de pago, incluidos 5 premium originales: Tito, Bruno, Octavia, Fénix y Lumi.

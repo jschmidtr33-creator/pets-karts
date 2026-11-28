@@ -2,7 +2,9 @@
 import { CHARS } from '../engine/pets.js';
 export { CHARS };
 
-export const CHAR_ORDER = ['kiara', 'michi', 'volt', 'zorg', 'nova', 'draco', 'ronin', 'tibu', 'bao', 'catrina', 'yeti'];
+export const CHAR_ORDER = ['kiara', 'michi', 'volt', 'nova', 'bao', 'zorg', 'ronin', 'tibu', 'draco', 'catrina', 'yeti', 'tito', 'bruno', 'octavia', 'fenix', 'lumi'];
+// Precio en monedas de cada piloto (0 = gratis desde el inicio)
+export const CHAR_PRICE = { kiara: 0, michi: 0, volt: 0, nova: 0, bao: 0, zorg: 600, ronin: 900, tibu: 1200, draco: 1500, catrina: 2000, yeti: 2500, tito: 3500, bruno: 4500, octavia: 5500, fenix: 7000, lumi: 9000 };
 // Pilotos que se desbloquean ganando copas
 export const CHAR_UNLOCK = { catrina: { cup: 'hueso', text: 'Gana la Copa Nitro' }, yeti: { cup: 'estambre', text: 'Gana la Copa Rayo' } };
 
@@ -12,8 +14,12 @@ export const KARTS = [
   { id: 'buggy', name: 'Buggy Garra', desc: 'Llantas todo terreno, ideal para tierra y nieve', mod: { vel: -0.3, acc: 0.4, man: 0, peso: 0.5, off: 0.35 }, unlock: { cup: 'croqueta', text: 'Gana la Copa Turbo' } },
   { id: 'bolido', name: 'Bólido', desc: 'Velocidad máxima altísima, cuesta arrancar', mod: { vel: 0.8, acc: -0.6, man: -0.2, peso: 0.2, off: -0.1 }, unlock: { cup: 'hueso', text: 'Gana la Copa Nitro' } },
   { id: 'burbuja', name: 'Burbuja', desc: 'Acelera y gira como un rayo', mod: { vel: -0.2, acc: 0.7, man: 0.7, peso: -0.4, off: 0 }, unlock: { stars: 18, text: '18 estrellas' } },
-  { id: 'lowrider', name: 'Lowrider', desc: 'Pesado y estable, empuja a todos', mod: { vel: 0.4, acc: -0.2, man: -0.3, peso: 1.2, off: 0 }, unlock: { cup: 'estambre', text: 'Gana la Copa Rayo' } }
+  { id: 'lowrider', name: 'Lowrider', desc: 'Pesado y estable, empuja a todos', mod: { vel: 0.4, acc: -0.2, man: -0.3, peso: 1.2, off: 0 }, unlock: { cup: 'estambre', text: 'Gana la Copa Rayo' } },
+  { id: 'cohete', name: 'Cohete', desc: 'Motor a reacción: la velocidad más alta del juego', mod: { vel: 1.2, acc: 0.1, man: 0.1, peso: 0.3, off: 0 }, unlock: null },
+  { id: 'monstruo', name: 'Monstruo', desc: 'Llantas gigantes: aplasta todo y no le importa la tierra', mod: { vel: 0.6, acc: 0.5, man: 0, peso: 1.6, off: 0.5 }, unlock: null }
 ];
+// Precio en monedas de cada carro
+export const KART_PRICE = { classic: 0, buggy: 800, burbuja: 1200, bolido: 1800, lowrider: 2400, cohete: 6000, monstruo: 8000 };
 
 export const UPGRADES = [
   { id: 'motor', name: 'Motor', col: '#ff4f9a', desc: 'Velocidad máxima' },
@@ -22,7 +28,7 @@ export const UPGRADES = [
   { id: 'derrape', name: 'Derrape', col: '#3ad6ff', desc: 'Carga del mini-turbo' },
   { id: 'peso', name: 'Peso', col: '#b388ff', desc: 'Resistencia a choques' }
 ];
-export const upgradeCost = (lvl) => 150 + lvl * 150;
+export const upgradeCost = (lvl) => 100 + lvl * 100;
 
 // Pistas: puntos de control (x, z) del circuito y tema visual/musical
 export const TRACKS = [
@@ -53,22 +59,44 @@ export const CUPS = [
 export const MAX_STARS = TRACKS.length * 3;
 export const POINTS = [10, 8, 6, 5, 4, 3, 2, 1];
 export const starsFor = (pos) => (pos === 1 ? 3 : pos <= 3 ? 2 : pos <= 5 ? 1 : 0);
-export const pawsFor = (pos, coins) => coins * 10 + [120, 90, 70, 50, 35, 25, 15, 10][pos - 1];
+// monedas que ganas: cada moneda recogida vale 10, más un premio por el puesto
+export const pawsFor = (pos, coins) => coins * 10 + [150, 110, 80, 60, 45, 35, 25, 20][pos - 1];
 
-// ---------- progreso guardado ----------
-const KEY = 'racekarts.save.v1';
-const fresh = () => ({ stars: {}, cupsWon: {}, paws: 0, upgrades: { motor: 0, llantas: 0, turbo: 0, derrape: 0, peso: 0 }, kart: 'classic', char: 'kiara', settings: { music: 0.6, sfx: 0.8, quality: 'alta' }, seenNew: {} });
-export const save = (() => { try { const s = { ...fresh(), ...JSON.parse(localStorage.getItem(KEY) || '{}') }; if (!CHARS[s.char]) s.char = 'kiara'; return s; } catch { return fresh(); } })();
-export function persist() { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { /* sin almacenamiento */ } }
+// ---------- progreso guardado (un perfil por nombre de jugador) ----------
+const OLD_KEY = 'racekarts.save.v1', PKEY = 'racekarts.profiles.v1', LAST = 'racekarts.last';
+const ZERO_UP = () => ({ motor: 0, llantas: 0, turbo: 0, derrape: 0, peso: 0 });
+const fresh = () => ({ name: '', stars: {}, cupsWon: {}, paws: 0, kartUps: {}, ownedChars: [], ownedKarts: ['classic'], kart: 'classic', char: 'kiara', settings: { music: 0.6, sfx: 0.8, quality: 'alta' }, seenNew: {} });
+function readProfiles() { try { return JSON.parse(localStorage.getItem(PKEY) || '{}'); } catch { return {}; } }
+function fix(s) {
+  s = { ...fresh(), ...s };
+  if (s.upgrades) { s.kartUps[s.kart || 'classic'] = { ...ZERO_UP(), ...s.upgrades }; delete s.upgrades; } // saves viejos: mejoras globales → carro actual
+  if (!CHARS[s.char]) s.char = 'kiara'; if (!KARTS.find(k => k.id === s.kart)) s.kart = 'classic';
+  return s;
+}
+export const save = (() => { const ps = readProfiles(); const last = localStorage.getItem(LAST); if (last && ps[last]) return fix(ps[last]); try { const old = localStorage.getItem(OLD_KEY); if (old) return fix(JSON.parse(old)); } catch { /* nada */ } return fresh(); })();
+export const profileNames = () => Object.keys(readProfiles());
+export const hasProfile = () => !!save.name && !!readProfiles()[save.name];
+export function loadProfile(name) {
+  name = name.trim().slice(0, 16); const ps = readProfiles(); const key = Object.keys(ps).find(k => k.toLowerCase() === name.toLowerCase());
+  let data; if (key) { data = fix(ps[key]); name = key; } else if (!Object.keys(ps).length && (save.paws || Object.keys(save.stars).length)) data = fix(save); else data = fresh();
+  for (const k of Object.keys(save)) delete save[k]; Object.assign(save, data, { name }); persist(); try { localStorage.setItem(LAST, name); } catch { /* sin almacenamiento */ }
+  return !!key;
+}
+export function persist() { if (!save.name) return; try { const ps = readProfiles(); ps[save.name] = save; localStorage.setItem(PKEY, JSON.stringify(ps)); localStorage.setItem(LAST, save.name); } catch { /* sin almacenamiento */ } }
+export function deleteProfile() { try { const ps = readProfiles(); delete ps[save.name]; localStorage.setItem(PKEY, JSON.stringify(ps)); localStorage.removeItem(LAST); localStorage.removeItem(OLD_KEY); } catch { /* nada */ } }
 export const totalStars = () => Object.values(save.stars).reduce((a, b) => a + b, 0);
 export const cupUnlocked = (cup) => totalStars() >= CUPS.find(c => c.id === cup).stars;
 export const trackUnlocked = (t) => cupUnlocked(t.cup);
-export function isUnlocked(u) { if (!u) return true; if (u.cup) return !!save.cupsWon[u.cup]; if (u.stars) return totalStars() >= u.stars; return true; }
-export const charUnlocked = (id) => isUnlocked(CHAR_UNLOCK[id]);
-export const kartUnlocked = (k) => isUnlocked(k.unlock);
+export function isUnlocked(u) { if (!u) return false; if (u.cup) return !!save.cupsWon[u.cup]; if (u.stars) return totalStars() >= u.stars; return false; }
+// un piloto o carro es tuyo si es gratis, si lo compraste, o si lo ganaste en una copa
+export const charUnlocked = (id) => CHAR_PRICE[id] === 0 || save.ownedChars.includes(id) || isUnlocked(CHAR_UNLOCK[id]);
+export const kartUnlocked = (k) => KART_PRICE[k.id] === 0 || save.ownedKarts.includes(k.id) || isUnlocked(k.unlock);
+export function buyChar(id) { const c = CHAR_PRICE[id]; if (charUnlocked(id) || save.paws < c) return false; save.paws -= c; save.ownedChars.push(id); persist(); return true; }
+export function buyKart(id) { const c = KART_PRICE[id]; const k = KARTS.find(x => x.id === id); if (kartUnlocked(k) || save.paws < c) return false; save.paws -= c; save.ownedKarts.push(id); persist(); return true; }
+export const upgradesFor = (kartId) => (save.kartUps[kartId] ||= ZERO_UP());
 
 // Estadísticas finales (escala 1–5 aprox) de piloto + kart + mejoras
-export function finalStats(charId, kartId, upgrades = save.upgrades) {
+export function finalStats(charId, kartId, upgrades = upgradesFor(kartId)) {
   const c = CHARS[charId].st; const m = KARTS.find(k => k.id === kartId).mod;
   return { vel: c[0] + m.vel + upgrades.motor * 0.18, acc: c[1] + m.acc + upgrades.llantas * 0.12, man: c[2] + m.man, peso: c[3] + m.peso + upgrades.peso * 0.2, off: m.off + upgrades.llantas * 0.05, turbo: 1 + upgrades.turbo * 0.08, derrape: 1 + upgrades.derrape * 0.1 };
 }

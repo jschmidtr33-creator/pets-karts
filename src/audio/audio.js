@@ -201,4 +201,4 @@ export class GameAudio {
   stopEngine() { const e = this.engine; if (!e) return; const t = this.ctx.currentTime; e.g.gain.setTargetAtTime(0, t, 0.05); e.ng.gain.setTargetAtTime(0, t, 0.05); setTimeout(() => { try { e.o1.stop(); e.o2.stop(); e.ns.stop(); } catch { /* ya detenido */ } }, 300); this.engine = null; }
 }
 export const audio = new GameAudio();
-export const SPECIES_VOICE = { kiara: ['dog', 0.72], michi: ['cat', 1], volt: ['robot', 1], zorg: ['alien', 1], nova: ['robot', 1.4], draco: ['growl', 0.8], ronin: ['growl', 1.3], tibu: ['growl', 0.7], bao: ['growl', 1.1], catrina: ['alien', 0.7], yeti: ['growl', 0.55] };
+export const SPECIES_VOICE = { kiara: ['dog', 0.72], michi: ['cat', 1], volt: ['robot', 1], zorg: ['alien', 1], nova: ['robot', 1.4], draco: ['growl', 0.8], ronin: ['growl', 1.3], tibu: ['growl', 0.7], bao: ['growl', 1.1], catrina: ['alien', 0.7], yeti: ['growl', 0.55], tito: ['growl', 0.6], bruno: ['growl', 0.5], octavia: ['alien', 1.2], fenix: ['growl', 1.5], lumi: ['cat', 1.4] };

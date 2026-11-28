@@ -143,7 +143,7 @@ const app = { mode: 'menu', view: 'boot', race: null, gp: null, menuT: 0 };
 function screen(html, cls = '') { ui.innerHTML = `<div class="scr ${cls}">${html}</div>`; ui.querySelectorAll('[data-sfx]').forEach(b => b.addEventListener('pointerenter', () => audio.sfx('click'))); return ui.firstChild; }
 function on(sel, fn) { ui.querySelectorAll(sel).forEach(el => el.addEventListener('click', (e) => { audio.init(); fn(el, e); })); }
 function toast(text, col = '#ff3b30') { const t = document.createElement('div'); t.className = 'toast dark'; t.style.borderColor = col; t.textContent = text; ui.appendChild(t); setTimeout(() => t.remove(), 2600); }
-const chipsHtml = () => `<div class="chips"><div class="chip dark">${star('#ffb81c', 22)}<span>${D.totalStars()}/${D.MAX_STARS}</span></div><div class="chip dark">${paw('#ffc93c', 22)}<span>${S.paws.toLocaleString('es')}</span></div></div>`;
+const chipsHtml = () => `<div class="chips"><div class="chip dark">${star('#ffb81c', 22)}<span>${D.totalStars()}/${D.MAX_STARS}</span></div><div class="chip dark" title="Monedas">${paw('#ffc93c', 22)}<span>${S.paws.toLocaleString('es')}</span></div></div>`;
 function loading(text = 'Cargando pista…') { const d = document.createElement('div'); d.className = 'scr modal'; d.style.background = 'rgba(6,8,12,.88)'; d.innerHTML = `<div style="text-align:center"><div style="animation:pulse 1s infinite">${paw('#ff3b30', 72)}</div><div class="bung" style="font-size:28px;margin-top:10px">${text}</div></div>`; ui.appendChild(d); return d; }
 
 // ---------- música sí/no ----------
@@ -157,15 +157,30 @@ function showBoot() {
   app.view = 'boot';
   screen(`<div class="shade"></div><div class="logo"><div class="row"><div class="paw" style="transform:rotate(-12deg)">${paw('#ff3b30', 90)}</div><div class="bung big w">RACE</div><div class="bung pink w">KARTS</div></div><div class="bung" style="margin-top:10px;font-size:clamp(14px,1.8vw,24px);letter-spacing:6px;text-shadow:0 3px 0 #0b0f17">GRAN PREMIO</div></div>
   <div class="press">${isTouch ? 'TOCA PARA EMPEZAR' : 'PRESIONA CUALQUIER TECLA'}</div>`);
-  const go = () => { removeEventListener('keydown', go); removeEventListener('pointerdown', go); audio.init(); audio.setVolumes(S.settings.music, S.settings.sfx); audio.playMusic('menu'); audio.sfx('select'); showTitle(); };
+  const go = () => { removeEventListener('keydown', go); removeEventListener('pointerdown', go); audio.init(); audio.setVolumes(S.settings.music, S.settings.sfx); audio.playMusic('menu'); audio.sfx('select'); D.hasProfile() ? showTitle() : showName(); };
   setTimeout(() => { addEventListener('keydown', go); addEventListener('pointerdown', go); }, 200);
+}
+function showName() {
+  app.view = 'name'; const names = D.profileNames();
+  screen(`<div class="shade"></div><div class="modal"><div class="dark" style="width:min(460px,92vw);padding:24px 26px;display:flex;flex-direction:column;gap:12px">
+    <div class="bung" style="font-size:32px;color:#ffb81c">¿CÓMO TE LLAMAS?</div>
+    <div style="font-weight:700;font-size:14.5px;color:#c9d2e0">Tu nombre guarda tus monedas, carros, personajes y estrellas. Si sales, al volver escribe el mismo nombre y sigues donde ibas.</div>
+    <input id="nm" maxlength="16" autocomplete="nickname" placeholder="Tu nombre" value="${S.name || ''}" style="font:700 22px Barlow,sans-serif;padding:12px 14px;border-radius:10px;border:2px solid rgba(255,255,255,.3);background:rgba(0,0,0,.35);color:#fff;outline:none">
+    <button class="btn primary" id="go" data-sfx>¡A CORRER!</button>
+    ${names.length ? `<div style="font-weight:800;font-size:13px;color:#aab4c8;margin-top:4px">O CONTINÚA COMO:</div><div style="display:flex;flex-wrap:wrap;gap:8px">${names.map(n => `<button class="btn" data-p="${n.replace(/"/g, '&quot;')}" style="padding:8px 14px;font-size:15px" data-sfx>${n.replace(/</g, '&lt;')}</button>`).join('')}</div>` : ''}
+  </div></div>`);
+  const inp = ui.querySelector('#nm'); setTimeout(() => inp.focus(), 50);
+  const go = (name) => { name = (name || '').trim(); if (!name) { audio.sfx('wrong'); toast('Escribe tu nombre'); inp.focus(); return; } const back = D.loadProfile(name); audio.setVolumes(S.settings.music, S.settings.sfx); audio.sfx('select'); toast(back ? '¡Hola de nuevo, ' + S.name + '!' : '¡Bienvenido, ' + S.name + '!', '#2fbf71'); showTitle(); };
+  on('#go', () => go(inp.value)); inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(inp.value); e.stopPropagation(); });
+  on('[data-p]', (el) => go(el.dataset.p));
 }
 function showTitle() {
   app.view = 'title'; app.mode = 'menu'; audio.playMusic('menu');
   screen(`<div class="shade"></div><div class="logo"><div class="row"><div class="paw" style="transform:rotate(-12deg)">${paw('#ff3b30', 90)}</div><div class="bung big w">RACE</div><div class="bung pink w">KARTS</div></div><div class="bung" style="margin-top:10px;font-size:clamp(14px,1.8vw,24px);letter-spacing:6px;text-shadow:0 3px 0 #0b0f17">GRAN PREMIO</div></div>
   <div class="hrow" style="position:absolute;right:max(14px,env(safe-area-inset-right));top:max(12px,env(safe-area-inset-top));justify-content:flex-end">${musicBtn()}${chipsHtml()}</div>
-  <div class="menu"><button class="btn primary" id="adv" data-sfx>MODO AVENTURA</button><button class="btn" id="free" data-sfx>CARRERA LIBRE</button><button class="btn" id="gar" data-sfx>GARAJE</button><button class="btn" id="opt" data-sfx>OPCIONES</button><button class="btn" id="onl" data-sfx>ONLINE <span class="pill" style="background:#19d3c5;color:#0b0f17;margin-left:6px">PRONTO</span></button></div>`);
-  on('#adv', () => { audio.sfx('select'); showMap(); }); on('#free', () => { audio.sfx('select'); showSelect(() => showTrackPick()); }); on('#gar', () => { audio.sfx('select'); showGarage(); }); on('#opt', () => { audio.sfx('select'); showOptions(); });
+  <div class="chip dark" style="position:absolute;left:max(14px,env(safe-area-inset-left));top:max(12px,env(safe-area-inset-top));gap:10px"><span style="font-weight:800">Hola, <b style="color:#ffb81c">${(S.name || '').replace(/</g, '&lt;')}</b></span><button class="btn" id="who" style="padding:4px 10px;font-size:12px" data-sfx>CAMBIAR</button></div>
+  <div class="menu"><button class="btn primary" id="adv" data-sfx>MODO AVENTURA</button><button class="btn" id="free" data-sfx>CARRERA LIBRE</button><button class="btn" id="gar" data-sfx>GARAJE Y TIENDA</button><button class="btn" id="opt" data-sfx>OPCIONES</button><button class="btn" id="onl" data-sfx>ONLINE <span class="pill" style="background:#19d3c5;color:#0b0f17;margin-left:6px">PRONTO</span></button></div>`);
+  on('#adv', () => { audio.sfx('select'); showMap(); }); on('#free', () => { audio.sfx('select'); showSelect(() => showTrackPick()); }); on('#gar', () => { audio.sfx('select'); showGarage(); }); on('#who', () => { audio.sfx('select'); showName(); }); on('#opt', () => { audio.sfx('select'); showOptions(); });
   on('#onl', () => { audio.sfx('wrong'); toast('El multijugador online llega en la próxima actualización'); });
   ui.querySelector('#adv').focus();
 }
@@ -186,20 +201,22 @@ function showMap() {
   on('[data-cup]', (el) => { audio.sfx('select'); const cup = el.dataset.cup; showSelect(() => startCup(cup)); });
 }
 function showSelect(next) {
-  app.view = 'select'; let sel = D.charUnlocked(S.char) ? S.char : 'kiara'; let body = D.kartUnlocked(D.KARTS.find(k => k.id === S.kart)) ? S.kart : 'classic';
+  app.view = 'select'; let sel = D.charUnlocked(S.char) ? S.char : 'kiara'; let body = D.kartUnlocked(D.KARTS.find(k => k.id === S.kart)) ? S.kart : 'classic'; if (body !== S.kart) S.kart = body;
   if (!studio) studio = buildStudio(); studio.offset = innerWidth > 900 ? [0.22, 0.12] : [0, 0.2]; studio.set(sel, body);
   const render = () => {
-    const c = D.CHARS[sel]; const st = D.finalStats(sel, body); const lab = [['Velocidad', st.vel, '#ff3b30'], ['Aceleración', st.acc, '#ffb81c'], ['Manejo', st.man, '#3ad6ff'], ['Peso', st.peso, '#b388ff']];
+    const c = D.CHARS[sel]; const st = D.finalStats(sel, body); const own = D.charUnlocked(sel); const price = D.CHAR_PRICE[sel]; const okTxt = own ? '¡LISTO!' : `${paw('#fff3c4', 20)} COMPRAR ${price.toLocaleString('es')}`; const lab = [['Velocidad', st.vel, '#ff3b30'], ['Aceleración', st.acc, '#ffb81c'], ['Manejo', st.man, '#3ad6ff'], ['Peso', st.peso, '#b388ff']];
     const statsHtml = lab.map(([n, v, col]) => `<div class="stat"><b>${n}</b><div class="bar"><i style="width:${Math.max(6, Math.min(100, v * 20))}%;background:${col}"></i></div></div>`).join('');
     screen(`<div class="layout"><header><span class="bung outline title" style="color:#ffb81c">ELIGE TU PILOTO</span><div class="hrow">${musicBtn()}${chipsHtml()}</div></header>
-    <main><div class="selmain"><div class="chargrid">${D.CHAR_ORDER.map(id => { const ch = D.CHARS[id]; const open = D.charUnlocked(id); return `<button class="card ${id === sel ? 'sel' : ''} ${open ? '' : 'locked'}" data-c="${id}" style="background:linear-gradient(170deg,${hex(ch.kart[0])} 0%,#0b0f17 105%)" data-sfx><img src="${portrait(id)}" alt=""><div class="cap">${open ? `<div class="bung" style="font-size:14px;line-height:1.1">${ch.name}</div><div style="font-weight:800;font-size:11px;color:#aab4c8">${ch.breed}</div>` : `<div style="font-weight:900;font-size:11px;color:#ffb81c">${D.CHAR_UNLOCK[id].text}</div>`}</div>${open ? '' : `<div class="lockov" style="background:rgba(6,8,12,.45)">${lock(30)}</div>`}</button>`; }).join('')}</div>
+    <main><div class="selmain"><div class="chargrid">${D.CHAR_ORDER.map(id => { const ch = D.CHARS[id]; const open = D.charUnlocked(id); return `<button class="card ${id === sel ? 'sel' : ''} ${open ? '' : 'locked'}" data-c="${id}" style="background:linear-gradient(170deg,${hex(ch.kart[0])} 0%,#0b0f17 105%)" data-sfx><img src="${portrait(id)}" alt=""><div class="cap"><div class="bung" style="font-size:14px;line-height:1.1">${ch.name}</div>${open ? `<div style="font-weight:800;font-size:11px;color:#aab4c8">${ch.breed}</div>` : `<div style="display:flex;align-items:center;justify-content:center;gap:3px;font-weight:900;font-size:12px;color:#ffc93c">${paw('#ffc93c', 13)}${D.CHAR_PRICE[id].toLocaleString('es')}</div>`}</div>${open ? '' : `<div class="lockov" style="background:rgba(6,8,12,.3);align-items:flex-start;padding-top:8px">${lock(22)}</div>`}</button>`; }).join('')}</div>
     <div class="info-desk dark"><div style="display:flex;align-items:center;justify-content:space-between;gap:8px"><span class="bung" style="font-size:34px">${c.name}</span><span class="pill" style="background:#ff3b30">${c.vibe}</span></div>
       <div style="font-weight:900;font-size:16px;color:#e8edf5;margin-bottom:10px">${c.breed} · Kart ${D.KARTS.find(k => k.id === body).name}</div>${statsHtml}
-      <div style="display:flex;gap:10px;margin-top:14px"><button class="btn" data-bk data-sfx>←</button><button class="btn primary" data-ok style="flex:1" data-sfx>¡LISTO!</button></div></div></div></main>
-    <footer><div class="info-mob dark"><img src="${portrait(sel)}" alt="" style="width:52px;height:52px;border-radius:50%;background:${hex(c.kart[0])}"><div style="flex:1;min-width:0"><div class="bung" style="font-size:18px;line-height:1.1">${c.name} <span class="pill" style="background:#ff3b30;font-family:Barlow;font-size:11px;vertical-align:middle">${c.vibe}</span></div><div style="font-weight:800;font-size:12px;color:#e8edf5">${c.breed}</div></div><button class="btn" data-bk style="padding:12px 14px" data-sfx>←</button><button class="btn primary" data-ok style="padding:12px 18px" data-sfx>¡LISTO!</button></div></footer></div>`);
-    on('[data-c]', (el) => { const id = el.dataset.c; if (!D.charUnlocked(id)) { audio.sfx('wrong'); toast(D.CHAR_UNLOCK[id].text + ' para desbloquear'); return; } sel = id; const v = SPECIES_VOICE[id]; audio.voice(v[0], v[1]); studio.set(sel, body); render(); });
+      <div style="display:flex;gap:10px;margin-top:14px"><button class="btn" data-bk data-sfx>←</button><button class="btn primary" data-ok style="flex:1;display:flex;align-items:center;justify-content:center;gap:6px${own || S.paws >= price ? '' : ';filter:grayscale(.7)'}" data-sfx>${okTxt}</button></div></div></div></main>
+    <footer><div class="info-mob dark"><img src="${portrait(sel)}" alt="" style="width:52px;height:52px;border-radius:50%;background:${hex(c.kart[0])}"><div style="flex:1;min-width:0"><div class="bung" style="font-size:18px;line-height:1.1">${c.name} <span class="pill" style="background:#ff3b30;font-family:Barlow;font-size:11px;vertical-align:middle">${c.vibe}</span></div><div style="font-weight:800;font-size:12px;color:#e8edf5">${c.breed}</div></div><button class="btn" data-bk style="padding:12px 14px" data-sfx>←</button><button class="btn primary" data-ok style="padding:12px 14px;display:flex;align-items:center;gap:4px${own || S.paws >= price ? '' : ';filter:grayscale(.7)'}" data-sfx>${okTxt}</button></div></footer></div>`);
+    on('[data-c]', (el) => { const id = el.dataset.c; sel = id; const v = SPECIES_VOICE[id]; audio.voice(v[0], v[1]); studio.set(sel, body); render(); });
     on('[data-bk]', () => { audio.sfx('back'); showTitle(); });
-    on('[data-ok]', () => { audio.sfx('select'); S.char = sel; S.kart = body; D.persist(); next(); });
+    on('[data-ok]', () => {
+      if (!D.charUnlocked(sel)) { if (D.buyChar(sel)) { audio.sfx('unlock'); toast('¡' + D.CHARS[sel].name + ' es tuyo!', '#2fbf71'); S.char = sel; D.persist(); render(); } else { audio.sfx('wrong'); toast(`Te faltan ${(D.CHAR_PRICE[sel] - S.paws).toLocaleString('es')} monedas. ¡Recoge monedas en las carreras!`); } return; }
+      audio.sfx('select'); S.char = sel; S.kart = body; D.persist(); next(); });
   };
   render();
 }
@@ -213,18 +230,20 @@ function showTrackPick() {
 function showGarage() {
   app.view = 'garage'; if (!studio) studio = buildStudio(); studio.offset = innerWidth > 900 ? [-0.12, 0.08] : [0, 0.25]; let body = S.kart; studio.set(S.char, body);
   const render = () => {
-    const k = D.KARTS.find(x => x.id === body); const st = D.finalStats(S.char, body);
+    const k = D.KARTS.find(x => x.id === body); const st = D.finalStats(S.char, body); const owned = D.kartUnlocked(k); const UP = D.upgradesFor(body); const price = D.KART_PRICE[body];
     screen(`<div class="layout"><header><span class="bung outline title" style="color:#19d3c5">GARAJE</span><div class="hrow">${musicBtn()}${chipsHtml()}</div></header>
     <main><div class="dark gpanel">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span class="bung" style="font-size:26px">${k.name}</span>${S.kart === body ? '<span class="pill" style="background:#2fbf71">EQUIPADO</span>' : ''}</div>
       <div style="font-weight:900;font-size:15px;color:#bfefff;margin:2px 0 10px">${k.desc}</div>
-      ${D.UPGRADES.map(u => { const lv = S.upgrades[u.id]; const cost = D.upgradeCost(lv); const max = lv >= 5; return `<div class="stat"><b style="width:80px">${u.name}</b><div style="display:flex;gap:4px;flex:1">${[0, 1, 2, 3, 4].map(i => `<div style="flex:1;height:15px;border-radius:5px;background:${i < lv ? u.col : 'rgba(255,255,255,.14)'};box-shadow:${i < lv ? '0 0 8px ' + u.col : 'none'}"></div>`).join('')}</div><button class="up" data-u="${u.id}" ${max || S.paws < cost ? 'disabled' : ''} style="display:flex;align-items:center;gap:4px;padding:5px 9px;border-radius:12px;background:${max ? '#2fbf71' : '#ffb81c'};color:#0b0f17;font-weight:900;font-size:13px;min-width:78px;justify-content:center;opacity:${!max && S.paws < cost ? .5 : 1}" title="${u.desc}" data-sfx>${max ? 'MÁX' : paw('#0b0f17', 14) + cost}</button></div>`; }).join('')}
+      ${owned ? '' : `<div style="padding:10px 12px;border-radius:12px;background:rgba(255,184,28,.14);border:2px solid #ffb81c;font-weight:900;font-size:14px;margin-bottom:8px">Este carro aún no es tuyo. Cómpralo para correr con él y mejorarlo.</div>`}
+      ${D.UPGRADES.map(u => { const lv = UP[u.id]; const cost = D.upgradeCost(lv); const max = lv >= 5; return `<div class="stat"><b style="width:80px">${u.name}</b><div style="display:flex;gap:4px;flex:1">${[0, 1, 2, 3, 4].map(i => `<div style="flex:1;height:15px;border-radius:5px;background:${i < lv ? u.col : 'rgba(255,255,255,.14)'};box-shadow:${i < lv ? '0 0 8px ' + u.col : 'none'}"></div>`).join('')}</div><button class="up" data-u="${u.id}" ${max || !owned || S.paws < cost ? 'disabled' : ''} style="display:flex;align-items:center;gap:4px;padding:5px 9px;border-radius:12px;background:${max ? '#2fbf71' : '#ffb81c'};color:#0b0f17;font-weight:900;font-size:13px;min-width:78px;justify-content:center;opacity:${!max && (!owned || S.paws < cost) ? .5 : 1}" title="${u.desc}" data-sfx>${max ? 'MÁX' : paw('#fff3c4', 15) + cost}</button></div>`; }).join('')}
       <div style="margin-top:10px;padding:10px 12px;border-radius:14px;background:rgba(25,211,197,.15);border:2px dashed #19d3c5;font-weight:900;font-size:14px">Velocidad ${(st.vel).toFixed(1)} · Aceleración ${(st.acc).toFixed(1)} · Turbo +${Math.round((st.turbo - 1) * 100)}%</div>
-      ${D.kartUnlocked(k) && S.kart !== body ? '<button class="btn teal" id="eq" style="width:100%;margin-top:12px" data-sfx>EQUIPAR</button>' : ''}</div></main>
-    <footer class="gfoot"><button class="btn" id="bk" data-sfx>← VOLVER</button><div class="kartrow">${D.KARTS.map(x => { const open = D.kartUnlocked(x); return `<button class="card ${x.id === body ? 'sel' : ''}" data-k="${x.id}" style="background:${open ? 'linear-gradient(170deg,#1f6f8b,#10233f)' : 'linear-gradient(170deg,#2a2440,#120a22)'}" data-sfx><img src="${kartIcon(x.id, !open)}" alt="" style="position:absolute;left:50%;top:-8%;transform:translateX(-50%);width:88%"><div class="cap"><div class="bung" style="font-size:13px">${x.name}</div><div style="font-weight:900;font-size:11px;color:${open ? '#9ff2e9' : '#ffb81c'}">${open ? (S.kart === x.id ? 'Equipado' : 'Desbloqueado') : x.unlock.text}</div></div>${open ? '' : `<div style="position:absolute;left:50%;top:28%;transform:translateX(-50%)">${lock(34)}</div>`}</button>`; }).join('')}</div></footer></div>`);
+      ${owned ? (S.kart !== body ? '<button class="btn teal" id="eq" style="width:100%;margin-top:12px" data-sfx>EQUIPAR</button>' : '') : `<button class="btn primary" id="buy" style="width:100%;margin-top:12px;display:flex;align-items:center;justify-content:center;gap:6px${S.paws >= price ? '' : ';filter:grayscale(.7)'}" data-sfx>${paw('#fff3c4', 20)} COMPRAR ${price.toLocaleString('es')}</button>`}</div></main>
+    <footer class="gfoot"><button class="btn" id="bk" data-sfx>← VOLVER</button><div class="kartrow">${D.KARTS.map(x => { const open = D.kartUnlocked(x); return `<button class="card ${x.id === body ? 'sel' : ''}" data-k="${x.id}" style="background:${open ? 'linear-gradient(170deg,#1f6f8b,#10233f)' : 'linear-gradient(170deg,#2a2440,#120a22)'}" data-sfx><img src="${kartIcon(x.id, !open)}" alt="" style="position:absolute;left:50%;top:-8%;transform:translateX(-50%);width:88%"><div class="cap"><div class="bung" style="font-size:13px">${x.name}</div><div style="font-weight:900;font-size:11px;color:${open ? '#9ff2e9' : '#ffb81c'}">${open ? (S.kart === x.id ? 'Equipado' : 'Tuyo') : paw('#ffc93c', 11) + ' ' + D.KART_PRICE[x.id].toLocaleString('es')}</div></div>${open ? '' : `<div style="position:absolute;left:50%;top:28%;transform:translateX(-50%)">${lock(34)}</div>`}</button>`; }).join('')}</div></footer></div>`);
     on('[data-k]', (el) => { body = el.dataset.k; audio.sfx('click'); studio.set(S.char, body); render(); });
     on('#eq', () => { S.kart = body; D.persist(); audio.sfx('buy'); render(); });
-    on('[data-u]', (el) => { const id = el.dataset.u; const cost = D.upgradeCost(S.upgrades[id]); if (S.paws < cost || S.upgrades[id] >= 5) { audio.sfx('wrong'); return; } S.paws -= cost; S.upgrades[id]++; D.persist(); audio.sfx('buy'); render(); });
+    on('[data-u]', (el) => { const id = el.dataset.u; const UP = D.upgradesFor(body); const cost = D.upgradeCost(UP[id]); if (S.paws < cost || UP[id] >= 5) { audio.sfx('wrong'); return; } S.paws -= cost; UP[id]++; D.persist(); audio.sfx('buy'); render(); });
+    on('#buy', () => { if (D.buyKart(body)) { S.kart = body; D.persist(); audio.sfx('unlock'); toast('¡El ' + D.KARTS.find(x => x.id === body).name + ' es tuyo!', '#2fbf71'); render(); } else { audio.sfx('wrong'); toast(`Te faltan ${(D.KART_PRICE[body] - S.paws).toLocaleString('es')} monedas`); } });
     on('#bk', () => { audio.sfx('back'); showTitle(); });
   };
   render();
@@ -243,13 +262,13 @@ function showOptions() {
   ui.querySelector('#fx').addEventListener('input', (e) => { S.settings.sfx = +e.target.value; audio.setVolumes(S.settings.music, S.settings.sfx); audio.sfx('coin'); D.persist(); });
   on('[data-q]', (el) => { quality = S.settings.quality = el.dataset.q; S.settings.qualityChosen = true; D.persist(); setQuality(quality); showOptions(); });
   on('#ok', () => { audio.sfx('back'); showTitle(); });
-  on('#reset', () => { if (confirmReset()) { localStorage.removeItem('racekarts.save.v1'); location.reload(); } });
+  on('#reset', () => { if (confirmReset()) { D.deleteProfile(); location.reload(); } });
 }
 let resetArmed = 0; function confirmReset() { if (Date.now() - resetArmed < 3000) return true; resetArmed = Date.now(); toast('Toca otra vez para borrar todo el progreso', '#d7263d'); return false; }
 
 // ---------- carreras ----------
 function startCup(cupId) {
-  const tracks = D.TRACKS.filter(t => t.cup === cupId); app.gp = { cup: cupId, tracks, i: 0, points: {}, history: [], rivals: D.CHAR_ORDER.filter(c => c !== S.char && D.charUnlocked(c)).sort(() => Math.random() - 0.5).slice(0, 7) };
+  const tracks = D.TRACKS.filter(t => t.cup === cupId); app.gp = { cup: cupId, tracks, i: 0, points: {}, history: [], rivals: D.CHAR_ORDER.filter(c => c !== S.char).sort(() => Math.random() - 0.5).slice(0, 7) };
   startRace(tracks[0]);
 }
 function startRace(track) {
@@ -257,7 +276,7 @@ function startRace(track) {
   setTimeout(() => {
     if (app.race) { app.race.dispose(); app.race = null; }
     const scene = new THREE.Scene();
-    const race = new Race({ renderer, scene, track, playerChar: S.char, playerKart: S.kart, upgrades: S.upgrades, quality, rivals: app.gp ? app.gp.rivals : null });
+    const race = new Race({ renderer, scene, track, playerChar: S.char, playerKart: S.kart, upgrades: D.upgradesFor(S.kart), quality, rivals: app.gp ? app.gp.rivals : null });
     if (app.gp && app.gp.cup === 'arcoiris' && S.cupsWon.arcoiris) { race.player.item = 'dorada'; race.player.count = 1; }
     app.race = race; app.track = track; app.mode = 'race'; app.view = 'race'; l.remove();
     audio.playMusic(track.music); buildHud(); if (params.has('auto')) window.__raceReady = true;
@@ -311,7 +330,7 @@ function updateHud(dt) {
   // mini-turbo
   hudEls.charge.style.opacity = h.drift >= 0 ? 1 : 0; if (h.drift >= 0) { const pct = Math.min(100, h.charge / 3 * 100); hudEls.chargeI.style.width = pct + '%'; hudEls.chargeI.style.background = ['#ffffff', '#3ab4ff', '#ff8a1f', '#ff4fd0'][h.drift]; }
   // ranking (cada 0.25 s)
-  r._rk = (r._rk || 0) + dt; if (r._rk > 0.25) { r._rk = 0; const me = r.player; const top = h.order.slice(0, 4); if (!top.includes(me)) top.push(me); hudEls.rank.innerHTML = top.map(k => `<div class="${k === me ? 'me' : ''}"><span class="n">${k.place}</span><img src="${portrait(k.id)}" style="background:${hex(D.CHARS[k.id].kart[0])}" alt=""><span>${D.CHARS[k.id].name}${k === me ? ' (tú)' : ''}</span></div>`).join(''); }
+  r._rk = (r._rk || 0) + dt; if (r._rk > 0.25) { r._rk = 0; const me = r.player; const top = h.order.slice(0, 4); if (!top.includes(me)) top.push(me); hudEls.rank.innerHTML = top.map(k => `<div class="${k === me ? 'me' : ''}"><span class="n">${k.place}</span><img src="${portrait(k.id)}" style="background:${hex(D.CHARS[k.id].kart[0])}" alt=""><span>${k === me ? (S.name || D.CHARS[k.id].name).replace(/</g, '&lt;') : D.CHARS[k.id].name}</span></div>`).join(''); }
   // minimapa
   const g = hudEls.mini.getContext('2d'); g.clearRect(0, 0, 240, 240); g.drawImage(miniBg.c, 0, 0); for (const k of [...r.karts].reverse()) { const [x, y] = miniBg.mp(k.pos); g.beginPath(); g.arc(x, y, k.isPlayer ? 8 : 5.5, 0, 7); g.fillStyle = hex(D.CHARS[k.id].kart[0]); g.fill(); g.lineWidth = k.isPlayer ? 3 : 2; g.strokeStyle = '#fff'; g.stroke(); }
   // eventos
@@ -343,8 +362,8 @@ function showResults() {
   audio.playMusic('menu');
   screen(`<div style="position:absolute;inset:0;background:rgba(11,15,23,.55)"></div><div class="layout" style="align-items:center">
   <header style="flex-direction:column;justify-content:center"><div class="bung ${me.place <= 3 ? 'big' : 'pink'}" style="font-size:clamp(40px,6vw,90px);line-height:1">${me.place === 1 ? 'FIN · ¡1º LUGAR!' : 'FIN · ' + me.place + 'º LUGAR'}</div>
-  <div class="hrow" style="justify-content:center"><div class="chip dark">${[0, 1, 2].map(i => star(i < stars ? '#ffb81c' : 'rgba(255,255,255,.25)', 24)).join('')}<span style="margin-left:4px">${stars > prevStars ? '¡NUEVO RÉCORD!' : t.name}</span></div><div class="chip dark">${paw('#ffc93c', 22)}<span>+${paws}</span></div></div></header>
-  <main style="width:min(720px,100%)"><div class="dark res" style="width:100%">${res.list.map(x => `<div class="r ${x.isPlayer ? 'me' : ''}"><span class="bung" style="width:30px">${x.place}</span><img src="${portrait(x.id)}" style="background:${hex(D.CHARS[x.id].kart[0])}" alt=""><span style="flex:1">${D.CHARS[x.id].name}</span><span style="opacity:.85">${x.time != null ? fmtT(x.time) : ''}</span>${gp ? `<span class="bung" style="width:64px;text-align:right">+${D.POINTS[x.place - 1]}</span>` : ''}</div>`).join('')}</div></main>
+  <div class="hrow" style="justify-content:center"><div class="chip dark">${[0, 1, 2].map(i => star(i < stars ? '#ffb81c' : 'rgba(255,255,255,.25)', 24)).join('')}<span style="margin-left:4px">${stars > prevStars ? '¡NUEVO RÉCORD!' : t.name}</span></div><div class="chip dark" title="Monedas ganadas">${paw('#ffc93c', 22)}<span>+${paws} monedas (${res.coins} recogidas)</span></div></div></header>
+  <main style="width:min(720px,100%)"><div class="dark res" style="width:100%">${res.list.map(x => `<div class="r ${x.isPlayer ? 'me' : ''}"><span class="bung" style="width:30px">${x.place}</span><img src="${portrait(x.id)}" style="background:${hex(D.CHARS[x.id].kart[0])}" alt=""><span style="flex:1">${x.isPlayer && S.name ? S.name.replace(/</g, '&lt;') + ' · ' + D.CHARS[x.id].name : D.CHARS[x.id].name}</span><span style="opacity:.85">${x.time != null ? fmtT(x.time) : ''}</span>${gp ? `<span class="bung" style="width:64px;text-align:right">+${D.POINTS[x.place - 1]}</span>` : ''}</div>`).join('')}</div></main>
   <footer style="justify-content:center">${gp ? `<button class="btn primary" id="nx">${gp.i < gp.tracks.length - 1 ? 'SIGUIENTE PISTA' : 'VER RESULTADOS DE LA COPA'}</button>` : `<button class="btn primary" id="again">REVANCHA</button><button class="btn" id="menu">MENÚ</button>`}</footer></div>`);
   for (const n of newOnes) setTimeout(() => { audio.sfx('unlock'); toast('¡Desbloqueaste ' + n + '!', '#ffb81c'); }, 600);
   if (me.place <= 3) audio.voice(...SPECIES_VOICE[S.char]);
@@ -388,12 +407,12 @@ async function boot() {
   if (params.has('thumb')) return renderThumb(params.get('thumb'));
   const l = loading('Preparando la pista…'); await new Promise(r => setTimeout(r, 30)); buildMenuScene(); l.remove();
   requestAnimationFrame(frame);
-  if (params.has('auto')) { const t = D.TRACKS.find(x => x.id === params.get('auto')) || D.TRACKS[0]; S.char = params.get('char') || 'kiara'; startRace(t); return; }
+  if (params.has('auto')) { if (!S.name) S.name = 'Prueba'; const t = D.TRACKS.find(x => x.id === params.get('auto')) || D.TRACKS[0]; S.char = params.get('char') || 'kiara'; startRace(t); return; }
   showBoot();
 }
 // miniaturas para el mapa (se generan con un script al compilar)
 function renderThumb(id) {
-  const t = D.TRACKS.find(x => x.id === id); const scene = new THREE.Scene(); const race = new Race({ renderer, scene, track: t, playerChar: 'kiara', playerKart: 'classic', upgrades: S.upgrades, quality: 'alta' });
+  const t = D.TRACKS.find(x => x.id === id); const scene = new THREE.Scene(); const race = new Race({ renderer, scene, track: t, playerChar: 'kiara', playerKart: 'classic', upgrades: D.upgradesFor('classic'), quality: 'alta' });
   race.state = 'race'; race.raceStart = 0; const pu = 0.08; for (const [i, k] of race.karts.entries()) { const u = pu + (7 - i) * 0.005 * (i % 2 ? 1 : 1.2); const ii = race.td.at(Math.round(u * race.td.N)); k.pos.copy(race.td.p[ii]).addScaledVector(race.td.n[ii], ((i % 3) - 1) * 4); k.heading = race.td.heading(ii); k.idx = ii; }
   race._syncMeshes(0); const p = race.player; const ii = p.idx; const back = race.td.p[race.td.at(ii - Math.round(11 * race.td.perUnit))]; race.camera.position.copy(back).setY(5.5); race.camera.lookAt(race.td.p[race.td.at(ii + Math.round(16 * race.td.perUnit))].clone().setY(1.5)); race.world.aimSun(p.pos);
   draw(scene, race.camera); window.__done = true;

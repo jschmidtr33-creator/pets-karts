@@ -91,7 +91,7 @@ export class Race {
     const pool = CHAR_ORDER.filter(c => c !== playerChar).sort(() => Math.random() - 0.5); const ids = [playerChar, ...(rivals || pool).filter(c => c !== playerChar)].slice(0, 8); this.ids = ids;
     ids.forEach((id, i) => {
       const isP = i === 0; const last = ids.length - 1; const row = Math.floor((last - i) / 2); const lane = ((last - i) % 2 ? 1 : -1) * 4.8;
-      const body = isP ? playerKart : ['classic', 'classic', 'buggy', 'bolido', 'burbuja', 'lowrider'][(i * 7) % 6];
+      const body = isP ? playerKart : ['classic', 'buggy', 'bolido', 'burbuja', 'lowrider', 'cohete', 'monstruo'][(i * 5) % 7];
       const k = this._makeKart(id, body, isP, isP ? finalStats(id, playerKart, upgrades) : finalStats(id, body, { motor: 1, llantas: 1, turbo: 1, derrape: 1, peso: 1 }));
       const u = 1 - (row * 8 + 6) / this.td.L; const i0 = this.td.at(Math.round(u * this.td.N));
       k.pos.copy(this.td.p[i0]).addScaledVector(this.td.n[i0], lane); k.heading = this.td.heading(i0); k.idx = i0;

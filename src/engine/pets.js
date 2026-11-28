@@ -40,7 +40,12 @@ export const CHARS = {
   tibu:    { name: 'Tibu', breed: 'Tiburón', vibe: 'Agresivo', kart: [0x1e4a7a, 0xe8edf5], num: 88, st: [5, 3, 3, 4] },
   bao:     { name: 'Bao', breed: 'Panda', vibe: 'Tranquilo', kart: [0xf4f4f4, 0x15181f], num: 8, st: [3, 4, 4, 4] },
   catrina: { name: 'Catrina', breed: 'Calavera', vibe: 'Elegante', kart: [0x2a0f3a, 0xff3b6b], num: 2, st: [5, 4, 3, 2] },
-  yeti:    { name: 'Yeti', breed: 'Criatura de nieve', vibe: 'Imparable', kart: [0xdfe9f5, 0x2f7de0], num: 99, st: [4, 2, 3, 5] }
+  yeti:    { name: 'Yeti', breed: 'Criatura de nieve', vibe: 'Imparable', kart: [0xdfe9f5, 0x2f7de0], num: 99, st: [4, 2, 3, 5] },
+  tito:    { name: 'Tito', breed: 'Dinosaurio', vibe: 'Rugidor', kart: [0x2f9e44, 0xffd23f], num: 65, st: [5, 4, 3, 4] },
+  bruno:   { name: 'Bruno', breed: 'Gorila', vibe: 'Jefe', kart: [0x1b1d24, 0xffc94a], num: 1, st: [5, 3, 3, 5] },
+  octavia: { name: 'Octavia', breed: 'Pulpo', vibe: 'Genio', kart: [0x7b2cbf, 0x19d3c5], num: 8, st: [4, 5, 5, 3] },
+  fenix:   { name: 'Fénix', breed: 'Ave de fuego', vibe: 'Legendario', kart: [0xff5a1f, 0xffe066], num: 77, st: [5, 5, 4, 3] },
+  lumi:    { name: 'Lumi', breed: 'Unicornio', vibe: 'Mágica', kart: [0xff8fd8, 0x8fd3ff], num: 33, st: [5, 5, 5, 3] }
 };
 
 function eyes(g, o) {
@@ -202,6 +207,61 @@ export function makeCharacter(id) {
     brows(head, wh, 0.26, 0.6, 0.18, 0.3);
     smile(head, -0.2, 0.62, 0.13); add(P(cone(0.035, 0.09, M.white), -0.07, -0.25, 0.66, Math.PI, 0, 0)); add(P(cone(0.035, 0.09, M.white), 0.07, -0.25, 0.66, Math.PI, 0, 0));
     shirt = 0x2f7de0;
+  } else if (id === 'tito') { // dinosaurio con gafas de sol
+    const sk = skinMat(0x3fae4f, { sheenColor: new THREE.Color(0xc8ffb0) }); furMain = sk; const belly = skinMat(0xf3e7a1);
+    add(sph(0.56, sk, [0, 0.02, -0.05], [1.05, 1.0, 1.05])); add(sph(0.42, sk, [0, -0.1, 0.42], [1.05, 0.72, 1.1])); add(sph(0.3, belly, [0, -0.3, 0.5], [1.1, 0.4, 1.05]));
+    for (let k = 0; k < 4; k++) add(P(cone(0.09 - k * 0.012, 0.24, gloss(0xffd23f)), 0, 0.6 - k * 0.1, -0.15 - k * 0.2, -0.5 - k * 0.2, 0, 0));
+    for (const sx of [-1, 1]) add(sph(0.04, M.black, [sx * 0.12, 0.0, 0.88]));
+    for (let k = 0; k < 6; k++) add(P(cone(0.03, 0.09, M.white), -0.2 + k * 0.08, -0.3, 0.82, Math.PI, 0, 0));
+    smile(head, -0.27, 0.8, 0.22, 0.025);
+    const sh = new THREE.Group(); sh.position.set(0, 0.2, 0.5); const lens = gloss(0x101018, { roughness: 0.05 });
+    for (const sx of [-1, 1]) sh.add(P(new THREE.Mesh(new RoundedBoxGeometry(0.34, 0.18, 0.06, 3, 0.05), lens), sx * 0.2, 0, 0, 0, sx * 0.2, 0));
+    sh.add(P(new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.03, 0.04), M.gold), 0, 0.04, 0.01)); head.add(sh);
+    shirt = 0xffd23f;
+  } else if (id === 'bruno') { // gorila jefe con cadena de oro
+    const fr = fur(0x2a2a30); furMain = fr; const face = skinMat(0x4a3b36);
+    add(sph(0.6, fr, [0, 0.05, 0], [1.15, 1.0, 1])); add(sph(0.42, face, [0, -0.05, 0.36], [1.1, 0.9, 0.6])); add(sph(0.26, face, [0, -0.22, 0.52], [1.25, 0.7, 0.8]));
+    for (const sx of [-1, 1]) { earRound(head, sx, face, null, { x: 0.62, y: 0.05, r: 0.13 }); add(sph(0.03, M.black, [sx * 0.07, -0.13, 0.72])); }
+    eyes(head, { y: 0.12, z: 0.52, spread: 0.18, s: 0.65, iris: 0x4a2a10, lids: 0.6, lidMat: face });
+    add(P(new THREE.Mesh(new RoundedBoxGeometry(0.62, 0.12, 0.2, 3, 0.05), face), 0, 0.27, 0.48));
+    smile(head, -0.3, 0.66, 0.11);
+    const chain = torus(0.38, 0.045, M.gold); P(chain, 0, 0.5, 0.12, Math.PI / 2 + 0.5, 0, 0); g.add(chain);
+    g.add(P(new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.04, 24), M.gold), 0, 0.32, 0.5, Math.PI / 2 - 0.3, 0, 0));
+    const cap = new THREE.Group(); cap.position.set(0, 0.48, -0.02); cap.rotation.y = Math.PI; const cm = gloss(0xffc94a);
+    cap.add(sph(0.52, cm, [0, 0, 0], [1.08, 0.5, 1.05])); cap.add(P(new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.04, 28, 1, false, 0, Math.PI), cm), 0, -0.05, -0.15, 0, Math.PI / 2, 0)); head.add(cap);
+    shirt = 0x1b1d24;
+  } else if (id === 'octavia') { // pulpo genio con sombrero de copa
+    const sk = skinMat(0x9d4edd, { sheenColor: new THREE.Color(0xf0c8ff) }); furMain = sk; const spot = skinMat(0xc77dff);
+    add(sph(0.64, sk, [0, 0.12, -0.05], [1.0, 1.15, 1.05]));
+    for (let k = 0; k < 6; k++) { const a = k * 1.1; add(sph(0.07, spot, [Math.cos(a) * 0.45, 0.4 + Math.sin(a) * 0.15, Math.sin(a) * 0.3 - 0.1])); }
+    for (let k = 0; k < 6; k++) { const a = (k / 6) * Math.PI * 2; const t = caps(0.09, 0.35, sk); P(t, Math.cos(a) * 0.45, -0.45, Math.sin(a) * 0.35, Math.sin(a) * 0.6, 0, -Math.cos(a) * 0.6); add(t); }
+    eyes(head, { y: 0.05, z: 0.5, spread: 0.24, s: 0.95, iris: 0x19d3c5, lashes: true });
+    glasses(head, 0.05, 0.6, 0.24, M.gold, 0.16);
+    smile(head, -0.22, 0.58, 0.1);
+    const hat = new THREE.Group(); hat.position.set(0.05, 0.78, -0.05); hat.rotation.z = -0.1; const hm = phys({ color: 0x111018, roughness: 0.4, sheen: 0.6 });
+    hat.add(new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.46, 0.05, 32), hm)); hat.add(P(new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.5, 28), hm), 0, 0.26, 0)); hat.add(P(new THREE.Mesh(new THREE.CylinderGeometry(0.305, 0.305, 0.09, 28), gloss(0x19d3c5)), 0, 0.08, 0)); head.add(hat);
+    shirt = 0x19d3c5;
+  } else if (id === 'fenix') { // ave de fuego legendaria
+    const fr = fur(0xff6a1f, { emissive: new THREE.Color(0x5a1400) }); furMain = fr; const yel = fur(0xffd23f, { emissive: new THREE.Color(0x4a2a00) });
+    add(sph(0.56, fr, [0, 0, 0], [1.05, 1.02, 1])); add(sph(0.32, yel, [0, -0.18, 0.38], [1.1, 0.8, 0.7]));
+    const beak = cone(0.13, 0.36, gloss(0xffc94a)); P(beak, 0, -0.05, 0.66, Math.PI / 2, 0, 0); add(beak);
+    for (let k = 0; k < 5; k++) { const f = cone(0.07, 0.55 - Math.abs(k - 2) * 0.08, k % 2 ? glow(4, 2.2, 0.4) : glow(5, 1.2, 0.2)); P(f, (k - 2) * 0.12, 0.72, -0.1 - Math.abs(k - 2) * 0.05, -0.35, 0, (k - 2) * -0.25); add(f); }
+    eyes(head, { y: 0.15, z: 0.46, spread: 0.24, s: 0.8, iris: 0xff3b1f, cat: true, lids: 0.5, lidMat: fr });
+    brows(head, fur(0x8a1a0a), 0.32, 0.5, 0.24, 0.35);
+    for (const sx of [-1, 1]) { const w = cone(0.18, 0.6, glow(5, 1.6, 0.3)); P(w, sx * 0.55, 0.3, -0.35, -1.0, 0, sx * -1.1); w.scale.z = 0.35; g.add(w); }
+    shirt = 0xff5a1f;
+  } else if (id === 'lumi') { // unicornio mágico
+    const wh = fur(0xfff7fd); furMain = wh; const muz = fur(0xffd9ef);
+    add(sph(0.56, wh, [0, 0.02, -0.02], [1.0, 1.05, 1.08])); add(sph(0.3, muz, [0, -0.2, 0.48], [1.1, 0.8, 0.9]));
+    for (const sx of [-1, 1]) { add(sph(0.035, fur(0xc9579a), [sx * 0.1, -0.16, 0.76])); earPointy(head, sx, wh, M.pink, { tilt: 0.2 }); }
+    const horn = cone(0.09, 0.55, new THREE.MeshPhysicalMaterial({ color: 0xffe066, metalness: 0.6, roughness: 0.15, iridescence: 1, clearcoat: 1 })); P(horn, 0, 0.72, 0.22, 0.35, 0, 0); add(horn);
+    const mane = [0xff5c8a, 0xffb84d, 0xffe066, 0x5ce0a0, 0x5cb8ff, 0xb57cff];
+    mane.forEach((c, k) => add(sph(0.15, gloss(c), [0.05 - k * 0.02, 0.5 - k * 0.14, -0.3 - k * 0.07], [0.8, 1, 1])));
+    eyes(head, { y: 0.1, z: 0.46, spread: 0.25, s: 1.0, iris: 0xb57cff, lashes: true });
+    for (const sx of [-1, 1]) add(sph(0.07, M.pink, [sx * 0.38, -0.1, 0.42], [1.3, 0.7, 0.4]));
+    smile(head, -0.3, 0.62, 0.08);
+    for (let k = 0; k < 5; k++) add(sph(0.03, glow(4, 3.5, 1.5), [Math.cos(k * 1.3) * 0.7, 0.4 + Math.sin(k * 2.1) * 0.3, Math.sin(k * 1.3) * 0.4]));
+    shirt = 0xff8fd8;
   }
   if (id === 'kiara') { // San Bernardo: grande, tierna y protectora
     furMain = fur(0xfdf8f0); const brown = fur(0xa8521f); const dark = fur(0x5a2a10);
