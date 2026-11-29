@@ -40,8 +40,8 @@ const trophy = (s = 120) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24"
 // ---------- render principal ----------
 const weakDevice = isTouch || (navigator.hardwareConcurrency || 8) <= 4 || (navigator.deviceMemory || 8) <= 4;
 let quality = S.settings.qualityChosen ? S.settings.quality : (weakDevice ? 'baja' : 'alta');
-const maxPR = () => Math.min(devicePixelRatio || 1, quality === 'alta' ? 2 : 1.75);
-let curPR = Math.min(devicePixelRatio || 1, isTouch ? 1.5 : 1.25);
+const maxPR = () => Math.min(devicePixelRatio || 1, quality === 'alta' ? 1.5 : 1);
+let curPR = Math.min(devicePixelRatio || 1, isTouch ? 1 : 1.25);
 const pixelRatio = () => Math.min(curPR, maxPR());
 const renderer = makeRenderer(innerWidth, innerHeight, { exposure: 0.86 });
 renderer.setPixelRatio(pixelRatio());
@@ -51,7 +51,8 @@ function makeComposer() {
   const rt = new THREE.WebGLRenderTarget(innerWidth, innerHeight, { samples: 4, type: THREE.HalfFloatType });
   composer = new EffectComposer(renderer, rt); renderPass = new RenderPass(new THREE.Scene(), new THREE.PerspectiveCamera());
   bloomPass = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.42, 0.4, 1.6);
-  composer.addPass(renderPass); aoPass = null; if (!isTouch && !params.has('noao')) { aoPass = new GTAOPass(new THREE.Scene(), new THREE.PerspectiveCamera(), innerWidth, innerHeight); aoPass.updateGtaoMaterial({ radius: 1.6, distanceExponent: 1.5, thickness: 2, scale: 1.2, samples: 12 }); aoPass.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: 12 }); aoPass.blendIntensity = 0.85; composer.addPass(aoPass); } composer.addPass(bloomPass); composer.addPass(new OutputPass()); composer.addPass(gradePass());
+  composer.addPass(renderPass); aoPass = null; if (params.has('ao')) { aoPass = new GTAOPass(new THREE.Scene(), new THREE.PerspectiveCamera(), innerWidth, innerHeight); aoPass.updateGtaoMaterial({ radius: 1.6, distanceExponent: 1.5, thickness: 2, scale: 1.2, samples: 12 }); aoPass.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: 12 }); aoPass.blendIntensity = 0.85; composer.addPass(aoPass); } composer.addPass(bloomPass); composer.addPass(new OutputPass()); composer.addPass(gradePass());
+  const bs = bloomPass.setSize.bind(bloomPass); bloomPass.setSize = (w, h) => bs(Math.round(w / 2), Math.round(h / 2)); // brillo a media resolución
   composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(innerWidth, innerHeight);
 }
 makeComposer();
@@ -240,7 +241,7 @@ function showChallenges(tab) {
   if (tab === 'l') { const st = S.ach || {}; const got = PR.ACHIEVEMENTS.filter(a => st[a.id]).length; body = `<div class="sub" style="margin-bottom:8px">${got}/${PR.ACHIEVEMENTS.length} logros conseguidos.</div>` + PR.ACHIEVEMENTS.map(a => row((st[a.id] ? '🏅 ' : '🔒 ') + a.text, a.desc, '', btn(st[a.id] === 'ready', st[a.id] === 'claimed', a.pay, `data-ach="${a.id}"`))).join(''); }
   const cnt = (list) => list.filter(c => c.p >= c.n && !c.claimed).length; const achN = PR.ACHIEVEMENTS.filter(a => (S.ach || {})[a.id] === 'ready').length;
   const tabB = (id, label, n) => `<button class="btn ${tab === id ? 'primary' : ''}" data-tab="${id}" style="padding:9px 14px;font-size:15px" data-sfx>${label}${n ? ` <span class="pill" style="background:#ff3b30;color:#fff">${n}</span>` : ''}</button>`;
-  screen(`<div style="position:absolute;inset:0;background:rgba(11,15,23,.6);backdrop-filter:blur(6px)"></div><div class="layout"><header><span class="bung outline title" style="color:#ffb81c">RETOS Y LOGROS</span><div class="hrow">${musicBtn()}${chipsHtml()}</div></header>
+  screen(`<div style="position:absolute;inset:0;background:rgba(11,15,23,.72)"></div><div class="layout"><header><span class="bung outline title" style="color:#ffb81c">RETOS Y LOGROS</span><div class="hrow">${musicBtn()}${chipsHtml()}</div></header>
   <div style="display:flex;gap:8px;flex-wrap:wrap">${tabB('d', 'DIARIOS', cnt(daily))}${tabB('w', 'SEMANALES', cnt(weekly))}${tabB('l', 'LOGROS', achN)}</div>
   <main style="width:min(760px,100%);margin:10px auto 0">${body}</main><footer><button class="btn" id="bk" data-sfx>← VOLVER</button></footer></div>`);
   on('[data-tab]', (el) => { audio.sfx('click'); showChallenges(el.dataset.tab); });
@@ -261,7 +262,7 @@ online.on('left', (m) => { if (app.race?.net) { app.race.netRemove(m.id); feed('
 online.on('close', () => { if (app.net || app.view === 'lobby') { toast('Se perdió la conexión con la sala', '#d7263d'); app.net = null; if (app.view === 'lobby') showOnline(); } });
 function showOnline() {
   app.view = 'online'; app.net = null;
-  screen(`<div style="position:absolute;inset:0;background:rgba(11,15,23,.6);backdrop-filter:blur(6px)"></div><div class="layout"><header><span class="bung outline title" style="color:#19d3c5">ONLINE</span><div class="hrow">${musicBtn()}${chipsHtml()}</div></header>
+  screen(`<div style="position:absolute;inset:0;background:rgba(11,15,23,.72)"></div><div class="layout"><header><span class="bung outline title" style="color:#19d3c5">ONLINE</span><div class="hrow">${musicBtn()}${chipsHtml()}</div></header>
   <main style="display:flex;align-items:center;justify-content:center"><div class="dark" style="width:min(520px,94vw);padding:22px 24px;display:flex;flex-direction:column;gap:14px">
     <div style="display:flex;align-items:center;gap:12px"><img src="${portrait(S.char)}" style="width:64px;height:64px;border-radius:50%;background:${hex(D.CHARS[S.char].kart[0])}" alt=""><div style="flex:1"><div class="bung" style="font-size:22px">${esc(S.name)}</div><div style="font-weight:800;color:#aab4c8;font-size:13px">${D.CHARS[S.char].name} · Kart ${D.KARTS.find(k => k.id === S.kart).name}</div></div><button class="btn" id="chg" style="padding:8px 12px;font-size:13px" data-sfx>CAMBIAR</button></div>
     <div style="font-weight:700;font-size:14px;color:#c9d2e0">Juega con amigos: uno crea la sala y comparte el código de 4 letras; los demás lo escriben para entrar. Hasta 8 pilotos.</div>
@@ -277,7 +278,7 @@ function showOnline() {
 }
 function showLobby() {
   const room = online.room; if (!room) return; app.view = 'lobby'; app.net = null; const host = room.host === online.you; if (!app.lobbyTrack || !D.trackUnlocked(D.TRACKS.find(t => t.id === app.lobbyTrack))) app.lobbyTrack = 'parque';
-  screen(`<div style="position:absolute;inset:0;background:rgba(11,15,23,.6);backdrop-filter:blur(6px)"></div><div class="layout"><header><span class="bung outline title" style="color:#19d3c5">SALA</span><div class="hrow">${musicBtn()}${chipsHtml()}</div></header>
+  screen(`<div style="position:absolute;inset:0;background:rgba(11,15,23,.72)"></div><div class="layout"><header><span class="bung outline title" style="color:#19d3c5">SALA</span><div class="hrow">${musicBtn()}${chipsHtml()}</div></header>
   <main style="display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start;justify-content:center">
     <div class="dark" style="width:min(380px,94vw);padding:18px 20px"><div style="font-weight:800;color:#aab4c8;font-size:13px">CÓDIGO DE LA SALA</div><div class="bung" style="font-size:58px;letter-spacing:10px;color:#ffb81c;line-height:1.1">${room.code}</div><div style="font-weight:700;font-size:13px;color:#c9d2e0;margin-bottom:12px">Compártelo para que tus amigos entren desde Online → Unirme.</div>
       ${room.players.map(p => `<div style="display:flex;align-items:center;gap:10px;padding:6px 0;border-top:1px solid rgba(255,255,255,.08)">${D.CHARS[p.char] ? `<img src="${portrait(p.char)}" style="width:42px;height:42px;border-radius:50%;background:${hex(D.CHARS[p.char].kart[0])}" alt="">` : ''}<span style="flex:1;font-weight:900">${esc(p.name)}${p.id === online.you ? ' <span style="color:#19d3c5">(tú)</span>' : ''}</span>${p.id === room.host ? '<span class="pill" style="background:#ffb81c;color:#0b0f17">ANFITRIÓN</span>' : ''}</div>`).join('')}
@@ -294,7 +295,7 @@ function showOnlineResults() {
   const r = app.race; const res = r.results(); const me = res.player; hudEls = null; const paws = Math.round(D.pawsFor(me.place, res.coins) * (res.list.length > 1 ? 1 : 0.5)); S.paws += paws; D.persist();
   const news = PR.recordRace({ place: me.place, track: app.track.id, stats: res.stats || {} }); audio.playMusic('menu');
   const byPlace = {}; for (const k of r.karts) byPlace[k.place] = k;
-  screen(`<div style="position:absolute;inset:0;background:rgba(11,15,23,.55)"></div><div class="layout" style="align-items:center">
+  screen(`<div style="position:absolute;inset:0;background:rgba(11,15,23,.7)"></div><div class="layout" style="align-items:center">
   <header style="flex-direction:column;justify-content:center"><div class="bung ${me.place <= 3 ? 'big' : 'pink'}" style="font-size:clamp(40px,6vw,90px);line-height:1">FIN · ${me.place}º LUGAR</div><div class="chip dark">${paw('#ffc93c', 22)}<span>+${paws} monedas</span></div></header>
   <main style="width:min(620px,100%)"><div class="dark res" style="width:100%">${res.list.map(x => { const k = byPlace[x.place]; return `<div class="r ${x.isPlayer ? 'me' : ''}"><span class="bung" style="width:30px">${x.place}</span><img src="${portrait(x.id)}" style="background:${hex(D.CHARS[x.id].kart[0])}" alt=""><span style="flex:1">${esc(x.isPlayer ? S.name : (k?.name || D.CHARS[x.id].name))}</span><span style="opacity:.85">${x.time != null ? fmtT(x.time) : 'en carrera…'}</span></div>`; }).join('')}</div></main>
   <footer style="justify-content:center"><button class="btn primary" id="lb">VOLVER A LA SALA</button><button class="btn" id="out">SALIR</button></footer></div>`);
@@ -331,7 +332,7 @@ function arcTouch() {
 }
 function showArcade() {
   app.view = 'arcade'; audio.playMusic('menu');
-  screen(`<div style="position:absolute;inset:0;background:rgba(11,15,23,.55);backdrop-filter:blur(6px)"></div><div class="layout"><header><span class="bung outline title" style="color:#ff8a00">MODO ARCADE</span><div class="hrow">${musicBtn()}<div class="chip dark">💎<span>${totalGems()}/${ARC_LEVELS.length * 4}</span></div>${chipsHtml()}</div></header>
+  screen(`<div style="position:absolute;inset:0;background:rgba(11,15,23,.7)"></div><div class="layout"><header><span class="bung outline title" style="color:#ff8a00">MODO ARCADE</span><div class="hrow">${musicBtn()}<div class="chip dark">💎<span>${totalGems()}/${ARC_LEVELS.length * 4}</span></div>${chipsHtml()}</div></header>
   <div class="sub">Corre, salta y gira con tu personaje. Rompe cajas, esquiva enemigos y consigue las 4 gemas de cada nivel.</div>
   <main><div class="cards" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px">${ARC_WORLDS.map((w, wi) => { const open = worldOpen(wi); const lvs = ARC_LEVELS.filter(l => l.world === wi); const g = lvs.reduce((a, l) => a + gemsOf(l.id), 0);
     return `<button class="trk ${open ? '' : 'locked'}" data-w="${wi}" style="max-width:none;aspect-ratio:4/3" data-sfx><img src="./arcade/thumbs/${w.id}.jpg" alt=""><div class="cap" style="flex-direction:column;align-items:flex-start;gap:2px"><span style="font-weight:900;font-size:12px;color:#ffb81c">MUNDO ${wi + 1}</span><span class="bung" style="font-size:22px">${w.name}</span><span style="font-weight:800;font-size:13px">💎 ${g}/${lvs.length * 4}</span></div>${open ? '' : `<div class="lockov">${lock(34)}<div style="font-weight:900;font-size:13px;margin-top:6px">Termina el mundo ${wi}</div></div>`}</button>`; }).join('')}</div></main>
@@ -399,7 +400,7 @@ function showArcResults() {
   for (const [k] of ARC_MISSIONS) if (got[k] && !st[k]) { st[k] = true; fresh.push(k); }
   if (r.done && (!st.best || r.time < st.best)) st.best = r.time; const pay = r.coins + fresh.length * 50; S.paws += pay; D.persist(); audio.playMusic('menu');
   const next = ARC_LEVELS[lv.diff + 1];
-  screen(`<div style="position:absolute;inset:0;background:rgba(11,15,23,.6)"></div><div class="layout" style="align-items:center"><header style="flex-direction:column;justify-content:center"><div class="bung big" style="font-size:clamp(38px,6vw,80px);line-height:1">¡NIVEL COMPLETADO!</div><div class="bung" style="font-size:28px">${lv.name} · ${fmtT(r.time)}</div></header>
+  screen(`<div style="position:absolute;inset:0;background:rgba(11,15,23,.72)"></div><div class="layout" style="align-items:center"><header style="flex-direction:column;justify-content:center"><div class="bung big" style="font-size:clamp(38px,6vw,80px);line-height:1">¡NIVEL COMPLETADO!</div><div class="bung" style="font-size:28px">${lv.name} · ${fmtT(r.time)}</div></header>
   <main style="width:min(520px,100%)"><div class="dark res" style="width:100%">${ARC_MISSIONS.map(([k, ic, txt]) => `<div class="r ${fresh.includes(k) ? 'me' : ''}"><span style="font-size:22px;width:30px">${ic}</span><span style="flex:1">${txt}${k === 'crates' ? ` (${r.crates}/${r.total})` : k === 'fast' ? ` (meta ${fmtT(r.par)})` : ''}</span><span>${st[k] ? (fresh.includes(k) ? '💎 ¡NUEVA!' : '💎') : '—'}</span></div>`).join('')}
     <div class="r"><span style="flex:1">Monedas</span><span>+${pay}${fresh.length ? ` (gemas +${fresh.length * 50})` : ''}</span></div></div></main>
   <footer style="justify-content:center">${next && next.world === lv.world ? '<button class="btn primary" id="nx">SIGUIENTE NIVEL</button>' : next ? '<button class="btn primary" id="nw">¡SIGUIENTE MUNDO!</button>' : ''}<button class="btn" id="rp">REPETIR</button><button class="btn" id="wm">MUNDO</button></footer></div>`);
@@ -422,7 +423,7 @@ function showMap() {
       <span style="font-weight:800;font-size:12.5px;color:#aab4c8">Premio: ${c.prize}</span>
       ${open ? `<span class="btn primary" style="padding:8px 12px;font-size:14px;text-align:center;margin-top:6px">JUGAR COPA</span>` : `<span style="display:flex;align-items:center;gap:6px;font-weight:900;color:#ffb81c">${lock(22)} ${c.stars} ★</span>`}</button>
       ${trks.map(t => `<div class="trk ${open ? '' : 'locked'}"><img src="./thumbs/${t.id}.jpg" alt="" loading="lazy"><div class="cap"><span class="bung" style="font-size:17px">${t.name}</span>${open ? `<span style="display:flex;gap:2px">${[0, 1, 2].map(i => star(i < (S.stars[t.id] || 0) ? '#ffb81c' : 'rgba(255,255,255,.25)', 20)).join('')}</span>` : ''}</div>${open ? '' : `<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:8px;padding-bottom:26px">${lock(36)}<span class="bung" style="color:#ffb81c">${c.stars} ★</span></div>`}</div>`).join('')}</div>`; }).join('');
-  screen(`<div style="position:absolute;inset:0;background:rgba(11,15,23,.55);backdrop-filter:blur(6px)"></div><div class="layout">
+  screen(`<div style="position:absolute;inset:0;background:rgba(11,15,23,.7)"></div><div class="layout">
   <header><span class="bung outline title" style="color:#ffb81c">MODO AVENTURA</span><div class="hrow">${musicBtn()}${chipsHtml()}</div></header>
   <div class="sub">Gana estrellas en cada pista (3 por ganar, 2 por podio, 1 por quedar entre los 5 primeros) para abrir nuevas copas, karts y pilotos.</div>
   <main>${rows}</main><footer><button class="btn" id="bk" data-sfx>← VOLVER</button></footer></div>`);
@@ -451,7 +452,7 @@ function showSelect(next) {
 }
 function showTrackPick(tt = false) {
   app.view = 'tracks'; studio && (studio.offset = [0, 0]);
-  screen(`<div style="position:absolute;inset:0;background:rgba(11,15,23,.6);backdrop-filter:blur(6px)"></div><div class="layout"><header><span class="bung outline title" style="color:#19d3c5">${tt ? 'CONTRARRELOJ' : 'CARRERA LIBRE'}</span><div class="hrow">${musicBtn()}${chipsHtml()}</div></header>
+  screen(`<div style="position:absolute;inset:0;background:rgba(11,15,23,.72)"></div><div class="layout"><header><span class="bung outline title" style="color:#19d3c5">${tt ? 'CONTRARRELOJ' : 'CARRERA LIBRE'}</span><div class="hrow">${musicBtn()}${chipsHtml()}</div></header>
   ${tt ? '<div class="sub" style="margin-bottom:8px">Corre solo contra el reloj con 3 Nitros. Tu mejor carrera queda grabada como un fantasma para que compitas contra él. Cada récord nuevo da 40 monedas.</div>' : ''}<main><div class="cards" style="grid-template-columns:repeat(auto-fill,minmax(260px,1fr))">${D.TRACKS.map(t => { const open = D.trackUnlocked(t); return `<button class="trk ${open ? '' : 'locked'}" data-t="${t.id}" style="max-width:none" data-sfx><img src="./thumbs/${t.id}.jpg" alt=""><div class="cap"><span class="bung" style="font-size:17px">${t.name}</span>${tt ? `<span class="bung" style="font-size:16px;color:${(S.records || {})[t.id] ? '#19d3c5' : '#aab4c8'}">${(S.records || {})[t.id] ? '⏱ ' + fmtT(S.records[t.id].time) : 'Sin récord'}</span><span class="wb" data-wb="${t.id}" style="position:absolute;left:8px;top:8px;padding:3px 8px;border-radius:8px;background:rgba(11,15,23,.75);font-weight:800;font-size:12px;display:none"></span>` : `<span style="display:flex;gap:2px">${[0, 1, 2].map(i => star(i < (S.stars[t.id] || 0) ? '#ffb81c' : 'rgba(255,255,255,.25)', 18)).join('')}</span>`}</div>${open ? '' : `<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding-bottom:26px">${lock(36)}</div>`}</button>`; }).join('')}</div></main><footer><button class="btn" id="bk" data-sfx>← VOLVER</button></footer></div>`);
   on('#bk', () => { audio.sfx('back'); showTitle(); });
   if (tt) cloud.bests().then(list => { for (const b of list) { const el = ui.querySelector(`[data-wb="${b.track}"]`); if (el) { el.style.display = 'block'; el.textContent = '🌎 ' + b.name + ' · ' + fmtT(b.time); } } }).catch(() => {});
@@ -612,7 +613,7 @@ function showResults() {
   const news = PR.recordRace({ place: me.place, track: t.id, stats: res.stats || {} });
   const after = snapshotUnlocks(); const newOnes = after.filter(x => !before.includes(x));
   audio.playMusic('menu');
-  screen(`<div style="position:absolute;inset:0;background:rgba(11,15,23,.55)"></div><div class="layout" style="align-items:center">
+  screen(`<div style="position:absolute;inset:0;background:rgba(11,15,23,.7)"></div><div class="layout" style="align-items:center">
   <header style="flex-direction:column;justify-content:center"><div class="bung ${me.place <= 3 ? 'big' : 'pink'}" style="font-size:clamp(40px,6vw,90px);line-height:1">${me.place === 1 ? 'FIN · ¡1º LUGAR!' : 'FIN · ' + me.place + 'º LUGAR'}</div>
   <div class="hrow" style="justify-content:center"><div class="chip dark">${[0, 1, 2].map(i => star(i < stars ? '#ffb81c' : 'rgba(255,255,255,.25)', 24)).join('')}<span style="margin-left:4px">${stars > prevStars ? '¡NUEVO RÉCORD!' : t.name}</span></div><div class="chip dark" title="Monedas ganadas">${paw('#ffc93c', 22)}<span>+${paws} monedas (${res.coins} recogidas)</span></div></div></header>
   <main style="width:min(720px,100%)"><div class="dark res" style="width:100%">${res.list.map(x => `<div class="r ${x.isPlayer ? 'me' : ''}"><span class="bung" style="width:30px">${x.place}</span><img src="${portrait(x.id)}" style="background:${hex(D.CHARS[x.id].kart[0])}" alt=""><span style="flex:1">${x.isPlayer && S.name ? S.name.replace(/</g, '&lt;') + ' · ' + D.CHARS[x.id].name : D.CHARS[x.id].name}</span><span style="opacity:.85">${x.time != null ? fmtT(x.time) : ''}</span>${gp ? `<span class="bung" style="width:64px;text-align:right">+${D.POINTS[x.place - 1]}</span>` : ''}</div>`).join('')}</div></main>
@@ -631,7 +632,7 @@ function showTTResults() {
   if (S.pin) cloud.record(S.name, S.pin, { track: t.id, time: best0.time, ch: S.char, kart: S.kart }).then(loadWorld, loadWorld); else setTimeout(loadWorld, 0);
   S.paws += r.player.coins * 5; D.persist(); audio.playMusic('menu'); if (isRec) audio.sfx('unlock');
   const diff = prev ? time - prev.time : null; const best = Math.min(...r.lapTimes.slice(0, 3));
-  screen(`<div style="position:absolute;inset:0;background:rgba(11,15,23,.6)"></div><div class="layout" style="align-items:center">
+  screen(`<div style="position:absolute;inset:0;background:rgba(11,15,23,.72)"></div><div class="layout" style="align-items:center">
   <header style="flex-direction:column;justify-content:center"><div class="bung ${isRec ? 'big' : 'pink'}" style="font-size:clamp(40px,6vw,86px);line-height:1">${isRec ? '¡NUEVO RÉCORD!' : 'FIN'}</div>
   <div class="bung" style="font-size:clamp(34px,5vw,64px);color:#fff">${fmtT(time)}</div>
   ${diff != null ? `<div class="chip dark" style="color:${diff < 0 ? '#2fbf71' : '#ff5a4a'}"><span>${diff < 0 ? '−' : '+'}${fmtT(Math.abs(diff))} vs. tu fantasma</span></div>` : '<div class="chip dark"><span>Primer tiempo: ya tienes fantasma en esta pista</span></div>'}</header>
@@ -665,12 +666,12 @@ function frame(now) {
   requestAnimationFrame(frame); renderer.info.autoReset = false; renderer.info.reset(); const last0 = last; const dt = Math.min(0.05, (now - last) / 1000); last = now; fpsN++; fpsT += dt; if (fpsT > 1) { fps = fpsN; fpsN = 0; fpsT = 0; }
   if (app.mode === 'race' && app.race) {
     const r = app.race; if (r.state === 'race' && !r.paused) { r._pf = (r._pf || 0) + (now - last0) / 1000; r._pn = (r._pn || 0) + 1; if (r._pf > 2) { const f = r._pn / r._pf; r._pf = 0; r._pn = 0;
-      if (f < 45 && curPR > 1) { curPR = Math.max(1, curPR - 0.15); applyPR(); } else if (f > 57 && curPR < maxPR()) { curPR = Math.min(maxPR(), curPR + 0.1); applyPR(); }
+      if (f < 45 && curPR > 0.75) { curPR = Math.max(0.75, curPR - 0.15); applyPR(); } else if (f > 57 && curPR < maxPR()) { curPR = Math.min(maxPR(), curPR + 0.1); applyPR(); }
       else if (f < 38 && curPR <= 1 && quality === 'alta' && !S.settings.qualityChosen) { setQuality('baja'); } } }
     const steps = +params.get('sim') || 1; for (let s = 0; s < steps; s++) { const sdt = steps > 1 ? 1 / 30 : dt; const inp = params.has('auto') ? r._ai(r.player, sdt) : readInput(); r.update(sdt, inp); if (s < steps - 1) updateHud(sdt); } if (r.net && online.connected) { r._ns = (r._ns || 0) + dt; if (r._ns > 0.066 && r.state !== 'intro') { r._ns = 0; online.send({ t: 's', d: r.netState() }); } for (const e of r.netOut) online.send({ t: 'ev', e }); r.netOut.length = 0; } r.aspect = lastW / Math.max(1, lastH); updateHud(dt); r.camera.aspect = innerWidth / innerHeight; draw(r.scene, r.camera);
-  } else if (app.mode === 'arcade' && app.arc) { const a = app.arc; a.aspect = lastW / Math.max(1, lastH); const steps = +params.get('sim') || 1; for (let s = 0; s < steps; s++) a.update(steps > 1 ? 1 / 30 : dt, params.has('arcbot') ? arcBot(a) : readArcInput()); updateArcHud(); if (aoPass) aoPass.enabled = false; drawArc(a.scene, a.camera);
+  } else if (app.mode === 'arcade' && app.arc) { const a = app.arc; if (a.state === 'play' && !a.paused) { a._pf = (a._pf || 0) + (now - last0) / 1000; a._pn = (a._pn || 0) + 1; if (a._pf > 2) { const f = a._pn / a._pf; a._pf = 0; a._pn = 0; if (f < 45 && curPR > 0.75) { curPR = Math.max(0.75, curPR - 0.15); applyPR(); } else if (f > 57 && curPR < maxPR()) { curPR = Math.min(maxPR(), curPR + 0.1); applyPR(); } } } a.aspect = lastW / Math.max(1, lastH); const steps = +params.get('sim') || 1; for (let s = 0; s < steps; s++) a.update(steps > 1 ? 1 / 30 : dt, params.has('arcbot') ? arcBot(a) : readArcInput()); updateArcHud(); if (aoPass) aoPass.enabled = false; drawArc(a.scene, a.camera);
   } else if (['select', 'garage'].includes(app.view) && studio) { studio.update(dt); draw(studio.scene, studio.cam); }
-  else if (menuScene) { app.menuT += dt; menuWorld.update?.(dt); const f = menuWorld.focus; const a = Math.sin(app.menuT * 0.12) * 0.35; menuCam.fov = 44; menuCam.position.copy(f.p).addScaledVector(f.n, 4.5 + a * 6); menuCam.position.y = 2.4 + Math.sin(app.menuT * 0.2) * 0.4; const tg = menuWorld.curve.getPointAt(0.976); menuCam.lookAt(tg.x, 2.6, tg.z); draw(menuScene, menuCam); }
+  else if (menuScene && (['title', 'boot'].includes(app.view) || (app._mt = (app._mt || 0) + dt) > 0.083)) { app._mt = 0; app.menuT += dt; menuWorld.update?.(dt); const f = menuWorld.focus; const a = Math.sin(app.menuT * 0.12) * 0.35; menuCam.fov = 44; menuCam.position.copy(f.p).addScaledVector(f.n, 4.5 + a * 6); menuCam.position.y = 2.4 + Math.sin(app.menuT * 0.2) * 0.4; const tg = menuWorld.curve.getPointAt(0.976); menuCam.lookAt(tg.x, 2.6, tg.z); draw(menuScene, menuCam); }
 }
 
 // ---------- arranque ----------

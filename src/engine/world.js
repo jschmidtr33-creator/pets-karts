@@ -86,6 +86,8 @@ export const THEMES = {
   twilight: { rock: 0x5a5068, dirt: 0x5a4a3a, sunElev: 2, sunAz: 230, turb: 6, ray: 4, mie: 0.01, fog: 0x8a6aa8, grassA: 0x4a8a5a, grassB: 0x3a6a4a, far: 0x5a4a7a, edge: 0x6a5a6a, trees: ['pine', 'leaf', 'cherry'], env: 0.5, hemi: [0xc0a0ff, 0x3a3050, 0.8], sun: 0xffa0c0, sunI: 2.4, lamps: true },
   rainbow: { rock: 0xb8a0d8, dirt: 0xd8b8e8, sunElev: 30, sunAz: 160, turb: 1.5, ray: 2.2, mie: 0.003, fog: 0xf0d6ff, grassA: 0xa6f0c6, grassB: 0x8fd9ff, far: 0xffc6e6, edge: 0xffd6f0, trees: ['candy', 'candy2', 'cherry', 'candy3'], env: 0.7, hemi: [0xffe0ff, 0x9ad0ff, 0.85], sun: 0xfff0ff, sunI: 3, rainbow: true },
   space: { space: true, pal: ['#ff3b6b', '#ff8a00', '#ffd23f', '#2fe07a', '#39d0ff', '#6b5bff', '#c45bff'], rail: [[0.3, 2.4, 4], [4, 0.6, 2.6]], neb: [0x6b2bff, 0xff2b8a, 0x2b8aff], bg: ['#05020f', '#1a0838', '#3a0d4a'] },
+  nebula: { space: true, pal: ['#ff4fd8', '#b44bff', '#5b6cff', '#19d3c5', '#5b6cff', '#b44bff'], rail: [[3.6, 0.5, 3.2], [0.3, 2.8, 3.4]], neb: [0xff2bb4, 0x7a2bff, 0x19c4d3], bg: ['#08010f', '#2a0838', '#4a0d4a'] },
+  galaxy: { space: true, pal: ['#ffd23f', '#ff8a00', '#ff3b30', '#ffd23f', '#ffffff'], rail: [[4, 2.6, 0.4], [4, 0.9, 0.3]], neb: [0xff8a1a, 0xffd23f, 0x2b6bff], bg: ['#020208', '#0a0a24', '#1a1040'] },
   orbit: { space: true, pal: ['#0a2a4a', '#103a66', '#39d0ff', '#103a66', '#0a2a4a'], rail: [[4, 1.6, 0.2], [0.3, 2.6, 4]], neb: [0x1a6bff, 0xff7a1a, 0x13c4b0], bg: ['#010409', '#06142a', '#0c2a44'], station: true },
   snow: { rock: 0x6d7584, dirt: 0x7d7a74, sunElev: 24, sunAz: 120, turb: 1.4, ray: 0.9, mie: 0.002, fog: 0xdbe7f6, grassA: 0xf3f7ff, grassB: 0xdfe8f7, far: 0xe9eff9, edge: 0xc9d4e6, trees: ['pineSnow', 'pineSnow', 'pineSnow', 'pine'], env: 0.7, hemi: [0xe0efff, 0xb9c8e0, 0.8], sun: 0xfff6ea, sunI: 3.0, snow: true }
 };
@@ -138,7 +140,7 @@ export function buildWorld(scene, renderer, opts = {}) {
   scene.fog = new THREE.Fog(th.fog, 320, 1700);
   scene.add(new THREE.HemisphereLight(th.hemi[0], th.hemi[1], th.hemi[2] * 0.75));
   const ldir = th.night ? new V3().setFromSphericalCoords(1, THREE.MathUtils.degToRad(48), THREE.MathUtils.degToRad(140)) : sun;
-  const sl = new THREE.DirectionalLight(th.sun, th.sunI * 1.15); sl.castShadow = true; sl.shadow.mapSize.set(4096, 4096);
+  const sl = new THREE.DirectionalLight(th.sun, th.sunI * 1.15); sl.castShadow = true; sl.shadow.mapSize.set(2048, 2048);
   const sc = sl.shadow.camera; sc.left = -70; sc.right = 70; sc.top = 70; sc.bottom = -70; sc.near = 1; sc.far = 500; sl.shadow.bias = -0.0004; sl.shadow.normalBias = 0.04; sl.shadow.radius = 4;
   scene.add(sl, sl.target); if (opts.shadowSize) sl.shadow.mapSize.set(opts.shadowSize, opts.shadowSize);
   const aimSun = (focus) => { sl.target.position.copy(focus); sl.position.copy(focus).addScaledVector(ldir, 200); };
