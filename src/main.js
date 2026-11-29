@@ -44,7 +44,7 @@ const weakDevice = (navigator.hardwareConcurrency || 8) <= 2 || (navigator.devic
 if ((S.settings.qv || 0) < 2) { S.settings.qv = 2; S.settings.qualityChosen = false; S.settings.quality = 'alta'; } // reinicia la calidad elegida antes (el celular quedaba en BAJA)
 let quality = S.settings.qualityChosen ? S.settings.quality : ((weakDevice && !isTouch) ? 'baja' : 'alta');
 const maxPR = () => Math.min(devicePixelRatio || 1, isTouch ? (quality === 'alta' ? 2 : 1.6) : (quality === 'alta' ? 1.5 : 1.25));
-const minPR = () => Math.min(devicePixelRatio || 1, isTouch ? (quality === 'alta' ? 2 : 1.6) : 0.8); // en celular la nitidez es fija: no se baja la resolución
+let prCap = 9, noBloom = false; const minPR = () => Math.min(devicePixelRatio || 1, prCap, isTouch ? (quality === 'alta' ? 2 : 1.6) : 0.8); // en celular la nitidez es fija: no se baja la resolución
 let curPR = Math.min(devicePixelRatio || 1, isTouch ? 2 : 1.25);
 const pixelRatio = () => Math.min(curPR, maxPR());
 const renderer = makeRenderer(innerWidth, innerHeight, { exposure: 0.86 });
@@ -62,7 +62,7 @@ function makeComposer() {
 makeComposer();
 function setQuality(q) { quality = q; applyPR(); }
 const fpsEl = params.has('fps') ? Object.assign(document.body.appendChild(document.createElement('div')), { style: 'position:fixed;left:50%;top:6px;transform:translateX(-50%);z-index:99;background:rgba(0,0,0,.6);color:#9ff2a0;font:800 13px monospace;padding:3px 8px;border-radius:8px;pointer-events:none' }) : null;
-function draw(scene, cam) { syncSize(); cam.aspect = lastW / lastH; cam.updateProjectionMatrix(); bloomPass.enabled = quality === 'alta'; renderPass.scene = scene; renderPass.camera = cam; if (aoPass) { aoPass.enabled = quality === 'alta'; aoPass.scene = scene; aoPass.camera = cam; } composer.render(); }
+function draw(scene, cam) { syncSize(); cam.aspect = lastW / lastH; cam.updateProjectionMatrix(); bloomPass.enabled = quality === 'alta' && !noBloom; renderPass.scene = scene; renderPass.camera = cam; if (aoPass) { aoPass.enabled = quality === 'alta'; aoPass.scene = scene; aoPass.camera = cam; } composer.render(); }
 function applyPR() { syncSize(true); }
 let lastW = 0, lastH = 0;
 const viewSize = () => { const vv = window.visualViewport; return [Math.round(vv ? vv.width : innerWidth), Math.round(vv ? vv.height : innerHeight)]; };
@@ -714,7 +714,7 @@ function frame(now) {
     const r = app.race; if (r.state === 'race' && !r.paused) { r._pf = (r._pf || 0) + (now - last0) / 1000; r._pn = (r._pn || 0) + 1; if (r._pf > 2) { const f = r._pn / r._pf; r._pf = 0; r._pn = 0;
       if (f < 45 && curPR > minPR()) { curPR = Math.max(minPR(), curPR - 0.15); applyPR(); } else if (f > 57 && curPR < maxPR()) { curPR = Math.min(maxPR(), curPR + 0.1); applyPR(); }
       else if (f < 38 && curPR <= minPR() + 0.01 && quality === 'alta' && !S.settings.qualityChosen && !isTouch) { setQuality('baja'); }
-      if (isTouch && f < 40) { r._slow = (r._slow || 0) + 1; if (r._slow === 1) r.scene.traverse(o => { if (o.userData.lite) o.visible = false; }); if (r._slow === 2) { renderer.shadowMap.autoUpdate = false; r._shadowSkip = true; } }
+      if (isTouch && f < 40) { r._slow = (r._slow || 0) + 1; if (r._slow === 1) r.scene.traverse(o => { if (o.userData.lite) o.visible = false; }); if (r._slow === 2) { renderer.shadowMap.autoUpdate = false; r._shadowSkip = true; } if (r._slow === 3) { r.lowFx = true; if (r.crowd) { r.crowd.body.visible = r.crowd.head.visible = false; r.crowd = null; } if (r.vitrina) r.vitrina.birds.forEach(b => b.m.visible = false); } if (r._slow === 4) { prCap = 1.6; curPR = Math.min(curPR, 1.6); applyPR(); } if (r._slow === 5) { prCap = 1.35; curPR = Math.min(curPR, 1.35); applyPR(); noBloom = true; } }
       if (fpsEl) fpsEl.textContent = `${Math.round(f)} fps · ${renderer.getPixelRatio().toFixed(2)}x${r._slow ? ' · ahorro ' + Math.min(2, r._slow) : ''}`; } }
     if (r._shadowSkip) { r._sf = (r._sf || 0) + 1; renderer.shadowMap.needsUpdate = r._sf % 2 === 0; }
     const steps = +params.get('sim') || 1; for (let s = 0; s < steps; s++) { const sdt = steps > 1 ? 1 / 30 : dt; const inp = params.has('auto') ? r._ai(r.player, sdt) : readInput(); r.update(sdt, inp); if (s < steps - 1) updateHud(sdt); } if (r.net && online.connected) { r._ns = (r._ns || 0) + dt; if (r._ns > 0.066 && r.state !== 'intro') { r._ns = 0; online.send({ t: 's', d: r.netState() }); } for (const e of r.netOut) online.send({ t: 'ev', e }); r.netOut.length = 0; } r.aspect = lastW / Math.max(1, lastH); updateHud(dt); r.camera.aspect = innerWidth / innerHeight; draw(r.scene, r.camera);

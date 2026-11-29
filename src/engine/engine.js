@@ -129,11 +129,14 @@ export function bakeGroup(group, opts = {}) {
 const _rim = (m, col = 0xffffff, k = 0.35) => { m.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n  { float fr = pow(1.0 - clamp(dot(normalize(vNormal), normalize(vViewPosition)), 0.0, 1.0), 3.0); totalEmissiveRadiance += vec3(${new THREE.Color(col).r.toFixed(3)}, ${new THREE.Color(col).g.toFixed(3)}, ${new THREE.Color(col).b.toFixed(3)}) * fr * ${k.toFixed(2)}; }`); }; m.customProgramCacheKey = () => 'rim' + k; return m; };
 const _bakeMats = { paint: _rim(new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.32, metalness: 0.2, clearcoat: 1, clearcoatRoughness: 0.06 }), 0xfff2d8, 0.4), matte: _rim(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, metalness: 0.02 }), 0xfff2d8, 0.32), metal: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.18, metalness: 1 }), gloss: new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.06, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.02 }), fur: _rim(new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.58, metalness: 0, sheen: 1, sheenRoughness: 0.42, sheenColor: new THREE.Color(0xffffff), clearcoat: 0.12, clearcoatRoughness: 0.5 }), 0xfff4e6, 0.5), glow: new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }) };
 // Kart listo para jugar: ruedas delanteras separadas (para girar) y el resto fusionado.
-export function bakeKart(k) {
+export function bakeKart(k, opts = {}) {
   // ruedas (giran), piloto (se anima) y carrocería se fusionan por separado
   const wheels = k.children.filter(o => o !== k.userData.chassis && o !== k.userData.char && o.type === 'Group');
-  const front = wheels.filter(w => w.position.z > 0.5), rear = wheels.filter(w => w.position.z <= 0.5);
-  const sep = [...wheels]; if (k.userData.char) sep.push(k.userData.char);
+  let front = wheels.filter(w => w.position.z > 0.5); let rear = wheels.filter(w => w.position.z <= 0.5);
+  if (opts.lite && front.length === 2) { const ax = new THREE.Group(); ax.position.set(0, front[0].position.y, front[0].position.z); ax.userData.r = front[0].userData.r; k.add(ax); for (const w of front) { w.position.y = 0; w.position.z = 0; ax.add(w); } wheels.splice(wheels.indexOf(front[0]), 1); wheels.splice(wheels.indexOf(front[1]), 1); wheels.push(ax); front = [ax]; }
+  if (rear.length === 2 && Math.abs(rear[0].position.z - rear[1].position.z) < 0.01 && Math.abs(rear[0].position.y - rear[1].position.y) < 0.01) { // un solo eje trasero = menos mallas
+    const ax = new THREE.Group(); ax.position.set(0, rear[0].position.y, rear[0].position.z); ax.userData.r = rear[0].userData.r; k.add(ax); for (const w of rear) { w.position.y = 0; w.position.z = 0; ax.add(w); } wheels.splice(0, wheels.length, ...front, ax); rear = [ax]; }
+  const sep = [...wheels]; if (k.userData.char && !opts.lite) sep.push(k.userData.char); if (opts.lite) k.userData.char = null;
   for (const g of sep) bakeGroup(g);
   for (const w of wheels) w.rotation.order = 'YXZ';
   bakeGroup(k, { skip: (o) => sep.some(w => { let p = o.parent; while (p) { if (p === w) return true; p = p.parent; } return false; }) });
