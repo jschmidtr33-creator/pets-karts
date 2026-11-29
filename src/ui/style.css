@@ -313,3 +313,11 @@ button,.btn{-webkit-appearance:none;appearance:none;-webkit-tap-highlight-color:
 .btn{background-color:#2d1f68}
 .btn.primary{background-color:#ffb02e}
 .btn.teal{background-color:#2fd3e6}
+.boostfx{position:absolute;inset:0;pointer-events:none;background:repeating-conic-gradient(from 0deg at 50% 55%,rgba(255,255,255,0) 0deg 5deg,rgba(255,240,200,.35) 5.5deg 6deg,rgba(255,255,255,0) 6.5deg 12deg);-webkit-mask:radial-gradient(circle at 50% 55%,transparent 32%,#000 70%);mask:radial-gradient(circle at 50% 55%,transparent 32%,#000 70%);animation:boostFx .65s ease-out forwards}
+@keyframes boostFx{0%{opacity:0;transform:scale(1.15)}15%{opacity:1}100%{opacity:0;transform:scale(1)}}
+/* resultados con podio 3D visible */
+.res-shade{background:linear-gradient(180deg,rgba(14,8,34,.75) 0%,rgba(14,8,34,0) 24%,rgba(14,8,34,0) 50%,rgba(10,6,26,.9) 72%)}
+.res-pod>main{flex:none;max-height:34vh;margin-top:auto}
+.res-pod>header{border-bottom:0}
+.res-pod .res .r{padding:5px 10px}
+@media (min-aspect-ratio:1/1){.res-pod>main{max-height:30vh}}

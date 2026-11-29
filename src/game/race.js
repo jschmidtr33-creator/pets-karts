@@ -4,6 +4,7 @@ import { buildWorld } from '../engine/world.js';
 import * as IT from '../engine/items.js';
 import * as MON from '../engine/monsters.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { CHARS, CHAR_ORDER, finalStats, TRACKS } from './data.js';
 import { audio } from '../audio/audio.js';
 import { SpriteParticles, blobShadow } from '../engine/fx.js';
@@ -108,7 +109,7 @@ export class Race {
       const gi = net ? net.grid.indexOf(slots[i0_]) : i0_; const i = gi;
       const isP = i0_ === 0; const last = ids.length - 1; const row = Math.floor((last - i) / 2); const lane = ((last - i) % 2 ? 1 : -1) * 4.8;
       const info = net && !isP ? net.players[slots[i0_]] : null;
-      const body = isP ? playerKart : info ? info.kart : ['classic', 'buggy', 'bolido', 'burbuja', 'lowrider', 'cohete', 'monstruo'][(i * 5) % 7];
+      const body = isP ? playerKart : info ? info.kart : ['classic', 'buggy', 'bolido', 'jeep', 'burbuja', 'lowrider', 'cohete', 'monstruo'][(i * 5) % 8];
       const k = this._makeKart(id, body, isP, isP ? finalStats(id, playerKart, upgrades) : finalStats(id, body, { motor: 1, llantas: 1, turbo: 1, derrape: 1, peso: 1 }), info);
       const u = 1 - (row * 8 + 6) / this.td.L; const i0 = this.td.at(Math.round(u * this.td.N));
       k.pos.copy(this.td.p[i0]).addScaledVector(this.td.n[i0], lane); k.heading = this.td.heading(i0); k.idx = i0;
@@ -130,7 +131,7 @@ export class Race {
     const shield = IT.bubbleShield(2.7); shield.position.y = 1.7; shield.visible = false; mesh.add(shield);
     const front = mesh.userData.front; const shadow = blobShadow(); this.scene.add(shadow);
     const glider = IT.glider(CHARS[id].kart[1]); glider.visible = false; mesh.add(glider);
-    return { id, isPlayer, mesh, shadow, glider, gliding: false, air: false, trick: 0, frozen: 0, lastGood: 0, squash: 0, flames: fl, shieldMesh: shield, front, stats, pos: new V3(), heading: 0, speed: 0, y: 0, vy: 0, visDrift: 0, drift: 0, driftCharge: 0, driftStage: 0, boost: 0, spin: 0, spinAng: 0, slide: 0, slow: 0, shield: 0, golden: 0, magnet: 0, coins: 0, item: null, count: 0, roulette: 0, idx: 0, lap: 0, passedHalf: true, progress: 0, place: 1, finished: false, finishTime: 0, offroad: false, steer: 0, wallT: 0, rocket: 0,
+    return { id, body, isPlayer, mesh, shadow, glider, gliding: false, air: false, trick: 0, frozen: 0, lastGood: 0, squash: 0, flames: fl, shieldMesh: shield, front, stats, pos: new V3(), heading: 0, speed: 0, y: 0, vy: 0, visDrift: 0, drift: 0, driftCharge: 0, driftStage: 0, boost: 0, spin: 0, spinAng: 0, slide: 0, slow: 0, shield: 0, golden: 0, magnet: 0, coins: 0, item: null, count: 0, roulette: 0, idx: 0, lap: 0, passedHalf: true, progress: 0, place: 1, finished: false, finishTime: 0, offroad: false, steer: 0, wallT: 0, rocket: 0,
       ai: { lane: 0, skill: 1, itemT: 0, laneT: rnd() * 10, driftHold: 0, stuck: 0 } };
   }
   _gapAt(u) { return this.gaps.some(([a, b]) => u > a - 0.012 && u < b + 0.012); }
@@ -278,7 +279,7 @@ export class Race {
     for (const k of this.karts) { if (k.remote) { this._netKart(k, dt); continue; } if (racing) { const inp = k.isPlayer && !k.finished ? input : this._ai(k, dt); this._kartPhysics(k, inp, dt); } }
     if (racing && this.tt) { this._record(dt); this._updateGhost(); }
     if (racing) this._skids(dt);
-    if (this.weather === undefined) { this._initWeather(); this._initCanyon(); this._initBranch(); if (!this.trackDef.feature || this.trackDef.feature === 'atajo') this._initShortcut(); this._initCrowd(); } if (this.canyon) this._canyonFx(dt); if (this.weather) this._weatherFx(dt); if (this.crowd) this._crowdFx(dt);
+    if (this.weather === undefined) { if (this.trackDef.id === 'parque') this._showcase(); this._initWeather(); this._initCanyon(); this._initBranch(); if (!this.trackDef.feature || this.trackDef.feature === 'atajo') this._initShortcut(); this._initCrowd(); } if (this.canyon) this._canyonFx(dt); if (this.vitrina) this._showcaseFx(dt); if (this.weather) this._weatherFx(dt); if (this.crowd) this._crowdFx(dt);
     if (this.trackDef.meteors && this.state !== 'intro') this._meteors(dt);
     if (this.space) this._spaceFx(dt, racing);
     if (this.fxL.length) this._fxList(dt); if (this.mons !== false && !this.tt && this.state !== 'intro') { this._monsters(dt, racing); if (this.boss) this._boss(dt, racing); }
@@ -420,6 +421,54 @@ export class Race {
       if (rnd() < dt * 0.06 && this.state === 'race') { this.events.push({ type: 'flash' }); setTimeout(() => audio.sfx('boom'), 600); } }
     if (this._dust) { const D = this._dust, p = D.pos, wind = this.weather === 'arena' ? 22 : 9; for (let i = 0; i < D.n; i++) { const o = D.off[i]; o[0] += dt * wind; o[1] -= dt * (this.weather === 'arena' ? 1 : 4); o[2] += Math.sin(T + i) * dt * 2; if (o[0] > 45) o[0] -= 90; if (o[1] < -1) o[1] += 20; p[i * 3] = c.x + o[0]; p[i * 3 + 1] = c.y - 6 + o[1]; p[i * 3 + 2] = c.z + o[2]; } D.m.geometry.attributes.position.needsUpdate = true; }
   }
+  // ---------- pista vitrina (Valle Verde): cascada, río, molinos y aves ----------
+  _showcase() {
+    const td = this.td, W = this.world, N = td.N; const H = (x, z) => W.hAt(x, z, W.dist(x, z)); const V = { mills: [], birds: [], water: [] };
+    // molinos de viento en las colinas
+    const millM = new THREE.MeshStandardMaterial({ color: 0xf4efe6, roughness: 0.6 }), roofM = new THREE.MeshStandardMaterial({ color: 0xc8322a, roughness: 0.5 }), bladeM = new THREE.MeshStandardMaterial({ color: 0xfff8ee, roughness: 0.7, side: THREE.DoubleSide });
+    for (const [u, lat] of [[0.18, 70], [0.42, -85], [0.66, 95], [0.84, -70]]) { const i = td.at(Math.round(u * N)); const p = td.p[i].clone().addScaledVector(td.n[i], lat); p.y = H(p.x, p.z) - 0.8; const g = new THREE.Group(); g.position.copy(p);
+      const tower = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 3.6, 16, 18), millM); tower.position.y = 8; g.add(tower); const roof = new THREE.Mesh(new THREE.ConeGeometry(3.0, 4.5, 18), roofM); roof.position.y = 18.2; g.add(roof);
+      for (let w = 0; w < 3; w++) { const win = new THREE.Mesh(new THREE.PlaneGeometry(1, 1.4), new THREE.MeshStandardMaterial({ color: 0x3a6a9a, roughness: 0.2, metalness: 0.4 })); win.position.set(0, 5 + w * 4, 3.4 - w * 0.4); g.add(win); }
+      const hub = new THREE.Group(); hub.position.set(0, 15.5, 3.3); g.add(hub); for (let b = 0; b < 4; b++) { const arm = new THREE.Group(); arm.rotation.z = b * Math.PI / 2; const bl = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 9), bladeM); bl.position.set(0.8, 5, 0); arm.add(bl); const bar = new THREE.Mesh(new THREE.BoxGeometry(0.25, 10, 0.25), roofM); bar.position.y = 5; arm.add(bar); hub.add(arm); }
+      g.lookAt(td.p[i].x, p.y, td.p[i].z); g.traverse(o => { if (o.isMesh) o.castShadow = true; }); this.scene.add(g); V.mills.push(hub); }
+    // cascada con lago y río junto a la pista
+    const iw = td.at(Math.round(0.3 * N)); const side = -1; const lake = td.p[iw].clone().addScaledVector(td.n[iw], side * (HALF + 30)); lake.y = 0;
+    const cliff = lake.clone().addScaledVector(td.n[iw], side * 16);
+    this._terrainEdit((x, y, z) => { const d = Math.hypot(x - lake.x, z - lake.z); if (d > 30) return null; const f = d < 17 ? 1 : 1 - (d - 17) / 13; return { y: y * (1 - f) + -2.2 * f, c: d < 19 ? [0.55, 0.5, 0.42] : null }; });
+    this._clearArea((x, z) => Math.hypot(x - lake.x, z - lake.z) < 22 || Math.hypot(x - cliff.x, z - cliff.z) < 14);
+    const rockM = new THREE.MeshStandardMaterial({ color: 0x8a8478, roughness: 0.95, flatShading: true }); const mossM = new THREE.MeshStandardMaterial({ color: 0x4f8a3a, roughness: 1, flatShading: true });
+    const tang = td.t[iw]; for (let k = 0; k < 26; k++) { const a = (k / 26 - 0.5) * 2.4; const r = 9 + Math.random() * 4; const pos = cliff.clone().addScaledVector(tang, Math.sin(a) * r).addScaledVector(td.n[iw], side * (Math.cos(a) * 5 - 1)); const h = 4 + Math.random() * 3; for (let l = 0; l < 4; l++) { const rk = new THREE.Mesh(new THREE.DodecahedronGeometry(3 + Math.random() * 1.8, 0), l === 3 ? mossM : rockM); rk.position.copy(pos).setY(-1 + l * h * 0.9); rk.rotation.set(Math.random() * 3, Math.random() * 3, 0); rk.scale.set(1.2, 1.1, 1.2); rk.castShadow = true; this.scene.add(rk); } }
+    const fallTex = canvasTexLocal(128, 256, (g) => { const gr = g.createLinearGradient(0, 0, 128, 0); gr.addColorStop(0, 'rgba(180,225,255,0)'); gr.addColorStop(0.15, 'rgba(200,235,255,.9)'); gr.addColorStop(0.85, 'rgba(200,235,255,.9)'); gr.addColorStop(1, 'rgba(180,225,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 256); for (let i = 0; i < 90; i++) { g.fillStyle = `rgba(255,255,255,${0.3 + Math.random() * 0.6})`; g.fillRect(10 + Math.random() * 108, Math.random() * 256, 2 + Math.random() * 3, 14 + Math.random() * 30); } });
+    fallTex.wrapT = THREE.RepeatWrapping; const fallM = new THREE.MeshBasicMaterial({ map: fallTex, transparent: true, depthWrite: false, side: THREE.DoubleSide, color: new THREE.Color(1.3, 1.4, 1.5) }); const fall = new THREE.Mesh(new THREE.PlaneGeometry(7, 15, 1, 8), fallM); const fp = cliff.clone().addScaledVector(td.n[iw], -side * 3.8); fall.position.copy(fp).setY(6.2); fall.lookAt(lake.x, 6.2, lake.z); this.scene.add(fall); V.fallTex = fallTex; V.fallBase = fp.clone().setY(0.3);
+    const waterM = new THREE.MeshStandardMaterial({ color: 0x2a9ad8, roughness: 0.05, metalness: 0.3, transparent: true, opacity: 0.88, emissive: 0x0a3a5a }); const lakeM = new THREE.Mesh(new THREE.CircleGeometry(15, 48), waterM); lakeM.rotation.x = -Math.PI / 2; lakeM.position.copy(lake).setY(-0.4); this.scene.add(lakeM);
+    const rip = new THREE.Mesh(new THREE.RingGeometry(1.5, 2.2, 40), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.5, depthWrite: false })); rip.rotation.x = -Math.PI / 2; rip.position.copy(fp).setY(-0.3); this.scene.add(rip); V.rip = rip;
+    // aves volando en bandada
+    const birdG = new THREE.BufferGeometry(); birdG.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0.4, -1.1, 0.1, -0.2, 0, 0, -0.3, 0, 0, 0.4, 1.1, 0.1, -0.2, 0, 0, -0.3], 3)); birdG.computeVertexNormals(); const birdM = new THREE.MeshBasicMaterial({ color: 0x2a2a35, side: THREE.DoubleSide });
+    for (let f = 0; f < 2; f++) { const c = td.p[td.at(Math.round((0.25 + f * 0.45) * N))].clone(); for (let b = 0; b < 7; b++) { const m = new THREE.Mesh(birdG, birdM); this.scene.add(m); V.birds.push({ m, c, r: 40 + f * 15, off: new V3(((b % 2) * 2 - 1) * Math.ceil(b / 2) * 2.2, Math.random(), -Math.ceil(b / 2) * 2.4), sp: 0.12 + f * 0.04, ph: Math.random() * 6, y: 28 + f * 6 }); } }
+    this.vitrina = V;
+  }
+  _showcaseFx(dt) { const V = this.vitrina, T = this.time; for (const h of V.mills) h.rotation.z += dt * 0.9; V.fallTex.offset.y -= dt * 1.6;
+    if (V.rip) { const f = (T * 0.8) % 1; V.rip.scale.setScalar(1 + f * 3); V.rip.material.opacity = 0.55 * (1 - f); }
+    if (rnd() < 0.6 && this.player.pos.distanceToSquared(V.fallBase) < 160 * 160) this.smoke.emit(V.fallBase.clone().add(new V3((rnd() - 0.5) * 6, 0, (rnd() - 0.5) * 3)), new V3((rnd() - 0.5) * 3, 2 + rnd() * 2, (rnd() - 0.5) * 3), 1.4, new THREE.Color(0.95, 0.98, 1), 2.2, { grow: 2.5, alpha: 0.35, drag: 1 });
+    for (const b of V.birds) { const a = T * b.sp + b.ph * 0; const dir = new V3(Math.cos(a + Math.PI / 2), 0, -Math.sin(a + Math.PI / 2)); const base = b.c.clone().add(new V3(Math.cos(a) * b.r, b.y + Math.sin(T * 0.7) * 2, Math.sin(a) * -b.r)); const side = new V3(dir.z, 0, -dir.x); b.m.position.copy(base).addScaledVector(side, b.off.x).addScaledVector(dir, b.off.z).setY(base.y + b.off.y); b.m.rotation.y = Math.atan2(dir.x, dir.z); b.m.scale.set(1, 1 + Math.sin(T * 9 + b.ph) * 0.9, 1); }
+  }
+  // ---------- podio 3D de resultados ----------
+  showPodium() {
+    if (this.podium || this.space || this.net) return; const td = this.td, i0 = td.at(Math.round(-30 * td.perUnit)); const sd = 1; const c = td.p[i0].clone().addScaledVector(td.n[i0], sd * (HALF + 20)); c.y = 0;
+    this._terrainEdit((x, y, z) => { const d = Math.hypot(x - c.x, z - c.z); if (d > 26) return null; const f = d < 16 ? 1 : 1 - (d - 16) / 10; return { y: y * (1 - f) + -0.1 * f }; });
+    this._clearArea((x, z) => (x - c.x) ** 2 + (z - c.z) ** 2 < 15 * 15 && Math.abs(td.nearest(new V3(x, 0, z)).lat) > HALF + 1);
+    const g = new THREE.Group(); g.position.copy(c); const face = Math.atan2(-td.n[i0].x * sd, -td.n[i0].z * sd); g.rotation.y = face; this.scene.add(g);
+    const stage = new THREE.Mesh(new THREE.CylinderGeometry(9.5, 10, 0.4, 48), new THREE.MeshStandardMaterial({ color: 0x2a1650, roughness: 0.4, metalness: 0.3 })); stage.position.y = 0.2; stage.receiveShadow = true; g.add(stage);
+    const ringM = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.6, 0.8, 3), toneMapped: false }); const ring = new THREE.Mesh(new THREE.TorusGeometry(9.7, 0.12, 8, 80), ringM); ring.rotation.x = Math.PI / 2; ring.position.y = 0.42; g.add(ring);
+    const spots = [[0, 2.4, 0xffc94a, 1], [-4.2, 1.6, 0xd8dde8, 2], [4.2, 1.0, 0xd08a4a, 3]]; const top = this.order.slice(0, 3); const P = { c: c.clone(), ang: face, t: 0, karts: [], g };
+    spots.forEach(([x, h, col, n], i) => { const blk = new THREE.Mesh(new RoundedBoxGeometry(3.8, h, 3.6, 4, 0.18), new THREE.MeshPhysicalMaterial({ color: col, metalness: 0.75, roughness: 0.22, clearcoat: 1 })); blk.position.set(x, 0.4 + h / 2, 0); blk.castShadow = blk.receiveShadow = true; g.add(blk);
+      const num = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 1.6), new THREE.MeshBasicMaterial({ map: canvasTexLocal(128, 128, (x2) => { x2.fillStyle = '#fff'; x2.font = '900 110px "Lilita One", sans-serif'; x2.textAlign = 'center'; x2.textBaseline = 'middle'; x2.fillText(String(n), 64, 70); }), transparent: true, toneMapped: false })); num.position.set(x, 0.4 + h / 2, 1.81); g.add(num);
+      const k = top[i]; if (!k) return; const km = bakeKart(makeKart(k.id, { body: k.body, ...(k.isPlayer ? this.look : k.info?.look || {}) })); km.position.set(x, 0.4 + h, 0); km.rotation.y = 0.35 * Math.sign(-x || 0.0001) * (x ? 1 : 0); g.add(km); P.karts.push({ m: km, n, ph: i }); });
+    this.podium = P;
+  }
+  _podiumFx(dt) { const P = this.podium; for (const pk of P.karts) { const ch = pk.m.userData.char; if (!ch || !ch.userData.base) continue; const t = P.t * (pk.n === 1 ? 7 : 5) + pk.ph; ch.position.y = ch.userData.base.y + Math.abs(Math.sin(t)) * (pk.n === 1 ? 0.6 : 0.35); ch.rotation.y = Math.sin(P.t * 2 + pk.ph) * 0.6; ch.rotation.z = Math.sin(t * 0.5) * 0.12; }
+    for (let i = 0; i < 3; i++) { const a = rnd() * Math.PI * 2, r = rnd() * 6; this.solidP.emit(new V3(P.c.x + Math.cos(a) * r, P.c.y + 9 + rnd() * 2, P.c.z + Math.sin(a) * r), new V3((rnd() - 0.5) * 2, -2 - rnd() * 2, (rnd() - 0.5) * 2), 3.2, new THREE.Color().setHSL(rnd(), 1, 0.55), 0.1, 3); }
+    if (rnd() < dt * 1.5) { const p = new V3(P.c.x + (rnd() - 0.5) * 30, P.c.y + 18 + rnd() * 8, P.c.z + (rnd() - 0.5) * 30); const col = new THREE.Color().setHSL(rnd(), 1, 0.6).multiplyScalar(4); for (let i = 0; i < 40; i++) { const v = new V3(rnd() - 0.5, rnd() - 0.5, rnd() - 0.5).normalize().multiplyScalar(9 + rnd() * 3); this.glowS.emit(p, v, 1.2, col, 0.5, { grav: 4, drag: 1.2 }); } audio.sfx('boom'); } }
   // ---------- terreno: utilidades ----------
   _terrainEdit(fn) { const ter = this.scene.getObjectByName('terrain'); if (!ter) return; const pa = ter.geometry.attributes.position; const col = ter.geometry.attributes.color; let ch = false; for (let i = 0; i < pa.count; i++) { const r = fn(pa.getX(i), pa.getY(i), pa.getZ(i)); if (r) { pa.setY(i, r.y); if (col && r.c) col.setXYZ(i, r.c[0], r.c[1], r.c[2]); ch = true; } } if (ch) { pa.needsUpdate = true; if (col) col.needsUpdate = true; ter.geometry.computeVertexNormals(); ter.geometry.computeBoundingSphere(); } }
   _clearArea(test, keep = []) { const M = new THREE.Matrix4(), P = new V3(), Z = new THREE.Matrix4().makeScale(0, 0, 0); const boxes = new Set(this.boxes.map(b => b.g));
@@ -704,9 +753,10 @@ export class Race {
         const col = [new C(2.2, 2.2, 2.4), new C(0.5, 1.5, 6), new C(6, 2, 0.3), new C(5, 0.8, 4.2)][k.driftStage];
         for (const s of [-1, 1]) { const w = wheel(s);
           if (k.driftStage > 0) { this.glowS.emit(w, new V3(0, 0, 0), 0.06, col, 1.6 + Math.random() * 0.8);
-            for (let i = 0; i < 2; i++) this.glowS.emit(w, new V3((rnd() - 0.5) * 5 + side.x * s * 3, 2 + rnd() * 4, (rnd() - 0.5) * 5 + side.z * s * 3).addScaledVector(tmpV, -5), 0.35, col, 0.35 + rnd() * 0.3, { grav: 16 }); }
+            for (let i = 0; i < 1 + k.driftStage; i++) this.glowS.emit(w, new V3((rnd() - 0.5) * 5 + side.x * s * 3, 2 + rnd() * 4, (rnd() - 0.5) * 5 + side.z * s * 3).addScaledVector(tmpV, -5), 0.35, col, 0.35 + rnd() * 0.3, { grav: 16 }); }
           if (rnd() < 0.6) this.smoke.emit(w.clone().setY(0.4), new V3((rnd() - 0.5), 1 + rnd(), (rnd() - 0.5)).addScaledVector(tmpV, -2), 0.8, th.night ? new C(0.6, 0.6, 0.7) : new C(0.95, 0.95, 0.97), 1.0, { grow: 3.2, alpha: 0.38, drag: 1.5 }); }
       }
+      if (k.isPlayer) { const bo = k.boost > 0; if (bo && !k._wasBoost) this.events.push({ type: 'boostfx' }); k._wasBoost = bo; }
       // turbo: llamarada brillante, brasas y estela de humo
       if (k.boost > 0) { const ex = k.pos.clone().addScaledVector(tmpV, -2.5).setY(1.3 + k.y);
         let c1 = new C(6, 2.2, 0.4), c2 = new C(5, 1.6 + rnd(), 0.3); const tr = k.isPlayer && this.trail;
@@ -716,6 +766,7 @@ export class Race {
         if (tr) for (let i = 0; i < 2; i++) this.glowS.emit(ex.clone().add(new V3((rnd() - 0.5) * 1.5, rnd() - 0.3, (rnd() - 0.5) * 1.5)), tmpV.clone().multiplyScalar(-4), 0.7, c2, 0.4);
         if (rnd() < 0.5) this.smoke.emit(ex, tmpV.clone().multiplyScalar(-3).add(new V3(0, 1.5, 0)), 0.9, new C(0.55, 0.55, 0.6), 1.2, { grow: 3.5, alpha: 0.3, drag: 1 }); }
       // tierra/nieve/arena fuera de pista y polvo suave a alta velocidad
+      if (k.offroad && spd > 12 && rnd() < 0.6 && k.pos.distanceToSquared(this.camera.position) < 2500) { const pc = th.snow ? new C(0.85, 0.9, 1) : th.ocean ? new C(0.8, 0.68, 0.42) : th.lava ? new C(0.25, 0.16, 0.13) : rnd() < 0.5 ? new C(0.35, 0.6, 0.2) : new C(0.42, 0.32, 0.22); const w = wheel(rnd() < 0.5 ? -1 : 1); this.solidP.emit(w.setY(0.3 + k.y), new V3((rnd() - 0.5) * 5, 3 + rnd() * 4, (rnd() - 0.5) * 5).addScaledVector(tmpV, -4), 0.7, pc, 0.16, 12); }
       if (k.offroad && spd > 8) { const col = th.snow ? new C(0.97, 0.98, 1) : th.ocean ? new C(0.9, 0.8, 0.55) : th.lava ? new C(0.35, 0.22, 0.18) : new C(0.55, 0.45, 0.3); for (const s of [-1, 1]) this.smoke.emit(wheel(s), new V3((rnd() - 0.5) * 3, 2 + rnd() * 2.5, (rnd() - 0.5) * 3).addScaledVector(tmpV, -3), 0.7, col, 0.8, { grow: 2.6, alpha: 0.65, grav: 3 }); }
       else if (spd > 32 && rnd() < 0.25) this.smoke.emit(wheel(rnd() < 0.5 ? -1 : 1), new V3(0, 0.6, 0).addScaledVector(tmpV, -2), 0.5, new C(0.85, 0.85, 0.88), 0.8, { grow: 2.2, alpha: 0.14 });
       // mareado: estrellitas girando
@@ -740,7 +791,7 @@ export class Race {
       this.glowS.emit(pos, new V3(0, 0, 0), 0.15, new C(3, 3, 3), 6); }
     else if (kind === 'coin') { for (let i = 0; i < 8; i++) this.starsP.emit(pos, new V3((rnd() - 0.5) * 6, rnd() * 6, (rnd() - 0.5) * 6), 0.5, new C(4, 3, 0.8), 0.45, { grav: 6 }); }
     else if (kind === 'hit') { for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; this.starsP.emit(pos, new V3(Math.cos(a) * 7, 3 + rnd() * 3, Math.sin(a) * 7), 0.7, new C(3.5, 3, 0.6), 0.9, { grav: 8, drag: 1.5 }); } this.glowS.emit(pos, new V3(), 0.12, new C(4, 3.5, 2), 5); }
-    else if (kind === 'boom') { this.glowS.emit(pos, new V3(), 0.25, new C(6, 2, 0.4), 12); for (let i = 0; i < 30; i++) this.glowS.emit(pos, new V3((rnd() - 0.5) * 16, rnd() * 10, (rnd() - 0.5) * 16), 0.6, new C(5, 1.5 + rnd(), 0.3), 0.7, { grav: 10 }); for (let i = 0; i < 12; i++) this.smoke.emit(pos, new V3((rnd() - 0.5) * 6, 3 + rnd() * 4, (rnd() - 0.5) * 6), 1.4, new C(0.3, 0.28, 0.3), 2, { grow: 6, alpha: 0.6, drag: 1.5 }); }
+    else if (kind === 'boom') { const ring = new THREE.Mesh(new THREE.TorusGeometry(1, 0.35, 8, 40), new THREE.MeshBasicMaterial({ color: new C(4, 1.6, 0.4), toneMapped: false, transparent: true, depthWrite: false })); ring.rotation.x = Math.PI / 2; ring.position.copy(pos).setY(0.6); this.scene.add(ring); this.fxL.push({ t: 0, T: 0.5, up: (f) => { const sc = 1 + f * 9; ring.scale.set(sc, sc, 1 + f * 2); ring.material.opacity = 1 - f; if (f >= 1) { this.scene.remove(ring); ring.geometry.dispose(); ring.material.dispose(); } } }); for (let i = 0; i < 16; i++) this.solidP.emit(pos.clone(), new V3((rnd() - 0.5) * 18, 6 + rnd() * 10, (rnd() - 0.5) * 18), 1.1, new C(0.18, 0.15, 0.14), 0.3, 26); this.glowS.emit(pos, new V3(), 0.25, new C(6, 2, 0.4), 12); for (let i = 0; i < 30; i++) this.glowS.emit(pos, new V3((rnd() - 0.5) * 16, rnd() * 10, (rnd() - 0.5) * 16), 0.6, new C(5, 1.5 + rnd(), 0.3), 0.7, { grav: 10 }); for (let i = 0; i < 12; i++) this.smoke.emit(pos, new V3((rnd() - 0.5) * 6, 3 + rnd() * 4, (rnd() - 0.5) * 6), 1.4, new C(0.3, 0.28, 0.3), 2, { grow: 6, alpha: 0.6, drag: 1.5 }); }
   }
   _syncMeshes(dt) {
     for (const k of this.karts) {
@@ -769,6 +820,7 @@ export class Race {
   }
   _camera(dt) {
     const p = this.player; const cam = this.camera;
+    if (this.podium) { const P = this.podium; P.t += dt; const ang = P.ang + Math.sin(P.t * 0.35) * 0.35; const por = this.aspect < 1; const R = por ? 23 : 13.5; cam.position.set(P.c.x + Math.sin(ang) * R, P.c.y + (por ? 5.5 : 4.2), P.c.z + Math.cos(ang) * R); cam.lookAt(P.c.x, P.c.y + (por ? 3.4 : 2.4), P.c.z); cam.fov = por ? 60 : 46; cam.updateProjectionMatrix(); this._podiumFx(dt); return; }
     if (this.state === 'intro') { this.introT += dt; const a = Math.min(1, this.introT / 3.4); const e = a * a * (3 - 2 * a); const ang = p.heading + Math.PI * (1 - e); fwd(ang, tmpV); const want = tmpV2.copy(p.pos).addScaledVector(tmpV, -(9 + 7 * (1 - e))); want.y = 3.6 + 2 * (1 - e); this.camPos.lerp(want, 1 - Math.exp(-dt * 5)); fwd(p.heading, tmpV); this.camLook.copy(p.pos).addScaledVector(tmpV, 6 * e).setY(1.4); }
     else if (this.state === 'finished') { this.orbit = (this.orbit || 0) + dt * 0.4; const ang = p.heading + Math.PI + this.orbit; fwd(ang, tmpV); const want = tmpV2.copy(p.pos).addScaledVector(tmpV, 9); want.y = 3.2; this.camPos.lerp(want, 1 - Math.exp(-dt * 2)); this.camLook.copy(p.pos).setY(1.5); }
     else { const h = p.heading + p.visDrift * 0.45 + (p.spin > 0 ? 0 : 0); fwd(h, tmpV); const portrait = this.aspect < 1; const back = (portrait ? 9.4 : 7.6) + (p.boost > 0 ? 1.2 : 0); const want = tmpV2.copy(p.pos).addScaledVector(tmpV, -back); want.y = (portrait ? 4.1 : 2.95) + p.y + (p.gliding ? 1.5 : 0); this.camPos.lerp(want, 1 - Math.exp(-dt * 7)); const look = p.pos.clone().addScaledVector(tmpV, 9); look.y = 1.55 + p.y; this.camLook.lerp(look, 1 - Math.exp(-dt * 10)); }
