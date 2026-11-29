@@ -17,6 +17,7 @@ import { gradePass } from './engine/fx.js';
 import * as D from './game/data.js';
 import * as PR from './game/progress.js';
 import { cloud, Online } from './net/net.js';
+import { Platformer, WORLDS as ARC_WORLDS, LEVELS as ARC_LEVELS } from './arcade/platformer.js';
 const online = new Online();
 import { audio, SPECIES_VOICE } from './audio/audio.js';
 
@@ -103,7 +104,7 @@ function buildStudio() {
 
 // ---------- controles ----------
 const keys = {}; let itemQueued = false;
-const KEYMAP = { ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', Space: 'drift', ShiftLeft: 'drift', ShiftRight: 'drift', KeyE: 'item', KeyX: 'item', KeyK: 'item', Enter: 'item' };
+const KEYMAP = { ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', Space: 'up', ShiftLeft: 'drift', ShiftRight: 'drift', KeyE: 'item', KeyX: 'item', KeyK: 'item', Enter: 'item' };
 addEventListener('keydown', (e) => { if (e.repeat) return; audio.init(); const k = KEYMAP[e.code]; if (app.mode === 'race' && k) { e.preventDefault(); keys[k] = true; if (k === 'item') itemQueued = true; } if ((e.code === 'Escape' || e.code === 'KeyP') && app.mode === 'race') togglePause(); if (e.code === 'KeyM') { toggleMusic(); toast(S.settings.music ? 'Música activada' : 'Música quitada'); } });
 addEventListener('keyup', (e) => { const k = KEYMAP[e.code]; if (k) keys[k] = false; });
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; if (app.mode === 'race' && app.race && !app.race.paused && app.race.state !== 'finished') togglePause(); });
@@ -213,8 +214,8 @@ function showTitle() {
   screen(`<div class="shade"></div><div class="logo"><div class="row"><div class="paw" style="transform:rotate(-12deg)">${paw('#ff3b30', 90)}</div><div class="bung big w">RACE</div><div class="bung pink w">KARTS</div></div><div class="bung" style="margin-top:10px;font-size:clamp(14px,1.8vw,24px);letter-spacing:6px;text-shadow:0 3px 0 #0b0f17">GRAN PREMIO</div></div>
   <div class="hrow" style="position:absolute;right:max(14px,env(safe-area-inset-right));top:max(12px,env(safe-area-inset-top));justify-content:flex-end">${musicBtn()}${chipsHtml()}</div>
   <div class="chip dark" style="position:absolute;left:max(14px,env(safe-area-inset-left));top:max(12px,env(safe-area-inset-top));gap:10px"><span style="font-weight:800">Hola, <b style="color:#ffb81c">${(S.name || '').replace(/</g, '&lt;')}</b></span><button class="btn" id="who" style="padding:4px 10px;font-size:12px" data-sfx>CAMBIAR</button></div>
-  <div class="menu"><button class="btn primary" id="adv" data-sfx>MODO AVENTURA</button><button class="btn" id="free" data-sfx>CARRERA LIBRE</button><button class="btn" id="tt" data-sfx>CONTRARRELOJ</button><button class="btn" id="gar" data-sfx>GARAJE Y TIENDA</button><button class="btn" id="ret" data-sfx style="position:relative">RETOS Y LOGROS${PR.pendingCount() ? `<span class="pill" style="background:#ff3b30;margin-left:8px">${PR.pendingCount()}</span>` : ''}</button><button class="btn" id="opt" data-sfx>OPCIONES</button><button class="btn" id="onl" data-sfx>ONLINE <span class="pill" style="background:#19d3c5;color:#0b0f17;margin-left:6px">NUEVO</span></button></div>`);
-  on('#adv', () => { audio.sfx('select'); app.tt = false; showMap(); }); on('#free', () => { audio.sfx('select'); app.tt = false; showSelect(() => showTrackPick()); }); on('#tt', () => { audio.sfx('select'); app.tt = true; showSelect(() => showTrackPick(true)); }); on('#gar', () => { audio.sfx('select'); showGarage(); }); on('#who', () => { audio.sfx('select'); showName(); }); on('#ret', () => { audio.sfx('select'); showChallenges('d'); });
+  <div class="menu"><button class="btn primary" id="adv" data-sfx>MODO AVENTURA</button><button class="btn" id="arc" data-sfx style="background:linear-gradient(180deg,#ff8a00,#d94a00);color:#fff">MODO ARCADE</button><button class="btn" id="free" data-sfx>CARRERA LIBRE</button><button class="btn" id="tt" data-sfx>CONTRARRELOJ</button><button class="btn" id="gar" data-sfx>GARAJE Y TIENDA</button><button class="btn" id="ret" data-sfx style="position:relative">RETOS Y LOGROS${PR.pendingCount() ? `<span class="pill" style="background:#ff3b30;margin-left:8px">${PR.pendingCount()}</span>` : ''}</button><button class="btn" id="opt" data-sfx>OPCIONES</button><button class="btn" id="onl" data-sfx>ONLINE <span class="pill" style="background:#19d3c5;color:#0b0f17;margin-left:6px">NUEVO</span></button></div>`);
+  on('#adv', () => { audio.sfx('select'); app.tt = false; showMap(); }); on('#arc', () => { audio.sfx('select'); showArcade(); }); on('#free', () => { audio.sfx('select'); app.tt = false; showSelect(() => showTrackPick()); }); on('#tt', () => { audio.sfx('select'); app.tt = true; showSelect(() => showTrackPick(true)); }); on('#gar', () => { audio.sfx('select'); showGarage(); }); on('#who', () => { audio.sfx('select'); showName(); }); on('#ret', () => { audio.sfx('select'); showChallenges('d'); });
   PR.checkAchievements(); if (PR.giftReady()) setTimeout(() => { if (app.view === 'title') showGift(); }, 500); on('#opt', () => { audio.sfx('select'); showOptions(); });
   on('#onl', () => { audio.sfx('select'); app.tt = false; showOnline(); });
   ui.querySelector('#adv').focus();
@@ -299,6 +300,115 @@ function showOnlineResults() {
   notify(news);
   on('#lb', () => { audio.sfx('select'); if (app.race) { app.race.dispose(); app.race = null; } app.mode = 'menu'; app.net = null; if (online.room?.host === online.you) online.send({ t: 'lobby' }); showLobby(); });
   on('#out', () => { audio.sfx('back'); online.leave(); exitRace(); });
+}
+// ---------- MODO ARCADE (plataformas a pie) ----------
+const ARC_MISSIONS = [['done', '🏁', 'Llega a la meta'], ['crates', '📦', 'Rompe todas las cajas'], ['fast', '⏱', 'Gánale al reloj'], ['nodeath', '❤', 'Sin perder vidas']];
+const arcSave = () => (S.arcade ||= { lv: {} });
+const lvState = (id) => arcSave().lv[id] || {};
+const gemsOf = (id) => ARC_MISSIONS.filter(([k]) => lvState(id)[k]).length;
+const lvOpen = (lv) => lv.diff === 0 || !!lvState(ARC_LEVELS[lv.diff - 1].id).done;
+const worldOpen = (wi) => wi === 0 || ARC_LEVELS.filter(l => l.world === wi - 1).every(l => lvState(l.id).done);
+const totalGems = () => ARC_LEVELS.reduce((a, l) => a + gemsOf(l.id), 0);
+const akeys = {}; let arcJump = false, arcSpin = false;
+const ARC_KEYS = { ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', Space: 'jump', KeyK: 'jump', ShiftLeft: 'spin', ShiftRight: 'spin', KeyX: 'spin', KeyJ: 'spin', KeyE: 'spin' };
+addEventListener('keydown', (e) => { if (app.mode !== 'arcade') return; const k = ARC_KEYS[e.code]; if (k) { e.preventDefault(); if (!e.repeat) { if (k === 'jump') arcJump = true; if (k === 'spin') arcSpin = true; } akeys[k] = true; } if (e.code === 'Escape' || e.code === 'KeyP') arcPause(); });
+addEventListener('keyup', (e) => { const k = ARC_KEYS[e.code]; if (k) akeys[k] = false; });
+const astick = { id: null, x0: 0, y0: 0, x: 0, y: 0 }; const aright = { id: null, x0: 0, y0: 0, t0: 0 }; let apadPrev = {};
+function readArcInput() {
+  const inp = { up: !!akeys.up, down: !!akeys.down, left: !!akeys.left, right: !!akeys.right, jump: !!akeys.jump || aright.id !== null, jumpEdge: arcJump, spinEdge: arcSpin }; arcJump = arcSpin = false;
+  if (astick.id !== null) { const dx = astick.x - astick.x0, dy = astick.y - astick.y0; const l = Math.hypot(dx, dy); if (l > 8) { const s = Math.min(1, l / 60) / l; inp.ax = dx * s; inp.ay = dy * s; } }
+  const gp = navigator.getGamepads ? [...navigator.getGamepads()].find(Boolean) : null;
+  if (gp) { const ax = gp.axes[0] || 0, ay = gp.axes[1] || 0; if (Math.hypot(ax, ay) > 0.2) { inp.ax = ax; inp.ay = ay; } const b = (i) => gp.buttons[i]?.pressed; const j = b(0), s = b(2) || b(1); inp.jump ||= j; if (j && !apadPrev.j) inp.jumpEdge = true; if (s && !apadPrev.s) inp.spinEdge = true; apadPrev = { j, s }; if (gp.buttons[12]?.pressed) inp.up = true; if (gp.buttons[13]?.pressed) inp.down = true; if (gp.buttons[14]?.pressed) inp.left = true; if (gp.buttons[15]?.pressed) inp.right = true; }
+  return inp;
+}
+function arcTouch() {
+  const z = document.getElementById('arcZone'); if (!z) return;
+  z.addEventListener('pointerdown', (e) => { audio.init(); const left = e.clientX < innerWidth * 0.5; if (left && astick.id === null) { Object.assign(astick, { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY }); } else if (!left && aright.id === null) { Object.assign(aright, { id: e.pointerId, x0: e.clientX, y0: e.clientY, t0: performance.now() }); arcJump = true; } z.setPointerCapture?.(e.pointerId); });
+  z.addEventListener('pointermove', (e) => { if (e.pointerId === astick.id) { astick.x = e.clientX; astick.y = e.clientY; } else if (e.pointerId === aright.id && Math.hypot(e.clientX - aright.x0, e.clientY - aright.y0) > 40 && !aright.sp) { aright.sp = true; arcSpin = true; } });
+  const up = (e) => { if (e.pointerId === astick.id) astick.id = null; if (e.pointerId === aright.id) { aright.id = null; aright.sp = false; } };
+  z.addEventListener('pointerup', up); z.addEventListener('pointercancel', up);
+}
+function showArcade() {
+  app.view = 'arcade'; audio.playMusic('menu');
+  screen(`<div style="position:absolute;inset:0;background:rgba(11,15,23,.55);backdrop-filter:blur(6px)"></div><div class="layout"><header><span class="bung outline title" style="color:#ff8a00">MODO ARCADE</span><div class="hrow">${musicBtn()}<div class="chip dark">💎<span>${totalGems()}/${ARC_LEVELS.length * 4}</span></div>${chipsHtml()}</div></header>
+  <div class="sub">Corre, salta y gira con tu personaje. Rompe cajas, esquiva enemigos y consigue las 4 gemas de cada nivel.</div>
+  <main><div class="cards" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px">${ARC_WORLDS.map((w, wi) => { const open = worldOpen(wi); const lvs = ARC_LEVELS.filter(l => l.world === wi); const g = lvs.reduce((a, l) => a + gemsOf(l.id), 0);
+    return `<button class="trk ${open ? '' : 'locked'}" data-w="${wi}" style="max-width:none;aspect-ratio:4/3" data-sfx><img src="./thumbs/${w.thumb}.jpg" alt=""><div class="cap" style="flex-direction:column;align-items:flex-start;gap:2px"><span style="font-weight:900;font-size:12px;color:#ffb81c">MUNDO ${wi + 1}</span><span class="bung" style="font-size:22px">${w.name}</span><span style="font-weight:800;font-size:13px">💎 ${g}/${lvs.length * 4}</span></div>${open ? '' : `<div class="lockov">${lock(34)}<div style="font-weight:900;font-size:13px;margin-top:6px">Termina el mundo ${wi}</div></div>`}</button>`; }).join('')}</div></main>
+  <footer><button class="btn" id="bk" data-sfx>← VOLVER</button><button class="btn" id="chg" data-sfx>PERSONAJE: ${D.CHARS[S.char].name.toUpperCase()}</button></footer></div>`);
+  on('[data-w]', (el) => { const wi = +el.dataset.w; if (!worldOpen(wi)) { audio.sfx('wrong'); toast('Termina todos los niveles del mundo anterior'); return; } audio.sfx('select'); showArcWorld(wi); });
+  on('#chg', () => { audio.sfx('select'); showSelect(() => showArcade()); });
+  on('#bk', () => { audio.sfx('back'); showTitle(); });
+}
+function showArcWorld(wi) {
+  app.view = 'arcworld'; const w = ARC_WORLDS[wi]; const lvs = ARC_LEVELS.filter(l => l.world === wi);
+  screen(`<div style="position:absolute;inset:0;background:linear-gradient(180deg,rgba(11,15,23,.35),rgba(11,15,23,.8)),url(./thumbs/${w.thumb}.jpg) center/cover"></div><div class="layout"><header><span class="bung outline title" style="color:#ffb81c">MUNDO ${wi + 1} · ${w.name.toUpperCase()}</span><div class="hrow">${musicBtn()}${chipsHtml()}</div></header>
+  <main style="display:flex;align-items:center;justify-content:center"><div style="display:flex;gap:18px;flex-wrap:wrap;justify-content:center;align-items:center">${lvs.map((l, i) => { const open = lvOpen(l); const st = lvState(l.id);
+    return `${i ? '<div style="width:40px;height:6px;border-radius:3px;background:repeating-linear-gradient(90deg,#ffb81c 0 10px,transparent 10px 18px)"></div>' : ''}<button class="dark" data-l="${l.id}" style="width:min(250px,80vw);padding:16px;border-radius:18px;border:3px solid ${st.done ? '#2fbf71' : open ? '#ffb81c' : 'rgba(255,255,255,.15)'};color:#fff;text-align:left;opacity:${open ? 1 : 0.55}" data-sfx>
+      <div style="font-weight:900;font-size:12px;color:#ffb81c">NIVEL ${wi + 1}-${i + 1}</div><div class="bung" style="font-size:24px;line-height:1.1">${l.name}</div>
+      <div style="display:flex;gap:6px;margin-top:10px">${ARC_MISSIONS.map(([k, ic]) => `<span title="${k}" style="width:40px;height:40px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:20px;background:${st[k] ? 'rgba(57,208,255,.25)' : 'rgba(255,255,255,.07)'};filter:${st[k] ? 'none' : 'grayscale(1) opacity(.45)'}">${ic}</span>`).join('')}</div>
+      ${st.best ? `<div style="font-weight:800;font-size:12.5px;color:#9ff2e9;margin-top:8px">Mejor tiempo: ${fmtT(st.best)}</div>` : ''}${open ? '' : `<div style="font-weight:800;font-size:12.5px;margin-top:8px">${lock(14)} Termina el nivel anterior</div>`}</button>`; }).join('')}</div></main>
+  <footer><button class="btn" id="bk" data-sfx>← MUNDOS</button></footer></div>`);
+  on('[data-l]', (el) => { const lv = ARC_LEVELS.find(l => l.id === el.dataset.l); if (!lvOpen(lv)) { audio.sfx('wrong'); toast('Termina el nivel anterior primero'); return; } audio.sfx('select'); arcBrief(lv); });
+  on('#bk', () => { audio.sfx('back'); showArcade(); });
+}
+function arcBrief(lv) {
+  const st = lvState(lv.id); const d = document.createElement('div'); d.className = 'scr modal'; d.style.background = 'rgba(6,8,12,.7)';
+  const par = Math.round(0); d.innerHTML = `<div class="dark" style="width:min(480px,92vw);padding:22px 24px"><div style="font-weight:900;font-size:12px;color:#ffb81c">NIVEL ${lv.world + 1}-${lv.idx + 1}</div><div class="bung" style="font-size:30px">${lv.name}</div>
+    <div style="font-weight:800;color:#aab4c8;margin:6px 0 10px">MISIONES (cada una da una gema 💎 y 50 monedas)</div>
+    ${ARC_MISSIONS.map(([k, ic, txt]) => `<div style="display:flex;align-items:center;gap:10px;padding:7px 0;border-top:1px solid rgba(255,255,255,.08)"><span style="font-size:22px;width:30px;text-align:center">${ic}</span><span style="flex:1;font-weight:800">${txt}</span><span style="font-weight:900;color:${st[k] ? '#2fbf71' : '#aab4c8'}">${st[k] ? '✓ HECHA' : 'pendiente'}</span></div>`).join('')}
+    <div style="font-weight:700;font-size:13px;color:#c9d2e0;margin-top:10px">${isTouch ? 'Desliza el dedo en la mitad izquierda para moverte. En la mitad derecha: toca para saltar, desliza para girar.' : 'Flechas/WASD: moverte · Espacio: saltar · Shift o X: girar (tornado)'}</div>
+    <div style="display:flex;gap:8px;margin-top:14px"><button class="btn" id="bx" style="flex:1">ATRÁS</button><button class="btn primary" id="bp" style="flex:2">¡JUGAR!</button></div></div>`;
+  ui.appendChild(d); d.querySelector('#bx').onclick = () => { audio.sfx('back'); d.remove(); }; d.querySelector('#bp').onclick = () => { audio.init(); audio.sfx('select'); d.remove(); startArcade(lv); };
+}
+function startArcade(lv) {
+  const l = loading('Preparando el nivel…'); app.mode = 'arcade'; app.view = 'arcplay';
+  setTimeout(() => { if (app.arc) app.arc.dispose(); if (app.race) { app.race.dispose(); app.race = null; }
+    app.arc = new Platformer({ renderer, level: lv, charId: S.char }); app.arcLv = lv; l.remove(); audio.playMusic(ARC_WORLDS[lv.world].song); buildArcHud(); }, 40);
+}
+let arcHud = null;
+function buildArcHud() {
+  screen(`<div class="hud" style="position:absolute;inset:0;pointer-events:none">
+    <div style="position:absolute;left:max(12px,env(safe-area-inset-left));top:max(10px,env(safe-area-inset-top));display:flex;flex-direction:column;gap:6px">
+      <div class="chip dark"><img src="${portrait(S.char)}" style="width:30px;height:30px;border-radius:50%;background:${hex(D.CHARS[S.char].kart[0])}" alt=""><span id="aL">×4</span></div>
+      <div class="chip dark">${paw('#ffc93c', 22)}<span id="aC">0</span></div>
+      <div class="chip dark">📦<span id="aB">0/0</span></div></div>
+    <div style="position:absolute;right:max(12px,env(safe-area-inset-right));top:max(10px,env(safe-area-inset-top));display:flex;gap:8px;align-items:flex-start;pointer-events:auto"><div class="chip dark" style="flex-direction:column;align-items:flex-end;gap:0"><span class="bung" id="aT" style="font-size:24px">0:00.00</span><span id="aP" style="font-size:12px;font-weight:800;color:#aab4c8"></span></div><button class="btn" id="aPause" style="padding:8px 12px">II</button></div>
+    <div style="position:absolute;left:50%;transform:translateX(-50%);bottom:max(14px,env(safe-area-inset-bottom));width:min(420px,70vw);height:8px;border-radius:4px;background:rgba(0,0,0,.35)"><i id="aProg" style="display:block;height:100%;width:0;border-radius:4px;background:linear-gradient(90deg,#ffb81c,#ff3b30)"></i></div>
+    <div id="aCenter" style="position:absolute;left:0;right:0;top:32%;text-align:center"></div>
+    ${isTouch ? '<div id="arcZone" style="position:absolute;inset:0;pointer-events:auto;touch-action:none"></div>' : ''}</div>`);
+  arcHud = { L: ui.querySelector('#aL'), C: ui.querySelector('#aC'), B: ui.querySelector('#aB'), T: ui.querySelector('#aT'), P: ui.querySelector('#aP'), prog: ui.querySelector('#aProg'), center: ui.querySelector('#aCenter') };
+  on('#aPause', () => arcPause()); arcTouch(); arcCenter('¡A CORRER!', 1400);
+}
+function arcCenter(text, ms = 1100, col = '#ffb81c') { if (!arcHud) return; arcHud.center.innerHTML = `<div class="bung" style="font-size:clamp(34px,7vw,72px);color:${col};text-shadow:0 4px 0 rgba(0,0,0,.35)">${text}</div>`; clearTimeout(arcHud.ct); arcHud.ct = setTimeout(() => { if (arcHud) arcHud.center.innerHTML = ''; }, ms); }
+function updateArcHud() {
+  const a = app.arc; if (!a || !arcHud) return; const h = a.hud(); arcHud.L.textContent = '×' + h.lives; arcHud.C.textContent = h.coins; arcHud.B.textContent = h.crates + '/' + h.total; arcHud.T.textContent = fmtT(h.time); arcHud.T.style.color = h.time > h.par ? '#ff8a7a' : '#fff'; arcHud.P.textContent = '⏱ Meta en ' + fmtT(h.par); arcHud.prog.style.width = (h.prog * 100).toFixed(1) + '%';
+  for (const e of a.events) { if (e.type === 'msg') arcCenter(e.text, 1000, '#9ff2e9'); else if (e.type === 'die') arcCenter(e.why === 'fall' ? '¡CAÍSTE!' : '¡AY!', 1100, '#ff5a4a'); else if (e.type === 'win') arcCenter('¡NIVEL COMPLETADO!', 2200); else if (e.type === 'results') showArcResults(); else if (e.type === 'over') setTimeout(showArcOver, 600); }
+  a.events.length = 0;
+}
+function arcPause() {
+  const a = app.arc; if (!a || a.state === 'win' || a.state === 'over') return; const ex = document.getElementById('arcPauseM'); if (ex) { ex.remove(); a.paused = false; return; } a.paused = true;
+  const d = document.createElement('div'); d.className = 'scr modal'; d.id = 'arcPauseM'; d.innerHTML = `<div class="dark" style="padding:26px 30px;display:flex;flex-direction:column;gap:12px;min-width:280px;text-align:center"><div class="bung" style="font-size:30px;color:#ffb81c">PAUSA</div><button class="btn primary" id="pc">CONTINUAR</button><button class="btn" id="pr">REINICIAR NIVEL</button><button class="btn" id="pq">SALIR AL MUNDO</button></div>`; ui.appendChild(d);
+  d.querySelector('#pc').onclick = () => { d.remove(); a.paused = false; }; d.querySelector('#pr').onclick = () => { d.remove(); startArcade(app.arcLv); }; d.querySelector('#pq').onclick = () => { d.remove(); exitArcade(); };
+}
+function exitArcade(toWorld = true) { const lv = app.arcLv; if (app.arc) { app.arc.dispose(); app.arc = null; } arcHud = null; app.mode = 'menu'; if (toWorld && lv) showArcWorld(lv.world); else showArcade(); }
+function showArcResults() {
+  app.view = 'arcres'; const a = app.arc; const lv = app.arcLv; const r = a.result(); arcHud = null; const st = (arcSave().lv[lv.id] ||= {}); const got = { done: r.done, crates: r.done && r.allCrates, fast: r.fast, nodeath: r.noDeath }; const fresh = [];
+  for (const [k] of ARC_MISSIONS) if (got[k] && !st[k]) { st[k] = true; fresh.push(k); }
+  if (r.done && (!st.best || r.time < st.best)) st.best = r.time; const pay = r.coins + fresh.length * 50; S.paws += pay; D.persist(); audio.playMusic('menu');
+  const next = ARC_LEVELS[lv.diff + 1];
+  screen(`<div style="position:absolute;inset:0;background:rgba(11,15,23,.6)"></div><div class="layout" style="align-items:center"><header style="flex-direction:column;justify-content:center"><div class="bung big" style="font-size:clamp(38px,6vw,80px);line-height:1">¡NIVEL COMPLETADO!</div><div class="bung" style="font-size:28px">${lv.name} · ${fmtT(r.time)}</div></header>
+  <main style="width:min(520px,100%)"><div class="dark res" style="width:100%">${ARC_MISSIONS.map(([k, ic, txt]) => `<div class="r ${fresh.includes(k) ? 'me' : ''}"><span style="font-size:22px;width:30px">${ic}</span><span style="flex:1">${txt}${k === 'crates' ? ` (${r.crates}/${r.total})` : k === 'fast' ? ` (meta ${fmtT(r.par)})` : ''}</span><span>${st[k] ? (fresh.includes(k) ? '💎 ¡NUEVA!' : '💎') : '—'}</span></div>`).join('')}
+    <div class="r"><span style="flex:1">Monedas</span><span>+${pay}${fresh.length ? ` (gemas +${fresh.length * 50})` : ''}</span></div></div></main>
+  <footer style="justify-content:center">${next && next.world === lv.world ? '<button class="btn primary" id="nx">SIGUIENTE NIVEL</button>' : next ? '<button class="btn primary" id="nw">¡SIGUIENTE MUNDO!</button>' : ''}<button class="btn" id="rp">REPETIR</button><button class="btn" id="wm">MUNDO</button></footer></div>`);
+  if (fresh.length) audio.sfx('unlock'); notify(PR.checkAchievements());
+  on('#nx', () => { audio.sfx('select'); if (app.arc) { app.arc.dispose(); app.arc = null; } arcBrief(next); }); on('#nw', () => { audio.sfx('select'); exitArcade(false); showArcWorld(next.world); });
+  on('#rp', () => { audio.sfx('select'); startArcade(lv); }); on('#wm', () => { audio.sfx('back'); exitArcade(); });
+  if (params.has('auto')) window.__results = true;
+}
+function showArcOver() {
+  const a = app.arc; if (!a) return; const lv = app.arcLv; arcHud = null; const coins = a.coins; S.paws += Math.floor(coins / 2); D.persist();
+  screen(`<div style="position:absolute;inset:0;background:rgba(11,15,23,.7)"></div><div class="modal"><div class="dark" style="padding:26px 30px;text-align:center;min-width:300px"><div class="bung pink" style="font-size:48px">SIN VIDAS</div><div style="font-weight:800;color:#c9d2e0;margin:6px 0 14px">Te quedas con la mitad de las monedas: +${Math.floor(coins / 2)}</div><div style="display:flex;gap:8px;justify-content:center"><button class="btn primary" id="rp">REINTENTAR</button><button class="btn" id="wm">MUNDO</button></div></div></div>`);
+  on('#rp', () => { audio.sfx('select'); startArcade(lv); }); on('#wm', () => { audio.sfx('back'); exitArcade(); });
 }
 function showMap() {
   app.view = 'map';
@@ -386,7 +496,7 @@ function showOptions() {
     <label class="stat"><b>Efectos</b><input class="slider" type="range" min="0" max="1" step="0.05" value="${S.settings.sfx}" id="fx"></label>
     <div class="stat"><b>Gráficos</b><button class="btn ${quality === 'alta' ? 'primary' : ''}" data-q="alta" style="padding:8px 14px" data-sfx>ALTA</button><button class="btn ${quality === 'baja' ? 'primary' : ''}" data-q="baja" style="padding:8px 14px" data-sfx>RÁPIDA</button></div>
     <div style="margin-top:14px;font-weight:900;font-size:14.5px;line-height:1.7;color:#c9d2e0"><div class="bung" style="font-size:18px;color:#fff">CONTROLES</div>
-      Flechas o WASD: manejar · Espacio o Shift: saltar y derrapar (mantén para cargar el mini-turbo) · E, X o Enter: usar premio · Esc o P: pausa · M: silenciar música<br>Control: stick para girar, A o RT acelera, LB/RB derrape, B o X premio. En celular aparecen botones en pantalla.<br>Truco: acelera justo cuando dice "1" para una salida turbo.</div>
+      Espacio, flecha arriba o W: acelerar · Flechas o A/D: girar · Shift: saltar y derrapar (mantén para cargar el mini-turbo) · E, X o Enter: usar premio · Esc o P: pausa · M: silenciar música<br>Control: stick para girar, A o RT acelera, LB/RB derrape, B o X premio. En celular aparecen botones en pantalla.<br>Truco: acelera justo cuando dice "1" para una salida turbo.</div>
     <div style="display:flex;gap:10px;margin-top:16px"><button class="btn primary" id="ok" data-sfx>LISTO</button><button class="btn" id="reset" data-sfx style="margin-left:auto;font-size:13px">BORRAR PROGRESO</button></div></div></div>`);
   ui.querySelector('#mu').addEventListener('input', (e) => { S.settings.music = +e.target.value; audio.setVolumes(S.settings.music, S.settings.sfx); D.persist(); });
   ui.querySelector('#fx').addEventListener('input', (e) => { S.settings.sfx = +e.target.value; audio.setVolumes(S.settings.music, S.settings.sfx); audio.sfx('coin'); D.persist(); });
@@ -547,6 +657,7 @@ function showCupEnd() {
 // ---------- bucle principal ----------
 let last = performance.now(); let fpsN = 0, fpsT = 0, fps = 0;
 window.__app = app; window.__audio = audio; window.__raceInfo = () => { const r = app.race; if (!r) return { view: app.view, fps }; const p = r.player; return { pr: +pixelRatio().toFixed(2), calls: renderer.info.render.calls, tris: renderer.info.render.triangles, fps, state: r.state, t: +r.time.toFixed(1), lap: p.lap, place: p.place, speed: +p.speed.toFixed(1), lat: +(p.lat || 0).toFixed(1), item: p.item, coins: p.coins, hz: r.hazards.length, pj: r.projectiles.length }; };
+function arcBot(a) { const p = a.p; const ahead = a._groundAt(p.pos.x, p.pos.z + 2.2, p.pos.y + 0.05); const higher = a.P.some(pl => pl.top > p.pos.y + 0.3 && pl.z0 > p.pos.z && pl.z0 < p.pos.z + 2.5); const tgt = a.P.find(pl => pl.z1 > p.pos.z + 1); const cx = tgt ? tgt.cx + a._platPos(tgt) : 0; return { up: true, right: p.pos.x > cx + 0.6, left: p.pos.x < cx - 0.6, jump: true, jumpEdge: p.onGround && (!ahead || higher || a.crates.some(c => c.alive && Math.abs(c.pos.x - p.pos.x) < 1.2 && c.pos.z - p.pos.z > 0 && c.pos.z - p.pos.z < 2.2)), spinEdge: a.enemies.some(e => e.alive && e.pos.distanceTo(p.pos) < 2.6) }; }
 function frame(now) {
   requestAnimationFrame(frame); renderer.info.autoReset = false; renderer.info.reset(); const last0 = last; const dt = Math.min(0.05, (now - last) / 1000); last = now; fpsN++; fpsT += dt; if (fpsT > 1) { fps = fpsN; fpsN = 0; fpsT = 0; }
   if (app.mode === 'race' && app.race) {
@@ -554,6 +665,7 @@ function frame(now) {
       if (f < 45 && curPR > 1) { curPR = Math.max(1, curPR - 0.15); applyPR(); } else if (f > 57 && curPR < maxPR()) { curPR = Math.min(maxPR(), curPR + 0.1); applyPR(); }
       else if (f < 38 && curPR <= 1 && quality === 'alta' && !S.settings.qualityChosen) { setQuality('baja'); } } }
     const steps = +params.get('sim') || 1; for (let s = 0; s < steps; s++) { const sdt = steps > 1 ? 1 / 30 : dt; const inp = params.has('auto') ? r._ai(r.player, sdt) : readInput(); r.update(sdt, inp); if (s < steps - 1) updateHud(sdt); } if (r.net && online.connected) { r._ns = (r._ns || 0) + dt; if (r._ns > 0.066 && r.state !== 'intro') { r._ns = 0; online.send({ t: 's', d: r.netState() }); } for (const e of r.netOut) online.send({ t: 'ev', e }); r.netOut.length = 0; } r.aspect = lastW / Math.max(1, lastH); updateHud(dt); r.camera.aspect = innerWidth / innerHeight; draw(r.scene, r.camera);
+  } else if (app.mode === 'arcade' && app.arc) { const a = app.arc; a.aspect = lastW / Math.max(1, lastH); const steps = +params.get('sim') || 1; for (let s = 0; s < steps; s++) a.update(steps > 1 ? 1 / 30 : dt, params.has('arcbot') ? arcBot(a) : readArcInput()); updateArcHud(); draw(a.scene, a.camera);
   } else if (['select', 'garage'].includes(app.view) && studio) { studio.update(dt); draw(studio.scene, studio.cam); }
   else if (menuScene) { app.menuT += dt; menuWorld.update?.(dt); const f = menuWorld.focus; const a = Math.sin(app.menuT * 0.12) * 0.35; menuCam.fov = 44; menuCam.position.copy(f.p).addScaledVector(f.n, 4.5 + a * 6); menuCam.position.y = 2.4 + Math.sin(app.menuT * 0.2) * 0.4; const tg = menuWorld.curve.getPointAt(0.976); menuCam.lookAt(tg.x, 2.6, tg.z); draw(menuScene, menuCam); }
 }
@@ -565,6 +677,7 @@ async function boot() {
   if (params.has('thumb')) return renderThumb(params.get('thumb'));
   const l = loading('Preparando la pista…'); await new Promise(r => setTimeout(r, 30)); buildMenuScene(); l.remove();
   requestAnimationFrame(frame);
+  if (params.has('arcbot')) { if (!S.name) S.name = 'Prueba'; S.char = params.get('char') || 'kiara'; startArcade(ARC_LEVELS.find(l => l.id === params.get('arcbot')) || ARC_LEVELS[0]); window.__arcReady = true; return; }
   if (params.has('auto')) { if (!S.name) S.name = 'Prueba'; app.tt = params.has('tt'); const t = D.TRACKS.find(x => x.id === params.get('auto')) || D.TRACKS[0]; S.char = params.get('char') || 'kiara'; startRace(t); return; }
   showBoot();
 }

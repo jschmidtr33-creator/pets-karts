@@ -6,10 +6,10 @@ Juego de carreras de karts 3D en el navegador: derrapes, turbos, premios y tramp
 
 | Acción | Teclado | Control | Celular |
 |---|---|---|---|
-| Acelerar | ↑ / W | A o RT | Automático |
+| Acelerar | Espacio / ↑ / W | A o RT | Automático |
 | Frenar / reversa | ↓ / S | LT | Botón FRENO |
 | Girar | ← → / A D | Stick izquierdo | ◀ ▶ |
-| Saltar y derrapar | Espacio / Shift | LB / RB | DERRAPE |
+| Saltar y derrapar | Shift | LB / RB | DERRAPE |
 | Usar premio | E / X / Enter | B / X | PREMIO |
 | Pausa | Esc / P | Start | II |
 
@@ -87,3 +87,9 @@ src/main.js   menús, HUD, controles y flujo del juego
 - Contrarreloj: ranking mundial por pista (top 20) y mejor tiempo mundial en cada pista.
 - Online: salas con código de 4 letras, hasta 8 pilotos, el anfitrión elige la pista.
 - Almacenamiento: usa Postgres si existe la variable DATABASE_URL (recomendado en Railway); si no, un archivo JSON en /data (volumen) o ./data.
+
+## Modo Arcade (plataformas a pie, estilo Crash)
+- 4 mundos × 3 niveles: Jungla Esmeralda, Costa Dorada, Picos Nevados y Cráter de Fuego.
+- El personaje corre, salta y gira (tornado). Cajas de madera, de rebote, de vida, TNT y de punto de control; cangrejos y escarabajos; púas; plataformas móviles y abismos.
+- 4 misiones por nivel (gemas): llegar a la meta, romper todas las cajas, ganarle al reloj y no perder vidas. Cada gema da 50 monedas.
+- Controles en computador: flechas/WASD moverse, Espacio saltar, Shift o X girar. En celular: mitad izquierda para moverse, mitad derecha tocar para saltar y deslizar para girar.
