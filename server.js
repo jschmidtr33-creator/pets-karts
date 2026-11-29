@@ -85,6 +85,7 @@ app.get('/api/records/:track', wrap(async (req, res) => res.json(await db.top(St
 app.get('/api/bests', wrap(async (_req, res) => res.json(await db.bests())));
 
 app.use(express.static(dist, { maxAge: '7d', index: false, setHeaders: (res, file) => { if (file.endsWith('.html') || file.endsWith('sw.js') || file.endsWith('.webmanifest')) res.setHeader('Cache-Control', 'no-cache'); if (file.endsWith('.webmanifest')) res.setHeader('Content-Type', 'application/manifest+json'); } }));
+app.get('/api/estado', (_req, res) => res.json({ guardado: process.env.DATABASE_URL ? 'base de datos Postgres (permanente)' : fs.existsSync('/data') ? 'volumen /data (permanente)' : 'archivo dentro del servidor (se borra en cada actualización)' }));
 app.get('*', (_req, res) => { res.setHeader('Cache-Control', 'no-cache'); res.sendFile(path.join(dist, 'index.html')); });
 
 // ---------- salas online ----------
