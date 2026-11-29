@@ -18,7 +18,8 @@ import { gradePass } from './engine/fx.js';
 import * as D from './game/data.js';
 import * as PR from './game/progress.js';
 import { cloud, Online } from './net/net.js';
-import { Platformer, WORLDS as ARC_WORLDS, LEVELS as ARC_LEVELS, ARC_HEROES, loadArcadeAssets } from './arcade/platformer.js';
+import { Platformer, WORLDS as ARC_WORLDS, LEVELS as ARC_LEVELS, ARC_HEROES, loadArcadeAssets, loadModelParts } from './arcade/platformer.js';
+import { THEMES, NATURE_FOR } from './engine/world.js';
 const online = new Online();
 import { audio, SPECIES_VOICE } from './audio/audio.js';
 
@@ -533,11 +534,14 @@ function loadGhost(id) { try { const g = JSON.parse(localStorage.getItem(ghostKe
 function saveGhost(id, race, time) { try { localStorage.setItem(ghostKey(id), JSON.stringify({ char: S.char, kart: S.kart, paint: D.customSel('paint').id, rim: D.customSel('rim').id, dt: 0.1, time, s: race.rec })); } catch { /* sin espacio */ } }
 function startRace(track) {
   const l = loading(`Cargando ${track.name}…`); audio.stopMusic();
-  setTimeout(() => {
+  const th = THEMES[track.theme] || {}; const want = th.space ? [] : [...new Set([...(th.trees || []), 'bush'].flatMap(k => NATURE_FOR[k] || []))];
+  const natP = want.length ? loadModelParts(want).catch(() => null) : Promise.resolve(null);
+  setTimeout(async () => {
+    const nature = await natP;
     if (app.race) { app.race.dispose(); app.race = null; }
     const scene = new THREE.Scene();
     const tt = !!app.tt && !app.gp && !app.net; const ghost = tt ? loadGhost(track.id) : null; const net = app.net || null;
-    const race = new Race({ renderer, scene, track, playerChar: S.char, playerKart: S.kart, upgrades: D.upgradesFor(S.kart), look: D.kartLook(), trail: D.customSel('trail'), quality, rivals: app.gp ? app.gp.rivals : null, tt, ghost, net });
+    const race = new Race({ renderer, scene, track, playerChar: S.char, playerKart: S.kart, upgrades: D.upgradesFor(S.kart), look: D.kartLook(), trail: D.customSel('trail'), quality, rivals: app.gp ? app.gp.rivals : null, tt, ghost, net, nature });
     if (app.gp && app.gp.cup === 'arcoiris' && S.cupsWon.arcoiris) { race.player.item = 'dorada'; race.player.count = 1; }
     app.race = race; app.track = track; app.mode = 'race'; app.view = 'race'; l.remove();
     audio.playMusic(track.music); buildHud(); if (params.has('auto')) window.__raceReady = true; if (net) { online.send({ t: 'loaded' }); center('ESPERANDO A LOS DEMÁS…', 'pink', 60000); }
