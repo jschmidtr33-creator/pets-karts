@@ -162,7 +162,7 @@ let clickLock = 0; // evita que el toque de "empezar" active el botón que queda
 function on(sel, fn) { ui.querySelectorAll(sel).forEach(el => el.addEventListener('click', (e) => { if (performance.now() < clickLock) return; audio.init(); fn(el, e); })); }
 let notifyT = 0; function notify(list, col = '#2fbf71') { const now = Date.now(); notifyT = Math.max(notifyT, now); for (const t of list) { setTimeout(() => { audio.sfx('unlock'); toast(t, col); }, notifyT - now + 400); notifyT += 2700; } }
 function toast(text, col = '#ff3b30') { const t = document.createElement('div'); t.className = 'toast dark'; t.style.borderColor = col; t.textContent = text; ui.appendChild(t); setTimeout(() => t.remove(), 2600); }
-const chipsHtml = () => `<div class="chips"><div class="chip dark">${star('#ffb81c', 22)}<span>${D.totalStars()}/${D.MAX_STARS}</span></div><div class="chip dark" title="Monedas">${paw('#ffc93c', 22)}<span>${S.paws.toLocaleString('es')}</span></div></div>`;
+const chipsHtml = () => `<div class="lb-cur"><div class="lb-pill">${star('#ffb81c', 22)}<span>${D.totalStars()}/${D.MAX_STARS}</span></div><div class="lb-pill" title="Monedas">${paw('#ffc93c', 22)}<span>${S.paws.toLocaleString('es')}</span></div></div>`;
 function loading(text = 'Cargando pista…') { const d = document.createElement('div'); d.className = 'scr modal'; d.style.background = 'rgba(6,8,12,.88)'; d.innerHTML = `<div style="text-align:center"><div style="animation:pulse 1s infinite">${paw('#ff3b30', 72)}</div><div class="bung" style="font-size:28px;margin-top:10px">${text}</div></div>`; ui.appendChild(d); return d; }
 
 // ---------- música sí/no ----------
@@ -182,7 +182,7 @@ const ICO = {
   mute: '<svg viewBox="0 0 24 24"><path d="M3 9h4l5-4.5v15L7 15H3zm12.6.2 1.4-1.4 2 2 2-2 1.4 1.4-2 2 2 2-1.4 1.4-2-2-2 2-1.4-1.4 2-2z"/></svg>',
   chev: '<svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7-1.6-1.6L12.8 12 7.4 6.6z"/></svg>'
 };
-const musicBtn = () => `<button class="btn mbtn" data-music aria-label="Activar o quitar la música">${musicLabel()}</button>`;
+const musicBtn = () => `<button class="lb-ic" data-music="ic" aria-label="Activar o quitar la música">${musicIc()}</button>`;
 function toggleMusic() { if (S.settings.music > 0) { S.settings.lastMusic = S.settings.music; S.settings.music = 0; } else S.settings.music = S.settings.lastMusic || 0.6; audio.setVolumes(S.settings.music, S.settings.sfx); D.persist(); document.querySelectorAll('[data-music]').forEach(b => { if (b.dataset.music === 'ic') b.innerHTML = musicIc(); else b.textContent = musicLabel(); }); const mu = document.getElementById('mu'); if (mu) mu.value = S.settings.music; }
 document.addEventListener('click', (e) => { if (e.target.closest('[data-music]')) { audio.init(); toggleMusic(); } });
 
@@ -396,6 +396,7 @@ function showMissionResults() {
   const r = app.race; const m = app.mission; const res = r.results(); const me = res.player; hudEls = null; const w = AW[m.wi];
   const ok = mCheck(m, res, r); const stars = ok ? 1 + (me.place <= 3 ? 1 : 0) + (me.place === 1 ? 1 : 0) : 0; const prev = mStars(m);
   let pay = D.pawsFor(me.place, res.coins) + (res.bonus || 0); if (res.bossDown) D.winBoss(res.bossDown, app.track.cup);
+  { const ts = D.starsFor(me.place); if (ts > (S.stars[app.track.id] || 0)) S.stars[app.track.id] = ts; } // las misiones también cuentan para las estrellas de la pista
   if (params.has('auto')) window.__results = true; if (stars > prev) { pay += (stars - prev) * (30 + m.wi * 15); arcSave()[m.id] = stars; } S.paws += pay; D.persist(); audio.playMusic('menu'); audio.sfx(ok ? 'unlock' : 'wrong');
   const next = w.ms[m.i + 1] || (AW[m.wi + 1] && wOpen(m.wi + 1) ? AW[m.wi + 1].ms[0] : null);
   screen(`<div style="position:absolute;inset:0;background:rgba(11,15,23,.72)"></div><div class="modal"><div class="dark" style="padding:24px 28px;text-align:center;min-width:min(420px,92vw)">
@@ -416,13 +417,14 @@ function showMap() {
       <span style="font-weight:800;font-size:12.5px;color:#aab4c8">Premio: ${c.prize}</span>
       ${(() => { const n = +(/^c(\d+)$/.exec(c.id) || [0, 0])[1]; return n >= 10 ? `<span style="font-weight:900;font-size:12.5px;color:#ff7a5a">👹 Monstruos ${'★'.repeat(Math.min(5, 1 + Math.floor((n - 10) / 6)))}</span><span style="font-weight:900;font-size:12.5px;color:#ffb81c">👑 ${(S.bossCups || {})[c.id] ? 'Jefe vencido' : 'Jefe: ' + (n % 2 ? 'Dragón Rey' : 'Gólem Rey')}</span>` : ''; })()}
       ${open ? `<span class="btn primary" style="padding:8px 12px;font-size:14px;text-align:center;margin-top:6px">JUGAR COPA</span>` : `<span style="display:flex;align-items:center;gap:6px;font-weight:900;color:#ffb81c">${lock(22)} ${c.stars} ★</span>`}</button>
-      ${trks.map(t => `<div class="trk ${open ? '' : 'locked'}"><img src="./thumbs/${t.thumb || t.id}.jpg" alt="" loading="lazy"><div class="cap"><span class="bung" style="font-size:17px">${t.name}</span>${open ? `<span style="display:flex;gap:2px">${[0, 1, 2].map(i => star(i < (S.stars[t.id] || 0) ? '#ffb81c' : 'rgba(255,255,255,.25)', 20)).join('')}</span>` : ''}</div>${open ? '' : `<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:8px;padding-bottom:26px">${lock(36)}<span class="bung" style="color:#ffb81c">${c.stars} ★</span></div>`}</div>`).join('')}</div>`; }).join('');
+      ${trks.map(t => `<div class="trk ${open ? '' : 'locked'}" ${open ? `data-tr="${t.id}" role="button" tabindex="0" title="Correr solo esta pista"` : ''}>${open ? '<span class="trk-go">▶ CORRER</span>' : ''}<img src="./thumbs/${t.thumb || t.id}.jpg" alt="" loading="lazy"><div class="cap"><span class="bung" style="font-size:17px">${t.name}</span>${open ? `<span style="display:flex;gap:2px">${[0, 1, 2].map(i => star(i < (S.stars[t.id] || 0) ? '#ffb81c' : 'rgba(255,255,255,.25)', 20)).join('')}</span>` : ''}</div>${open ? '' : `<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:8px;padding-bottom:26px">${lock(36)}<span class="bung" style="color:#ffb81c">${c.stars} ★</span></div>`}</div>`).join('')}</div>`; }).join('');
   screen(`<div style="position:absolute;inset:0;background:rgba(11,15,23,.7)"></div><div class="layout">
   <header><span class="bung outline title" style="color:#ffb81c">MODO AVENTURA</span><div class="hrow">${musicBtn()}${chipsHtml()}</div></header>
   <div class="sub">Gana estrellas en cada pista (3 por ganar, 2 por podio, 1 por quedar entre los 5 primeros) para abrir nuevas copas, karts y pilotos.</div>
   <main>${rows}</main><footer><button class="btn" id="bk" data-sfx>← VOLVER</button></footer></div>`);
   on('#bk', () => { audio.sfx('back'); showTitle(); });
   on('[data-cup]', (el) => { audio.sfx('select'); const cup = el.dataset.cup; showSelect(() => startCup(cup)); });
+  on('[data-tr]', (el) => { const t = D.TRACKS.find(x => x.id === el.dataset.tr); if (!t) return; audio.sfx('select'); app.gp = null; app.tt = false; app.mission = null; app.fromMap = true; startRace(t); });
 }
 function showSelect(next) {
   app.view = 'select'; let sel = D.charUnlocked(S.char) ? S.char : 'kiara'; let body = D.kartUnlocked(D.KARTS.find(k => k.id === S.kart)) ? S.kart : 'classic'; if (body !== S.kart) S.kart = body;
@@ -606,7 +608,7 @@ function togglePause() {
     d.querySelector('#pc').onclick = () => togglePause(); d.querySelector('#pr').onclick = () => { d.remove(); r.paused = false; startRace(app.track); }; d.querySelector('#pq').onclick = () => { d.remove(); exitRace(); }; d.querySelector('#pc').focus(); }
   else { audio.sfx('select'); document.getElementById('pauseM')?.remove(); }
 }
-function exitRace() { if (app.race) { app.race.dispose(); app.race = null; } app.mode = 'menu'; hudEls = null; app.gp = null; app.tt = false; if (app.net) { app.net = null; online.leave(); } touchState.auto = false; showTitle(); }
+function exitRace() { if (app.race) { app.race.dispose(); app.race = null; } app.mode = 'menu'; hudEls = null; app.gp = null; app.tt = false; app.fromMap = false; if (app.net) { app.net = null; online.leave(); } touchState.auto = false; showTitle(); }
 
 function showResults() {
   const r = app.race; const res = r.results(); const me = res.player; const t = app.track; hudEls = null;
@@ -622,10 +624,10 @@ function showResults() {
   <header style="flex-direction:column;justify-content:center"><div class="bung ${me.place <= 3 ? 'big' : 'pink'}" style="font-size:clamp(40px,6vw,90px);line-height:1">${me.place === 1 ? 'FIN · ¡1º LUGAR!' : 'FIN · ' + me.place + 'º LUGAR'}</div>
   <div class="hrow" style="justify-content:center"><div class="chip dark">${[0, 1, 2].map(i => star(i < stars ? '#ffb81c' : 'rgba(255,255,255,.25)', 24)).join('')}<span style="margin-left:4px">${stars > prevStars ? '¡NUEVO RÉCORD!' : t.name}</span></div><div class="chip dark" title="Monedas ganadas">${paw('#ffc93c', 22)}<span>+${paws} monedas (${res.coins} recogidas${res.bonus ? ' · premios +' + res.bonus : ''})</span></div></div></header>
   <main style="width:min(720px,100%)"><div class="dark res" style="width:100%">${res.list.map(x => `<div class="r ${x.isPlayer ? 'me' : ''}"><span class="bung" style="width:30px">${x.place}</span><img src="${portrait(x.id)}" style="background:${hex(D.CHARS[x.id].kart[0])}" alt=""><span style="flex:1">${x.isPlayer && S.name ? S.name.replace(/</g, '&lt;') + ' · ' + D.CHARS[x.id].name : D.CHARS[x.id].name}</span><span style="opacity:.85">${x.time != null ? fmtT(x.time) : ''}</span>${gp ? `<span class="bung" style="width:64px;text-align:right">+${D.POINTS[x.place - 1]}</span>` : ''}</div>`).join('')}</div></main>
-  <footer style="justify-content:center">${gp ? `<button class="btn primary" id="nx">${gp.i < gp.tracks.length - 1 ? 'SIGUIENTE PISTA' : 'VER RESULTADOS DE LA COPA'}</button>` : `<button class="btn primary" id="again">REVANCHA</button><button class="btn" id="menu">MENÚ</button>`}</footer></div>`);
+  <footer style="justify-content:center">${gp ? `<button class="btn primary" id="nx">${gp.i < gp.tracks.length - 1 ? 'SIGUIENTE PISTA' : 'VER RESULTADOS DE LA COPA'}</button>` : `<button class="btn primary" id="again">REVANCHA</button><button class="btn" id="menu">${app.fromMap ? 'COPAS' : 'MENÚ'}</button>`}</footer></div>`);
   notify(newOnes.map(n => '¡Desbloqueaste ' + n + '!'), '#ffb81c'); notify(news); if (res.bossDown) notify([bossFirst ? `👑 ¡Venciste al ${res.bossDown === 'dragon' ? 'Dragón Rey' : 'Gólem Rey'}! Pintura exclusiva desbloqueada en el Garaje` : '👑 ¡Jefe vencido otra vez!'], '#ffb81c');
   if (me.place <= 3) audio.voice(...SPECIES_VOICE[S.char]);
-  on('#again', () => { audio.sfx('select'); startRace(t); }); on('#menu', () => { audio.sfx('back'); exitRace(); });
+  on('#again', () => { audio.sfx('select'); startRace(t); }); on('#menu', () => { audio.sfx('back'); const fm = app.fromMap; exitRace(); if (fm) showMap(); });
   on('#nx', () => { audio.sfx('select'); gp.i++; if (gp.i < gp.tracks.length) startRace(gp.tracks[gp.i]); else showCupEnd(); });
   if (params.has('auto')) window.__results = true;
 }
