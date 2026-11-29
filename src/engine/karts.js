@@ -180,8 +180,8 @@ export function makeKart(id, opts = {}) {
   // ruedas
   const { kind, rear, front } = spec.wheels; const wr = [];
   for (const s of [-1, 1]) {
-    const rw = makeWheel(kind, rear[0], rear[1], hub, rimM, acc); rw.position.set(s * rear[2], rear[0], rear[3]); k.add(rw); wr.push(rw);
-    const fw = makeWheel(kind, front[0], front[1], hub, rimM, acc); fw.position.set(s * front[2], front[0], front[3]); fw.rotation.y = opts.steer || 0; k.add(fw);
+    const rw = makeWheel(kind, rear[0], rear[1], hub, rimM, acc); rw.position.set(s * rear[2], rear[0], rear[3]); rw.userData.r = rear[0]; k.add(rw); wr.push(rw);
+    const fw = makeWheel(kind, front[0], front[1], hub, rimM, acc); fw.position.set(s * front[2], front[0], front[3]); fw.rotation.y = opts.steer || 0; fw.userData.r = front[0]; k.add(fw);
   }
   if (spec.spare) { const sp = makeWheel('offroad', 0.5, 0.4, hub, rimM, acc); sp.position.set(...spec.spare); sp.rotation.y = Math.PI / 2; chassis.add(sp); }
   if (!opts.noDriver) { const ch = makeCharacter(id); ch.scale.setScalar(1.32); ch.position.set(...spec.driver); k.add(ch); k.userData.char = ch; }

@@ -393,7 +393,7 @@ export class Race {
     if (k.isPlayer) { this.shake = 0.4; audio.sfx('hit'); this.events.push({ type: 'msg', text: '¡CAÍSTE!' }); }
   }
   _finish(k) {
-    k.finished = true; k.finishTime = this.time - this.raceStart;
+    k.finished = true; k.finT = this.time; k.finishTime = this.time - this.raceStart;
     if (k.isPlayer) { this.state = 'finished'; this.finishT = 0; audio.stopEngine(); audio.setTempo(1); audio.sfx('finish'); this.events.push({ type: 'finish', place: k.place }); this.events.push({ type: 'vib', p: [80, 60, 160] }); if (k.place === 1) { this.slowT = 1.1; this._say('win'); } for (let i = 0; i < 70; i++) this.solidP.emit(k.pos.clone().setY(4 + rnd() * 3), new V3((rnd() - 0.5) * 16, 6 + rnd() * 10, (rnd() - 0.5) * 16), 2.2, new THREE.Color().setHSL(rnd(), 1, 0.55), 0.28, 9); }
   }
   _ranking() {
@@ -645,7 +645,7 @@ export class Race {
   _hit(k, kind) {
     if (k.shield > 0) { k.shield = 0; audio.sfx('shield'); return false; }
     if (k.golden > 0 || k.ghost > 0 || k.bullet > 0 || k.star > 0) return false;
-    if (k.isPlayer) { this.events.push({ type: 'vib', p: [70, 30, 50] }); this._say('hit'); }
+    k.hitT = 0.8; if (k.isPlayer) { this.events.push({ type: 'vib', p: [70, 30, 50] }); this._say('hit'); }
     if (kind === 'spin') { k.spin = 1.1; k.speed *= 0.35; k.drift = 0; k.coins = Math.max(0, k.coins - 3); }
     else if (kind === 'mud') { k.slow = 1.6; k.spin = 0.5; k.speed *= 0.5; k.drift = 0; }
     else if (kind === 'slip') { k.slide = 1.4; k.drift = 0; }
@@ -749,7 +749,12 @@ export class Race {
       if (k.squash > 0) k.squash = Math.max(0, k.squash - dt * 1.2); const sq = Math.sin(k.squash * 15) * k.squash; m.scale.set(1 + sq * 0.5, 1 - sq, 1 + sq * 0.5);
       k.shadow.position.set(k.pos.x, 0.07, k.pos.z); k.shadow.rotation.z = k.heading; const ss = 1 - Math.min(0.5, k.y * 0.15); k.shadow.scale.set(ss, ss, 1); m.rotation.y = k.heading + k.visDrift + (k.spin > 0 ? k.spinAng : 0);
       m.rotation.z = -k.steer * 0.05 * clamp(k.speed / 30, 0, 1) - k.drift * 0.05; m.rotation.x = k.boost > 0 ? -0.04 : 0;
-      for (const w of k.front) w.rotation.y = k.steer * 0.45;
+      const ud = m.userData, spinW = k.speed * dt; for (const w of k.front) { w.rotation.y = k.steer * 0.45; w.rotation.x += spinW / (w.userData.r || 0.45); } if (ud.rear) for (const w of ud.rear) w.rotation.x += (spinW + (k.drift && k.speed > 10 ? dt * 6 : 0)) / (w.userData.r || 0.5);
+      const ch = ud.char; if (ch && ch.userData.base) { const B = ch.userData.base, sp = clamp(Math.abs(k.speed) / 40, 0, 1); const ht = (k.hitT || 0) > 0 ? (k.hitT -= dt) : 0; let rz = k.steer * 0.2 * sp + k.drift * 0.16, rx = (k.boost > 0 ? 0.14 : 0) - (k.acc || 0) * 0.04, ry = 0, y = B.y + Math.abs(Math.sin(this.time * 18 + k.pos.x)) * (k.offroad ? 0.06 : 0.012) * sp + k.squash * 0.6;
+        if (ht > 0) { rz += Math.sin(ht * 30) * 0.35 * ht; ry = Math.sin(ht * 20) * 0.5 * ht; y += ht * 0.3; }
+        if (k.finished) { const t = this.time - (k.finT || this.time); if (k.place <= 3) { y += Math.abs(Math.sin(t * 7)) * 0.35; ry = Math.sin(t * 3) * 0.6; } else { rz = 0.1; rx = 0.15; } }
+        if (k.air && !k.gliding) { rx -= 0.25; y += 0.08; } if (k.trick > 0) ry += (1 - k.trick) * Math.PI * 2;
+        ch.rotation.x += (rx - ch.rotation.x) * Math.min(1, dt * 10); ch.rotation.z += (rz - ch.rotation.z) * Math.min(1, dt * 10); ch.rotation.y = ry; ch.position.y = y; }
       const fl = k.boost > 0; for (const f of k.flames) { f.visible = fl; if (fl) f.scale.set(1, 0.8 + Math.random() * 0.5, 1); }
       k.shieldMesh.visible = k.shield > 0; if (k.shield > 0) k.shieldMesh.rotation.y += dt;
       const shr = k.shrink > 0 ? 0.6 : 1; m.scale.multiplyScalar(shr);

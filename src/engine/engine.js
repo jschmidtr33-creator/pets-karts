@@ -130,10 +130,15 @@ const _rim = (m, col = 0xffffff, k = 0.35) => { m.onBeforeCompile = (s) => { s.f
 const _bakeMats = { paint: _rim(new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.32, metalness: 0.2, clearcoat: 1, clearcoatRoughness: 0.06 }), 0xfff2d8, 0.4), matte: _rim(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, metalness: 0.02 }), 0xfff2d8, 0.32), metal: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.18, metalness: 1 }), gloss: new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.06, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.02 }), fur: _rim(new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.58, metalness: 0, sheen: 1, sheenRoughness: 0.42, sheenColor: new THREE.Color(0xffffff), clearcoat: 0.12, clearcoatRoughness: 0.5 }), 0xfff4e6, 0.5), glow: new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }) };
 // Kart listo para jugar: ruedas delanteras separadas (para girar) y el resto fusionado.
 export function bakeKart(k) {
-  const front = k.children.filter(o => o !== k.userData.chassis && o.type === 'Group' && o.position.z > 0.5);
-  for (const w of front) bakeGroup(w);
-  bakeGroup(k, { skip: (o) => front.some(w => { let p = o.parent; while (p) { if (p === w) return true; p = p.parent; } return false; }) });
-  k.userData.front = front; return k;
+  // ruedas (giran), piloto (se anima) y carrocería se fusionan por separado
+  const wheels = k.children.filter(o => o !== k.userData.chassis && o !== k.userData.char && o.type === 'Group');
+  const front = wheels.filter(w => w.position.z > 0.5), rear = wheels.filter(w => w.position.z <= 0.5);
+  const sep = [...wheels]; if (k.userData.char) sep.push(k.userData.char);
+  for (const g of sep) bakeGroup(g);
+  for (const w of wheels) w.rotation.order = 'YXZ';
+  bakeGroup(k, { skip: (o) => sep.some(w => { let p = o.parent; while (p) { if (p === w) return true; p = p.parent; } return false; }) });
+  if (k.userData.char) { const c = k.userData.char; c.userData.base = { y: c.position.y, z: c.position.z }; }
+  k.userData.front = front; k.userData.rear = rear; return k;
 }
 // Fusiona mallas estáticas del escenario que comparten material.
 export function mergeStatic(root) {
