@@ -119,6 +119,11 @@ export const CUPS = [
 const THEME_THUMB = { park: 'parque', beach: 'playa', autumn: 'bosque', snow: 'cumbre', night: 'neon', twilight: 'castillo', rainbow: 'dulce', volcano: 'volcan', inferno: 'meteoro', space: 'arcoiris', orbit: 'orbital', nebula: 'nebulosa', galaxy: 'cometa', void: 'agujero' };
 for (const t of EXTRA.tracks) TRACKS.push({ ...t, thumb: THEME_THUMB[t.theme] });
 for (const c of EXTRA.cups) CUPS.push(c);
+// ---- variedad en pistas de tierra: cañón para planear, camino paralelo o atajo ----
+const SPACE_TH = ['space', 'nebula', 'galaxy', 'void', 'orbit', 'rainbow'];
+const hashU = (str) => { let h = 2166136261; for (const ch of str) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); h ^= h >>> 13; h = Math.imul(h, 2246822507); h ^= h >>> 16; return (h >>> 0) / 4294967296; };
+for (const t of TRACKS) { if (SPACE_TH.includes(t.theme) || t.gaps) continue; const r = hashU(t.id + 'forma'); t.feature = r < 0.38 ? 'canon' : r < 0.76 ? 'doble' : 'atajo';
+  if (t.feature === 'canon') { const a = 0.28 + hashU(t.id + 'g') * 0.4; const b = a + 0.034; t.gaps = [[a, b]]; t.ramps = (t.ramps || []).filter(r => r.u < a - 0.05 || r.u > b + 0.04); t.ramps.push({ u: a - 0.0075, glide: true }); t.ramps.sort((x, y) => x.u - y.u); } }
 export const MAX_STARS = TRACKS.length * 3;
 export const POINTS = [10, 8, 6, 5, 4, 3, 2, 1];
 export const starsFor = (pos) => (pos === 1 ? 3 : pos <= 3 ? 2 : pos <= 5 ? 1 : 0);

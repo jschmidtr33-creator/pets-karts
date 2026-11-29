@@ -207,20 +207,21 @@ export function buildWorld(scene, renderer, opts = {}) {
       transformed.x += w * hgt * hgt * ${amp}; transformed.z += w * hgt * hgt * ${amp} * 0.6;`); }; m.customProgramCacheKey = () => 'sway' + amp; return m; };
   const vmat = sway(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 }), '0.0016'); const vmatDS = sway(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, side: THREE.DoubleSide }), '0.06'); const rockMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 }); const vmatPalm = sway(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, side: THREE.DoubleSide }), '0.0022');
   const lists = {}; Object.keys(geos).forEach(k => lists[k] = []);
+  const natSel = {}; const natPick = (kind) => { if (!natSel[kind]) { const l = [...(NATURE_FOR[kind] || [])].filter(n => !opts.nature || opts.nature[n]); for (let i = l.length - 1; i > 0; i--) { const j = (rnd() * (i + 1)) | 0; [l[i], l[j]] = [l[j], l[i]]; } natSel[kind] = l.slice(0, opts.natVariety || 3); if (!natSel[kind].length) natSel[kind] = NATURE_FOR[kind] || []; } const L = natSel[kind]; return L[(rnd() * L.length) | 0]; }; // pocas variantes por tipo = muchas menos llamadas de dibujo
   let guard = 0, placed = 0; const modelLists = {};
   while (placed < (opts.treeCount ?? 650) && guard++ < 60000) {
     const x = (rnd() - 0.5) * 1700, z = (rnd() - 0.5) * 1500; const d = dist(x, z); if (d < ROAD_W / 2 + 7) continue; const h = hAt(x, z, d); if (th.ocean && h < -0.5) continue;
     const kind = th.trees[(rnd() * th.trees.length) | 0]; const s = (kind === 'bush' ? 0.9 : 1) * (0.85 + rnd() * 0.6) * (kind.startsWith('pine') ? 1.5 : kind === 'palm' ? 1.15 : 1.05);
-    const nm = opts.nature && NATURE_FOR[kind] ? NATURE_FOR[kind][(rnd() * NATURE_FOR[kind].length) | 0] : null;
+    const nm = opts.nature && NATURE_FOR[kind] ? natPick(kind) : null;
     if (nm && opts.nature[nm]) { (modelLists[nm] ||= []).push({ x, y: h - 0.2, z, s: (kind === 'bush' ? 1.3 : 1.45) * (0.85 + rnd() * 0.6) }); placed++; continue; }
     lists[kind].push({ x, y: h - 0.1, z, s, tilt: kind === 'palm' ? 0 : (rnd() - 0.5) * 0.08 }); placed++;
   }
   // franja densa de árboles 3D junto a la pista (solo con modelos)
   if (opts.nature) { const kinds = th.trees.filter(k => NATURE_FOR[k]); const nBand = opts.treeCount ? Math.round(opts.treeCount * 0.55) : 380;
     for (let i = 0; i < nBand && kinds.length; i++) { const u = rnd(); const side = rnd() < 0.5 ? -1 : 1; const off = ROAD_W / 2 + 9 + Math.pow(rnd(), 1.4) * 55; const { p, n } = placeOnTrack(new THREE.Object3D(), curve, u, 0); const pos = p.clone().addScaledVector(n, side * off); const d = dist(pos.x, pos.z); if (d < ROAD_W / 2 + 7) continue; const h = hAt(pos.x, pos.z, d); if (th.ocean && h < -0.5) continue;
-      const kind = kinds[(rnd() * kinds.length) | 0]; const nm = NATURE_FOR[kind][(rnd() * NATURE_FOR[kind].length) | 0]; if (!opts.nature[nm]) continue; (modelLists[nm] ||= []).push({ x: pos.x, y: h - 0.2, z: pos.z, s: 1.3 + rnd() * 0.8 }); } }
+      const kind = kinds[(rnd() * kinds.length) | 0]; const nm = natPick(kind); if (!opts.nature[nm]) continue; (modelLists[nm] ||= []).push({ x: pos.x, y: h - 0.2, z: pos.z, s: 1.3 + rnd() * 0.8 }); } }
   for (const k in lists) if (lists[k].length) scatter(scene, geos[k], k === 'palm' ? vmatPalm : vmat, lists[k]);
-  for (const nm in modelLists) for (const part of opts.nature[nm]) { const mt = part.m.clone(); if (mt.color && !th.lava) { const hsl = {}; mt.color.getHSL(hsl); mt.color.setHSL(hsl.h, Math.min(1, hsl.s * 1.05), Math.min(0.6, hsl.l * 1.5 + 0.04)); } scatter(scene, part.g, mt, modelLists[nm]); }
+  for (const nm in modelLists) for (const part of opts.nature[nm]) { const mt = part.m.clone(); if (mt.color && !th.lava) { const hsl = {}; mt.color.getHSL(hsl); mt.color.setHSL(hsl.h, Math.min(1, hsl.s * 1.05), Math.min(0.6, hsl.l * 1.5 + 0.04)); } scatter(scene, part.g, mt, modelLists[nm], { cell: 600 }); }
   // pasto, flores, rocas al borde
   const tuftG = th.snow ? null : tuft(th.ocean ? C(0x6f8f3a) : C(0x2f7f2a), th.ocean ? C(0xc9d47a) : C(0x9be05a));
   const tufts = [], flowers = [], rocks = [], bushes = [];
@@ -230,7 +231,7 @@ export function buildWorld(scene, renderer, opts = {}) {
   if (tuftG && !th.lavaPools) scatter(scene, tuftG, vmatDS, tufts, { cast: false, lite: true });
   if (flowers.length && !th.lavaPools) scatter(scene, flower(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6 }), flowers, { cast: false, lite: true });
   scatter(scene, rock(th.snow ? 0x8a93a3 : 0x9a948a), rockMat, rocks);
-  if (th.lavaPools) {} else if (!th.snow && opts.nature && opts.nature.bush_1) { const bl = {}; for (const b of bushes) { const nm = NATURE_FOR.bush[(rnd() * NATURE_FOR.bush.length) | 0]; (bl[nm] ||= []).push({ ...b, s: b.s * 0.8 }); } for (const nm in bl) for (const part of opts.nature[nm] || []) { const mt = part.m.clone(); if (mt.color) { const hsl = {}; mt.color.getHSL(hsl); mt.color.setHSL(hsl.h, hsl.s, Math.min(0.55, hsl.l * 1.5 + 0.04)); } scatter(scene, part.g, mt, bl[nm]); } }
+  if (th.lavaPools) {} else if (!th.snow && opts.nature && opts.nature.bush_1) { const bl = {}; for (const b of bushes) { const nm = natPick('bush'); (bl[nm] ||= []).push({ ...b, s: b.s * 0.8 }); } for (const nm in bl) for (const part of opts.nature[nm] || []) { const mt = part.m.clone(); if (mt.color) { const hsl = {}; mt.color.getHSL(hsl); mt.color.setHSL(hsl.h, hsl.s, Math.min(0.55, hsl.l * 1.5 + 0.04)); } scatter(scene, part.g, mt, bl[nm], { cell: 600 }); } }
   else if (!th.snow) scatter(scene, geos.bush, vmat, bushes);
   else scatter(scene, rock(0xf4f8ff), rockMat, bushes.map(b => ({ ...b, s: b.s * 1.4, sy: 0.5 })));
 
