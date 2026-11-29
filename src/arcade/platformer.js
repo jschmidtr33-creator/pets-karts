@@ -172,7 +172,7 @@ export class Platformer {
     const fernTex = tex((x, n) => { x.clearRect(0, 0, n, n); x.strokeStyle = '#2f7a2a'; x.lineWidth = 4; x.beginPath(); x.moveTo(n / 2, n); x.quadraticCurveTo(n / 2 + 10, n / 2, n / 2 - 6, 8); x.stroke(); for (let k = 0; k < 13; k++) { const t = k / 13, py = n - t * (n - 12), len = (1 - t) * n * 0.42 + 8; for (const sd of [-1, 1]) { x.fillStyle = k % 2 ? '#3f9a34' : '#4fb03f'; x.beginPath(); x.ellipse(n / 2 + sd * len / 2, py - 6, len / 2, 5, sd * -0.35, 0, 7); x.fill(); } } }, 128);
     const deco = []; for (const p of this.P) { if (p.move) continue; const w = p.x1 - p.x0, l = p.z1 - p.z0; for (let i = 0; i < Math.floor(l / 1.4); i++) for (const sx of [-1, 1]) if (R() < 0.8) deco.push(new V3(p.cx + sx * (w / 2 - 0.2 - R() * 0.35), p.top, p.z0 + 0.5 + i * 1.4 + R() * 0.7)); }
     if (false) {}
-    else { const decoG = W.snowy ? new THREE.OctahedronGeometry(0.3) : new THREE.DodecahedronGeometry(0.32); const decoM = W.snowy ? new THREE.MeshPhysicalMaterial({ color: 0xcdeaff, roughness: 0.05, transmission: 0.3, metalness: 0, clearcoat: 1, emissive: 0x2a6aa8, emissiveIntensity: 0.45 }) : new THREE.MeshStandardMaterial({ color: 0x2a1e1a, emissive: 0xff4a10, emissiveIntensity: 0.7, roughness: 0.6 });
+    else { const decoG = W.snowy ? new THREE.OctahedronGeometry(0.3) : new THREE.DodecahedronGeometry(0.32); const decoM = W.snowy ? new THREE.MeshPhysicalMaterial({ color: 0xcdeaff, roughness: 0.05, transmission: 0.3, metalness: 0, clearcoat: 1, emissive: 0x2a6aa8, emissiveIntensity: 0.45 }) : W.id === 'volcan' ? new THREE.MeshStandardMaterial({ color: 0x2a1e1a, emissive: 0xff4a10, emissiveIntensity: 0.7, roughness: 0.6 }) : new THREE.MeshStandardMaterial({ color: W.id === 'costa' ? 0xd8c8a8 : 0x8c947c, roughness: 0.92, flatShading: true });
       const decoI = new THREE.InstancedMesh(decoG, decoM, deco.length); deco.forEach((pos, i) => { const sc = 0.6 + R() * 0.8; m4.compose(pos.clone().setY(pos.y + 0.15 * sc), q.setFromEuler(e.set(R() * 0.4, R() * 6, R() * 0.4)), new V3(sc, sc * (W.snowy ? 1.8 : 0.8), sc)); decoI.setMatrixAt(i, m4); }); decoI.castShadow = true; s.add(decoI); }
     // abismo: agua con olas, hielo o lava que fluye
     const pitCol = { water: [0.1, 0.48, 0.78], ice: [0.38, 0.6, 0.85], lava: [1.4, 0.36, 0.06] }[W.pit];
@@ -193,7 +193,23 @@ export class Platformer {
     const groundNear = (z) => { const near = this.P.find(p => z >= p.z0 - 2 && z <= p.z1 + 2); return near ? near.top : 0; };
     { const bankTopM = new THREE.MeshStandardMaterial({ map: topTex, roughness: 0.9 }); const bankSideM = sideM;
       let zc = -30; const bankH = (z) => groundNear(z) - 2.4; const segs = []; while (zc < this.len + 30) { const l = 6; segs.push([zc, l, bankH(zc + l / 2)]); zc += l; }
-      for (const sx of [-1, 1]) for (const [z0, l, top] of segs) { const w = 40, h = 16; const gx = sx * (11.5 + w / 2); const bx = new THREE.Mesh(uvScale(new THREE.BoxGeometry(w, h, l + 0.05), w, h, l, 4), [bankSideM, bankSideM, bankTopM, bankSideM, bankSideM, bankSideM]); bx.position.set(gx, top - h / 2, z0 + l / 2); bx.receiveShadow = true; s.add(bx); } this._bankH = bankH; }
+      // terreno esculpido: valle con colinas a los lados y acantilado hacia el abismo (reemplaza los muros cuadrados)
+      const hB = (z) => (bankH(z - 5) + bankH(z) * 2 + bankH(z + 5)) / 4;
+      const vn = (x, z) => { const xi = Math.floor(x), zi = Math.floor(z), xf = x - xi, zf = z - zi; const hsh = (a, b) => { const t = Math.sin(a * 127.1 + b * 311.7 + this.lv.seed) * 43758.5453; return t - Math.floor(t); }; const u = xf * xf * (3 - 2 * xf), v = zf * zf * (3 - 2 * zf); return (hsh(xi, zi) * (1 - u) + hsh(xi + 1, zi) * u) * (1 - v) + (hsh(xi, zi + 1) * (1 - u) + hsh(xi + 1, zi + 1) * u) * v; };
+      const fbm = (x, z) => vn(x, z) * 0.55 + vn(x * 2.1, z * 2.1) * 0.3 + vn(x * 4.3, z * 4.3) * 0.15;
+      const terH = (x, z) => { const ax = Math.abs(x), b = hB(z), n = fbm(x * 0.06, z * 0.06) - 0.45; if (ax < 26) return b + n * 0.8 * Math.max(0, (ax - 11) / 15); const t = ax - 26; return b + n * 0.8 + Math.pow(Math.min(t, 60), 1.3) * 0.2 * (0.6 + fbm(x * 0.02 + 5, z * 0.02) * 0.9) + n * Math.min(t, 40) * 0.25; };
+      const pal = { jungla: { lo: 0x4f9a2f, hi: 0x7cc04a, rock: 0x6d5a48, top: 0x3d7a28 }, costa: { lo: 0xe6cf92, hi: 0x86b84c, rock: 0x9a7a58, top: 0x5f9a3a }, nieve: { lo: 0xf3f7ff, hi: 0xffffff, rock: 0x7f8fa8, top: 0xdde8f8 }, volcan: { lo: 0x3a2a26, hi: 0x2a201e, rock: 0x1c1514, top: 0x4a2a20 } }[W.id] || { lo: 0x4f9a2f, hi: 0x7cc04a, rock: 0x6d5a48, top: 0x3d7a28 };
+      const cLo = new THREE.Color(pal.lo), cHi = new THREE.Color(pal.hi), cRock = new THREE.Color(pal.rock), cTop = new THREE.Color(pal.top), tmpC = new THREE.Color();
+      const xs = [10.15, 10.55, 11.5, 13, 15, 17.5, 20, 23, 26, 30, 35, 41, 48, 56, 65, 75, 88, 104]; const z0 = -45, z1 = this.len + 70, dz = 2.5; const nz = Math.ceil((z1 - z0) / dz) + 1;
+      const terM = new THREE.MeshStandardMaterial({ vertexColors: true, map: topTex, roughness: 0.95 });
+      for (const sx of [-1, 1]) { const pos = [], col = [], uv = [], idx = [];
+        for (let r = 0; r < nz; r++) { const z = z0 + r * dz; for (let c2 = 0; c2 < xs.length; c2++) { const x = sx * xs[c2]; let y = c2 === 0 ? -10 : terH(x, z); pos.push(x, y, z); uv.push(x / 7, z / 7);
+          let cc; if (c2 <= 1) cc = cRock; else { const slope = Math.abs(terH(x + sx * 1.5, z) - y) / 1.5 + Math.abs(terH(x, z + 1.5) - y) / 1.5; const hh = (y - hB(z)) / 25; cc = tmpC.copy(cLo).lerp(cHi, Math.min(1, fbm(x * 0.15, z * 0.15))).lerp(cTop, Math.min(1, Math.max(0, hh))); if (slope > 0.55) cc = cc.clone().lerp(cRock, Math.min(1, (slope - 0.55) * 1.4)); if (W.snowy && hh > 0.3) cc = cc.clone().lerp(new THREE.Color(0xffffff), 0.7); }
+          col.push(cc.r, cc.g, cc.b); } }
+        const nx = xs.length; for (let r = 0; r < nz - 1; r++) for (let c2 = 0; c2 < nx - 1; c2++) { const a = r * nx + c2, b2 = a + 1, c3 = a + nx, d = c3 + 1; if (sx > 0) idx.push(a, c3, b2, b2, c3, d); else idx.push(a, b2, c3, b2, d, c3); }
+        const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
+        const ter = new THREE.Mesh(g, terM); ter.receiveShadow = true; s.add(ter); }
+      this._bankH = hB; this._terH = terH; }
     const A = this.assets; const tint = (m) => { if (m.color) { if (W.id === 'volcan') m.color.multiplyScalar(0.7); else { const hsl = {}; m.color.getHSL(hsl); m.color.setHSL(hsl.h, Math.min(1, hsl.s * 1.05), Math.min(0.62, hsl.l * 1.55 + 0.04)); } } return m; };
     const placeModels = (list, xf, opts = {}) => { // xf: arreglo de {name, pos, rot, sc}
       for (const name of list) { const items = xf.filter(t => t.name === name); if (!items.length) continue;
@@ -250,7 +266,7 @@ export class Platformer {
     g.position.set(o.x, o.y, o.z); this.scene.add(g); return { g, pos: g.position, home: o.x, range: o.range, base: o.y, ph: o.z * 0.7, alive: true, crab, dead: 0 };
   }
   _buildPlayer(id) {
-    const g = new THREE.Group(); const gl = this.assets.hero; const model = SkeletonUtils.clone(gl.scene); model.scale.setScalar(0.78); g.add(model);
+    const g = new THREE.Group(); const gl = this.assets.hero; const model = SkeletonUtils.clone(gl.scene); model.scale.setScalar(0.95); g.add(model);
     model.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; if (o.material) { o.material = o.material.clone(); o.material.roughness = 0.65; } } });
     this.mixer = new THREE.AnimationMixer(model); this.acts = {}; for (const clip of gl.animations) this.acts[clip.name] = this.mixer.clipAction(clip);
     for (const k of ['Jump_Start', 'Jump_Land', 'Death_A', 'Hit_A', '2H_Melee_Attack_Spinning']) if (this.acts[k]) { this.acts[k].setLoop(THREE.LoopOnce, 1); this.acts[k].clampWhenFinished = true; }
@@ -378,7 +394,7 @@ export class Platformer {
     if (this.volcTop && Math.random() < 0.3) this.fx.emit(this.volcTop.clone(), new V3((Math.random() - 0.5) * 3, 6 + Math.random() * 4, (Math.random() - 0.5) * 3), 4, new THREE.Color(0.25, 0.2, 0.2), 9);
   }
   _camera(dt) {
-    const p = this.p; const portrait = this.aspect < 1; const back = portrait ? 9.5 : 6.8, up = portrait ? 5.2 : 3.4;
+    const p = this.p; const portrait = this.aspect < 1; const back = portrait ? 8.2 : 5.9, up = portrait ? 4.4 : 2.9;
     const target = new V3(p.pos.x * 0.55, Math.max(p.pos.y, this.p.ground?.top ?? p.pos.y) + up, p.pos.z - back);
     const a = 1 - Math.exp(-dt * 5); this.camPos.lerp(target, a); this.camLook.lerp(new V3(p.pos.x * 0.8, p.pos.y + 1.4, p.pos.z + 7), a);
     this.camera.fov = portrait ? 72 : 60; this.camera.position.copy(this.camPos); this.camera.lookAt(this.camLook);
