@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { Lensflare, LensflareElement } from 'three/addons/objects/Lensflare.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { canvasTex, trackCurve, placeOnTrack, ROAD_W, rnd, glow, mergeStatic } from './engine.js';
@@ -192,7 +191,7 @@ export function buildWorld(scene, renderer, opts = {}) {
       tmp.multiplyScalar(0.82 + 0.18 * ny + (fbm(x * 0.08, z * 0.08) - 0.5) * 0.12); cols[i * 3] = tmp.r; cols[i * 3 + 1] = tmp.g; cols[i * 3 + 2] = tmp.b; } }
   tg.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
   const grassTex = canvasTex(512, 512, (g, w, h) => { g.fillStyle = '#bdbdbd'; g.fillRect(0, 0, w, h); for (let i = 0; i < 40000; i++) { const v = 140 + Math.random() * 115 | 0; g.fillStyle = `rgba(${v},${v},${v},0.55)`; g.fillRect(Math.random() * w, Math.random() * h, 1.2, 2 + Math.random() * 5); } }, [220, 220]);
-  const terrN = roadN.clone(); terrN.repeat.set(160, 160); terrN.needsUpdate = true; const terrain = new THREE.Mesh(tg, new THREE.MeshStandardMaterial({ vertexColors: true, map: grassTex, roughness: th.snow ? 0.6 : 0.95, normalMap: terrN, normalScale: new THREE.Vector2(0.8, 0.8) })); terrain.receiveShadow = true; scene.add(terrain);
+  const terrN = roadN.clone(); terrN.repeat.set(160, 160); terrN.needsUpdate = true; const terrain = new THREE.Mesh(tg, new THREE.MeshStandardMaterial({ vertexColors: true, map: grassTex, roughness: th.snow ? 0.6 : 0.95, normalMap: terrN, normalScale: new THREE.Vector2(0.8, 0.8) })); terrain.receiveShadow = true; terrain.name = 'terrain'; scene.add(terrain);
   let waterN = null; if (th.ocean) { waterN = (() => { const S = 256, c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d'); const img = g.createImageData(S, S); for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const a = Math.sin(x / S * Math.PI * 8 + Math.sin(y / S * Math.PI * 4) * 2), b = Math.cos(y / S * Math.PI * 6 + Math.sin(x / S * Math.PI * 2) * 3); const i = (y * S + x) * 4; img.data[i] = (a * 0.35 + 0.5) * 255; img.data[i + 1] = (b * 0.35 + 0.5) * 255; img.data[i + 2] = 255; img.data[i + 3] = 255; } g.putImageData(img, 0, 0); const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(60, 60); return t; })();
     const w = new THREE.Mesh(new THREE.PlaneGeometry(6000, 6000), new THREE.MeshPhysicalMaterial({ color: 0x1b8fb5, roughness: 0.08, metalness: 0.1, clearcoat: 1, transparent: true, opacity: 0.92, normalMap: waterN, normalScale: new THREE.Vector2(0.6, 0.6) })); w.rotation.x = -Math.PI / 2; w.position.y = -2.5; w.userData.keep = true; scene.add(w); }
 
@@ -324,8 +323,8 @@ export function buildWorld(scene, renderer, opts = {}) {
   if (th.snow) { const g = new THREE.BufferGeometry(); const pos = []; for (let i = 0; i < 6000; i++) pos.push((rnd() - 0.5) * 300, rnd() * 60, (rnd() - 0.5) * 300); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); const flake = canvasTex(32, 32, (c) => { const gr = c.createRadialGradient(16, 16, 0, 16, 16, 16); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = gr; c.fillRect(0, 0, 32, 32); }); const pts = new THREE.Points(g, new THREE.PointsMaterial({ size: 0.35, map: flake, transparent: true, depthWrite: false })); scene.add(pts); scene.userData.snow = pts; }
 
   if (!th.night && (opts.sunElev ?? th.sunElev) > 3) { const flareT = (r0, inner) => canvasTex(128, 128, (g) => { const gr = g.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, `rgba(255,248,230,${inner})`); gr.addColorStop(r0, 'rgba(255,220,170,0.25)'); gr.addColorStop(1, 'rgba(255,200,150,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128); });
-    const lf = new Lensflare(); lf.addElement(new LensflareElement(flareT(0.25, 1), 420, 0, new THREE.Color(1, 0.95, 0.85))); for (const [sz, d] of [[60, 0.35], [90, 0.6], [45, 0.75], [120, 1.0]]) lf.addElement(new LensflareElement(flareT(0.6, 0.35), sz, d, new THREE.Color(0.8, 0.9, 1)));
-    lf.position.copy(sun).multiplyScalar(2500); scene.add(lf); }
+    // (el Lensflare de three.js dibujaba un cuadro negro con el postproceso: se usa un halo simple)
+    const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: flareT(0.25, 1), color: new THREE.Color(1.2, 1.1, 0.95), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, toneMapped: false })); halo.position.copy(sun).multiplyScalar(2500); halo.scale.setScalar(900); halo.renderOrder = -1; scene.add(halo); }
   mergeStatic(scene);
   let tt = 0; const update = (dt) => { tt += dt; wind.value = tt; if (waterN) { waterN.offset.x += dt * 0.012; waterN.offset.y += dt * 0.007; } };
   return { curve, aimSun, sun, hAt, dist, th, light: sl, startLights, ramps, update };

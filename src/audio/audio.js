@@ -12,6 +12,8 @@ const SONGS = {
   volcano: { bpm: 168, root: 52, scale: 'dorian', prog: [0, 6, 5, 4], bass: 'rock', drums: 'rock', lead: 'chip', chords: 'stab' },
   rainbow: { bpm: 156, root: 48, scale: 'major', prog: [0, 4, 5, 3], bass: 'slap', drums: 'kart', lead: 'chip', chords: 'stab' },
   space:   { bpm: 124, root: 49, scale: 'major', prog: [0, 3, 1, 4], bass: 'disco', drums: 'disco', lead: 'synth', chords: 'disco', sevenths: true },
+  monsters: { bpm: 164, root: 47, scale: 'minor', prog: [0, 5, 3, 4], bass: 'rock', drums: 'rock', lead: 'chip', chords: 'stab' },
+  boss:    { bpm: 178, root: 45, scale: 'minor', prog: [0, 5, 6, 4], bass: 'rock', drums: 'rock', lead: 'synth', chords: 'stab' },
   orbit:   { bpm: 132, root: 47, scale: 'dorian', prog: [0, 3, 6, 4], bass: 'disco', drums: 'disco', lead: 'chip', chords: 'disco', sevenths: true }
 };
 const DRUMS = {
