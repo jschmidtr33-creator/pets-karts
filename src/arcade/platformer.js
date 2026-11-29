@@ -14,7 +14,7 @@ import { audio } from '../audio/audio.js';
 
 const V3 = THREE.Vector3;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-const GRAV = 36, JUMP = 13.6, RUN = 11, SPIN_T = 0.45;
+const GRAV = 44, JUMP = 15.2, RUN = 13, SPIN_T = 0.42;
 
 // ---------- mundos y niveles ----------
 export const WORLDS = [
@@ -317,17 +317,17 @@ export class Platformer {
     if (p.dead > 0) { p.dead -= dt; if (p.dead <= 0) { if (this.lives <= 0) { this.state = 'over'; this.events.push({ type: 'over' }); } else this._respawn(); } }
     else if (play) {
       // movimiento relativo a la cámara (adelante = +Z)
-      let mx = (inp.right ? -1 : 0) + (inp.left ? 1 : 0); if (inp.ax != null) mx = -inp.ax; const mz = inp.run ? 1 : inp.down ? -0.55 : 0; // con espacio corre, como el acelerador
+      let mx = (inp.right ? -1 : 0) + (inp.left ? 1 : 0); if (inp.ax != null) mx = -inp.ax; const mz = inp.down ? -0.9 : inp.run ? 1 : 0; // con espacio corre, como el acelerador
       const ml = Math.hypot(mx, mz);
-      const acc = p.onGround ? 90 : 45; const tvx = mx * RUN * 0.85, tvz = mz * RUN;
-      p.vel.x += clamp(tvx - p.vel.x, -acc * dt, acc * dt); p.vel.z += clamp(tvz - p.vel.z, -acc * dt, acc * dt);
-      if (ml > 0.15) { const tf = Math.atan2(mx * 0.6, mz); let d = tf - p.face; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; p.face += d * Math.min(1, dt * 14); }
+      const acc = p.onGround ? 150 : 85; const tvx = mx * RUN * 0.95, tvz = mz * RUN; const turnK = Math.sign(tvz) !== Math.sign(p.vel.z) && Math.abs(p.vel.z) > 1 ? 1.8 : 1; // giro rápido al devolverse
+      p.vel.x += clamp(tvx - p.vel.x, -acc * dt, acc * dt); p.vel.z += clamp(tvz - p.vel.z, -acc * turnK * dt, acc * turnK * dt);
+      if (ml > 0.15) { const tf = Math.atan2(mx * 0.6, mz); let d = tf - p.face; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; p.face += d * Math.min(1, dt * 22); }
       if (inp.jumpEdge) p.jumpBuf = 0.14; else p.jumpBuf -= dt; p.coyote = p.onGround ? 0.1 : p.coyote - dt;
       if (p.jumpBuf > 0 && p.coyote > 0) { p.vel.y = JUMP; p.onGround = false; p.coyote = 0; p.jumpBuf = 0; audio.sfx('hop'); }
       if (!inp.jump && p.vel.y > 4) p.vel.y -= GRAV * dt * 1.2; // salto corto si se suelta
       p.spinCd -= dt; if (inp.spinEdge && p.spinCd <= 0) { p.spin = SPIN_T; p.spinCd = SPIN_T + 0.15; audio.sfx('sonic'); if (!p.onGround && p.vel.y < 2) p.vel.y = Math.max(p.vel.y, 2); }
       if (p.spin > 0) p.spin -= dt;
-      p.vel.y -= GRAV * dt * (p.spin > 0 && p.vel.y < 0 ? 0.55 : 1);
+      p.vel.y -= GRAV * dt * (p.spin > 0 && p.vel.y < 0 ? 0.55 : p.vel.y < 0 ? 1.25 : 1); // cae más rápido = salto más ágil
       // carry con plataforma móvil
       if (p.onGround && p.ground?.move) { const prev = Math.sin((this.time - dt) * p.ground.move.sp + p.ground.move.ph) * p.ground.move.ax; p.pos.x += this._platPos(p.ground) - prev; }
       const oldY = p.pos.y; p.pos.addScaledVector(p.vel, dt);
@@ -396,7 +396,7 @@ export class Platformer {
   _camera(dt) {
     const p = this.p; const portrait = this.aspect < 1; const back = portrait ? 8.2 : 5.9, up = portrait ? 4.4 : 2.9;
     const target = new V3(p.pos.x * 0.55, Math.max(p.pos.y, this.p.ground?.top ?? p.pos.y) + up, p.pos.z - back);
-    const a = 1 - Math.exp(-dt * 5); this.camPos.lerp(target, a); this.camLook.lerp(new V3(p.pos.x * 0.8, p.pos.y + 1.4, p.pos.z + 7), a);
+    const a = 1 - Math.exp(-dt * 7); this.camPos.lerp(target, a); this.camLook.lerp(new V3(p.pos.x * 0.8, p.pos.y + 1.4, p.pos.z + 7), a);
     this.camera.fov = portrait ? 72 : 60; this.camera.position.copy(this.camPos); this.camera.lookAt(this.camLook);
     this.sun.position.set(p.pos.x - 12, p.pos.y + 22, p.pos.z - 8); this.sun.target.position.set(p.pos.x, p.pos.y, p.pos.z + 4);
   }
