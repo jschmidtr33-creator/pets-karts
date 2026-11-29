@@ -164,6 +164,23 @@ function on(sel, fn) { ui.querySelectorAll(sel).forEach(el => el.addEventListene
 let notifyT = 0; function notify(list, col = '#2fbf71') { const now = Date.now(); notifyT = Math.max(notifyT, now); for (const t of list) { setTimeout(() => { audio.sfx('unlock'); toast(t, col); }, notifyT - now + 400); notifyT += 2700; } }
 function toast(text, col = '#ff3b30') { const t = document.createElement('div'); t.className = 'toast dark'; t.style.borderColor = col; t.textContent = text; ui.appendChild(t); setTimeout(() => t.remove(), 2600); }
 const chipsHtml = () => `<div class="lb-cur"><div class="lb-pill">${star('#ffb81c', 22)}<span>${D.totalStars()}/${D.MAX_STARS}</span></div><div class="lb-pill" title="Monedas">${paw('#ffc93c', 22)}<span>${S.paws.toLocaleString('es')}</span></div></div>`;
+const TIPS = ['Mantén Shift en las curvas para derrapar: azul, naranja y morado dan turbos cada vez más largos.', 'Acelera justo cuando aparece el "1" en la salida para arrancar con turbo.', 'Las cajas arcoíris dan premios mejores si vas atrás.', 'En las rampas azules despliegas el planeador: sigue volando por los aros dorados.', 'Busca el letrero ¡ATAJO! o el CAMINO ALTERNO: ahorran segundos valiosos.', 'Con lluvia la pista resbala: frena un poco antes de las curvas.', 'Golpea a los monstruos con tus armas para aturdirlos y ganar monedas.', 'La Súper Estrella te hace invencible: atropella a quien se cruce.', 'Gana XP en cada carrera para subir el pase de temporada.', 'Mejora motor, llantas y turbo en el Garaje con tus monedas.'];
+const THEME_TXT = { park: '🌳 Pradera', beach: '🏖️ Playa', autumn: '🍂 Otoño', snow: '❄️ Nieve', night: '🌃 Noche', volcano: '🌋 Volcán', inferno: '☄️ Lava', twilight: '🌆 Atardecer', rainbow: '🌈 Arcoíris', space: '🚀 Espacio', nebula: '🌌 Nebulosa', galaxy: '🪐 Galaxia', void: '🕳️ Agujero negro', orbit: '🛰️ Estación orbital' };
+function trackLoading(track) {
+  const d = document.createElement('div'); d.className = 'scr ld'; const cup = D.CUPS.find(c => c.id === track.cup); const ct = D.TRACKS.filter(x => x.cup === track.cup); const ti = ct.findIndex(x => x.id === track.id) + 1;
+  const n = +(/^c(\d+)$/.exec(track.cup || '') || [0, 0])[1]; const boss = n >= 10 && ti === ct.length; const ch = D.CHARS[S.char] || D.CHARS.kiara; const kt = D.KARTS.find(k => k.id === S.kart) || D.KARTS[0];
+  const chips = [THEME_TXT[track.theme] || '🏁 Pista', track.feature === 'canon' ? '🪂 Cañón para volar' : track.feature === 'doble' ? '🛣️ Camino alterno' : track.feature === 'atajo' ? '🔑 Atajo secreto' : '', n >= 10 ? (boss ? '👑 Jefe final' : '👹 Monstruos') : '', app.tt ? '⏱️ Contrarreloj' : app.mission ? '🎯 Misión' : app.net ? '🌎 En línea' : ''].filter(Boolean);
+  const tip = () => TIPS[(Math.random() * TIPS.length) | 0];
+  d.innerHTML = `<div class="ld-bg" style="background-image:url(./thumbs/${track.thumb || track.id}.jpg)"></div><div class="ld-rays"></div>
+    <div class="ld-top">${rrLogo()}</div>
+    <div class="ld-card"><div class="ld-img" style="background-image:url(./thumbs/${track.thumb || track.id}.jpg)"></div>
+      <div class="ld-info"><div class="ld-cup">${cup ? esc(cup.name).toUpperCase() + (ct.length > 1 ? ` · PISTA ${ti}/${ct.length}` : '') : 'CARRERA'}</div><div class="ld-name">${esc(track.name)}</div><div class="ld-chips">${chips.map(c => `<span>${c}</span>`).join('')}</div></div></div>
+    <div class="ld-me"><img src="${portrait(S.char)}" style="background:${hex((ch.kart || [0x8b5cf6])[0])}" alt=""><span><b>${esc(ch.name)}</b> · ${esc(kt.name)}</span></div>
+    <div class="ld-bar"><i></i></div><div class="ld-tip"><b>CONSEJO</b> <span>${tip()}</span></div>`;
+  ui.appendChild(d); const t0 = performance.now(); const tt = setInterval(() => { const sp = d.querySelector('.ld-tip span'); if (sp) { sp.style.opacity = 0; setTimeout(() => { sp.textContent = tip(); sp.style.opacity = 1; }, 250); } }, 3200);
+  return { remove() { clearInterval(tt); const wait = Math.max(0, 900 - (performance.now() - t0)); setTimeout(() => { d.querySelector('.ld-bar i').style.width = '100%'; d.classList.add('out'); setTimeout(() => d.remove(), 420); }, wait); } };
+}
+function bootLoading() { const d = document.createElement('div'); d.className = 'scr ld boot'; d.innerHTML = `<div class="ld-rays"></div><div class="ld-top big">${rrLogo()}</div><div class="ld-wheel"></div><div class="ld-bar"><i></i></div><div class="ld-tip"><b>CONSEJO</b> <span>${TIPS[(Math.random() * TIPS.length) | 0]}</span></div>`; ui.appendChild(d); return { remove() { d.querySelector('.ld-bar i').style.width = '100%'; d.classList.add('out'); setTimeout(() => d.remove(), 420); } }; }
 function loading(text = 'Cargando pista…') { const d = document.createElement('div'); d.className = 'scr modal'; d.style.background = 'rgba(6,8,12,.88)'; d.innerHTML = `<div style="text-align:center"><div style="animation:pulse 1s infinite">${paw('#ff3b30', 72)}</div><div class="bung" style="font-size:28px;margin-top:10px">${text}</div></div>`; ui.appendChild(d); return d; }
 
 // ---------- música sí/no ----------
@@ -538,7 +555,7 @@ function haptic(p) { if (!isTouch || S.settings.vib === false) return; if (navig
 function xpToast(x) { if (!x) return; setTimeout(() => { toast(`+${x.n} XP`, '#8b5cf6'); if (x.lvUp) setTimeout(() => toast(`¡Subiste a nivel ${x.lvUp} de piloto!`, '#ffb81c'), 700); if (x.tierUp) setTimeout(() => toast(`¡Pase de temporada: nivel ${x.tierUp}! Reclama tu premio`, '#ff3d7f'), 1400); }, 600); }
 function musicFor(t) { const n = +(/^c(\d+)$/.exec(t.cup || '') || [0, 0])[1]; if (n >= 10) { const ct = D.TRACKS.filter(x => x.cup === t.cup); return ct[ct.length - 1].id === t.id ? 'boss' : 'monsters'; } return t.music; }
 function startRace(track) { renderer.shadowMap.autoUpdate = true;
-  const l = loading(`Cargando ${track.name}…`); audio.stopMusic();
+  const l = trackLoading(track); audio.stopMusic();
   const th = THEMES[track.theme] || {}; const want = th.space ? [] : [...new Set([...(th.trees || []), 'bush'].flatMap(k => NATURE_FOR[k] || []))];
   const natP = want.length ? loadModelParts(want).catch(() => null) : Promise.resolve(null);
   setTimeout(async () => {
@@ -717,8 +734,9 @@ async function boot() {
   await Promise.all([document.fonts.load('800 40px "Barlow Condensed"'), document.fonts.load('600 20px Barlow')]).catch(() => {});
   audio.setVolumes(S.settings.music, S.settings.sfx);
   if (params.has('thumb')) return renderThumb(params.get('thumb'));
-  const l = loading('Preparando la pista…'); await new Promise(r => setTimeout(r, 30)); buildMenuScene(); l.remove();
+  const l = bootLoading(); await new Promise(r => setTimeout(r, 60)); buildMenuScene(); l.remove();
   requestAnimationFrame(frame);
+  if (params.has('ldtest')) { const t = D.TRACKS.find(x => x.id === params.get('ldtest')); if (t) { trackLoading(t); return; } }
   if (params.has('auto')) { if (!S.name) S.name = 'Prueba'; app.tt = params.has('tt'); const t = D.TRACKS.find(x => x.id === params.get('auto')) || D.TRACKS[0]; S.char = params.get('char') || 'kiara'; const mi = params.get('mission') && AW.flatMap(w => w.ms).find(m => m.id === params.get('mission')); if (mi) { startMission(mi); return; } startRace(t); return; }
   showBoot();
 }
