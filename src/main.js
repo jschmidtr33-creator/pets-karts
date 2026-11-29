@@ -660,7 +660,7 @@ function snapshotUnlocks() { const out = []; for (const c of D.CUPS) if (D.cupUn
 function showCupEnd() {
   const gp = app.gp; const cup = D.CUPS.find(c => c.id === gp.cup); if (app.race) { app.race.dispose(); app.race = null; } app.mode = 'menu';
   const table = Object.entries(gp.points).sort((a, b) => b[1] - a[1]); const myRank = table.findIndex(([id]) => id === S.char) + 1;
-  const before = snapshotUnlocks(); if (myRank <= 3) S.cupsWon[gp.cup] = true; const cupNews = myRank <= 3 ? PR.recordCup() : PR.checkAchievements(); S.paws += [300, 200, 120][myRank - 1] || 0; D.persist(); const newOnes = snapshotUnlocks().filter(x => !before.includes(x));
+  const before = snapshotUnlocks(); const cupDef = D.CUPS.find(c => c.id === gp.cup); if (myRank <= 3 && cupDef?.coins && !S.cupsWon[gp.cup]) { S.paws += cupDef.coins; setTimeout(() => toast('¡Premio de la copa: +' + cupDef.coins + ' monedas!', '#2fbf71'), 900); } if (myRank <= 3) S.cupsWon[gp.cup] = true; const cupNews = myRank <= 3 ? PR.recordCup() : PR.checkAchievements(); S.paws += [300, 200, 120][myRank - 1] || 0; D.persist(); const newOnes = snapshotUnlocks().filter(x => !before.includes(x));
   audio.playMusic('menu'); audio.sfx(myRank <= 3 ? 'finish' : 'lap');
   const top = table.slice(0, 3); const pod = [1, 0, 2].map(i => top[i]).filter(Boolean);
   screen(`<div style="position:absolute;inset:0;background:radial-gradient(1000px 600px at 50% 20%,#4a2a8a,#0b0f17)"></div>

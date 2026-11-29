@@ -102,7 +102,7 @@ export class Race {
       const u = 1 - (row * 8 + 6) / this.td.L; const i0 = this.td.at(Math.round(u * this.td.N));
       k.pos.copy(this.td.p[i0]).addScaledVector(this.td.n[i0], lane); k.heading = this.td.heading(i0); k.idx = i0;
       k.ai.lane = lane * 0.8; k.ai.skill = 0.93 + (i / ids.length) * 0.08 + rnd() * 0.02; this.karts.push(k);
-      if (info) { k.remote = true; k.netId = slots[i0_]; k.name = info.name; k.net = { x: k.pos.x, y: 0, z: k.pos.z, h: k.heading, sp: 0, lap: 0, idx: k.idx }; }
+      if (info) { k.remote = true; k.netId = slots[i0_]; k.name = info.name; k.net = { x: k.pos.x, y: 0, z: k.pos.z, h: k.heading, sp: 0, lap: 0, idx: k.idx }; k.lap = 0; k.progress = k.idx / this.td.N - 1; }
     });
     this.player = this.karts[0]; this.player.isPlayer = true;
     if (!tt) this._placeBoxes(); else { this.boxes = []; this.player.item = 'triple'; this.player.count = 3; } this._placeCoins();
