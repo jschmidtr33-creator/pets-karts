@@ -153,6 +153,25 @@ export class Race {
     k.speed = n.sp; k.lap = n.lap; k.idx = n.idx; k.progress = n.lap + n.idx / this.td.N; k.boost = n.b ? 0.1 : 0; k.spin = n.s ? Math.max(k.spin, 0.05) : 0; k.visDrift = n.vd || 0; k.air = k.y > 0.3; k.drift = 0;
   }
   // marcas de llantas en el piso al derrapar
+  // lluvia de meteoritos: círculo rojo de aviso en la pista y, al caer, explosión que voltea los karts
+  _meteors(dt) {
+    if (!this.metL) { this.metL = []; this.metT = 2; const g = new THREE.DodecahedronGeometry(1.6, 1); const pa = g.attributes.position; for (let i = 0; i < pa.count; i++) { const k = 0.85 + Math.sin(pa.getX(i) * 4.1 + pa.getY(i) * 3.3) * 0.15; pa.setXYZ(i, pa.getX(i) * k, pa.getY(i) * k, pa.getZ(i) * k); } g.computeVertexNormals(); this.metG = g;
+      this.metM = new THREE.MeshStandardMaterial({ color: 0x2a1c18, roughness: 0.8, emissive: new THREE.Color(1.6, 0.45, 0.08), emissiveIntensity: 0.9, flatShading: true });
+      this.ringG = new THREE.RingGeometry(3.2, 4.2, 40); this.ringG.rotateX(-Math.PI / 2); }
+    if (this.state === 'race') { this.metT -= dt; if (this.metT <= 0 && this.metL.length < 7) { this.metT = 0.7 + Math.random() * 0.9;
+      const tgt = Math.random() < 0.55 ? this.player : this.karts[Math.floor(Math.random() * this.karts.length)]; const ahead = Math.round((Math.max(20, Math.abs(tgt.speed)) * (1.6 + Math.random() * 0.6)) * this.td.perUnit); const i = this.td.at(tgt.idx + ahead);
+      const pos = this.td.p[i].clone().addScaledVector(this.td.n[i], (Math.random() - 0.5) * (HALF * 1.6)); pos.y = 0.08;
+      const ring = new THREE.Mesh(this.ringG, new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 0.4, 0.15), transparent: true, opacity: 0.8, depthWrite: false, toneMapped: false })); ring.position.copy(pos); this.scene.add(ring);
+      const rock = new THREE.Mesh(this.metG, this.metM); rock.castShadow = true; const from = pos.clone().add(new V3(18 + Math.random() * 10, 80, -14 + Math.random() * 28)); rock.position.copy(from); this.scene.add(rock);
+      this.metL.push({ pos, from, ring, rock, t: 0, T: 1.7 }); } }
+    for (let j = this.metL.length - 1; j >= 0; j--) { const m = this.metL[j]; m.t += dt; const f = Math.min(1, m.t / m.T);
+      m.rock.position.lerpVectors(m.from, m.pos, f * f); m.rock.rotation.x += dt * 4; m.rock.rotation.z += dt * 3;
+      m.ring.scale.setScalar(1.25 - f * 0.35 + Math.sin(m.t * 18) * 0.04); m.ring.material.opacity = 0.45 + f * 0.5;
+      this.glowS.emit(m.rock.position.clone(), new V3((Math.random() - 0.5) * 3, 6 + Math.random() * 4, (Math.random() - 0.5) * 3), 0.45, new THREE.Color(6, 1.6 + Math.random(), 0.3), 2.2 + Math.random() * 1.5);
+      if (f >= 1) { this.scene.remove(m.rock); this.scene.remove(m.ring); m.ring.material.dispose(); this.metL.splice(j, 1);
+        this._explode(m.pos.clone().setY(1), 4.6, null); for (let k = 0; k < 26; k++) this.glowS.emit(m.pos.clone().setY(1), new V3((Math.random() - 0.5) * 22, 6 + Math.random() * 12, (Math.random() - 0.5) * 22), 0.8, new THREE.Color(6, 2, 0.4), 1.6);
+        if (m.pos.distanceTo(this.player.pos) < 9 && this.player.spin > 0) this.events.push({ type: 'msg', text: '¡METEORITO!' }); } }
+  }
   _skids(dt) {
     if (this.space) return;
     if (!this.skidMesh) { const g = new THREE.PlaneGeometry(0.42, 1.0); g.rotateX(-Math.PI / 2); this.skidMesh = new THREE.InstancedMesh(g, new THREE.MeshBasicMaterial({ color: 0x14141a, transparent: true, opacity: 0.42, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }), 900); this.skidMesh.count = 0; this.skidMesh.frustumCulled = false; this.skidMesh.renderOrder = 1; this.scene.add(this.skidMesh); this.skidI = 0; this._skM = new THREE.Matrix4(); this._skQ = new THREE.Quaternion(); this._skS = new V3(1, 1, 1); }
@@ -208,6 +227,7 @@ export class Race {
     for (const k of this.karts) { if (k.remote) { this._netKart(k, dt); continue; } if (racing) { const inp = k.isPlayer && !k.finished ? input : this._ai(k, dt); this._kartPhysics(k, inp, dt); } }
     if (racing && this.tt) { this._record(dt); this._updateGhost(); }
     if (racing) this._skids(dt);
+    if (this.trackDef.meteors && this.state !== 'intro') this._meteors(dt);
     if (racing) { this._collideKarts(); this._pickups(dt); this._updateHazards(dt); this._updateProjectiles(dt); this._updateObstacles(dt); }
     this._ranking();
     this._fx(dt); this._syncMeshes(dt); this._camera(dt); const vh = (window.innerHeight || 800) * this.renderer.getPixelRatio(); this.smoke.update(dt, vh); this.glowS.update(dt, vh); this.starsP.update(dt, vh);

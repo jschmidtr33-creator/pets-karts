@@ -81,6 +81,7 @@ export const THEMES = {
   park: { rock: 0x77705f, dirt: 0x8a6a45, sunElev: 34, sunAz: 150, turb: 2.2, ray: 1.3, mie: 0.003, fog: 0xcde4f2, grassA: 0x62c93c, grassB: 0x3fa52f, far: 0xa9c47a, edge: 0xb39463, trees: ['leaf', 'leaf', 'leaf', 'leafLight', 'cherry', 'pine'], env: 0.6, hemi: [0xd6ecff, 0x5a8a3a, 0.75], sun: 0xfff1d6, sunI: 3.3 },
   beach: { rock: 0xa08c68, dirt: 0xc9a978, sunElev: 7, sunAz: 205, turb: 7, ray: 2.6, mie: 0.012, fog: 0xf3c9a0, grassA: 0xe9d39c, grassB: 0xdcc07e, far: 0x8fb05a, edge: 0xe9d39c, trees: ['palm', 'palm', 'palm', 'palm', 'bush'], env: 0.55, hemi: [0xffd2b0, 0x7a6a40, 0.7], sun: 0xffb36b, sunI: 3.6, ocean: true },
   autumn: { rock: 0x80705c, dirt: 0x8a5a35, sunElev: 26, sunAz: 140, turb: 3, ray: 1.4, mie: 0.004, fog: 0xe8d9c4, grassA: 0x9bb04a, grassB: 0x6f8f3a, far: 0xb08a4a, edge: 0xa88456, trees: ['autumn', 'autumnRed', 'autumn', 'pine', 'leaf'], env: 0.6, hemi: [0xffe6c8, 0x6a5a2a, 0.7], sun: 0xffe0b0, sunI: 3.2 },
+  inferno: { rock: 0x241a18, dirt: 0x3a1e14, sunElev: 4, sunAz: 140, turb: 10, ray: 4.5, mie: 0.03, fog: 0x8a3a26, grassA: 0x4a2e26, grassB: 0x33201a, far: 0x2a1612, edge: 0x4a2a20, trees: ['dead', 'dead', 'dead'], env: 0.45, hemi: [0xff8a5a, 0x2a1008, 0.7], sun: 0xff6a2a, sunI: 3.6, lava: true, lavaPools: true },
   volcano: { rock: 0x2e2522, dirt: 0x4a2a1a, sunElev: 9, sunAz: 120, turb: 9, ray: 3.5, mie: 0.02, fog: 0xb8775a, grassA: 0x6a4a3a, grassB: 0x4a3028, far: 0x3a2420, edge: 0x5a3a2a, trees: ['dead', 'dead', 'bush'], env: 0.5, hemi: [0xffb08a, 0x3a2018, 0.65], sun: 0xff9a5a, sunI: 3.4, lava: true },
   night: { rock: 0x3a3f4f, dirt: 0x3a3426, sunElev: -6, sunAz: 200, turb: 2, ray: 0.6, mie: 0.002, fog: 0x161a33, grassA: 0x2f5a3a, grassB: 0x24452f, far: 0x1d2a40, edge: 0x3a3a4a, trees: ['leaf', 'pine'], env: 0.4, hemi: [0x6a7ac0, 0x1a2030, 1.0], sun: 0xa9bcff, sunI: 1.8, night: true, lamps: true },
   twilight: { rock: 0x5a5068, dirt: 0x5a4a3a, sunElev: 2, sunAz: 230, turb: 6, ray: 4, mie: 0.01, fog: 0x8a6aa8, grassA: 0x4a8a5a, grassB: 0x3a6a4a, far: 0x5a4a7a, edge: 0x6a5a6a, trees: ['pine', 'leaf', 'cherry'], env: 0.5, hemi: [0xc0a0ff, 0x3a3050, 0.8], sun: 0xffa0c0, sunI: 2.4, lamps: true },
@@ -217,10 +218,10 @@ export function buildWorld(scene, renderer, opts = {}) {
   const flowerCols = [0xff5fa2, 0xffd23f, 0xffffff, 0x8b5cf6, 0xff7a1a].map(C);
   for (let i = 0; i < (opts.grass ?? 12000); i++) { const u = rnd(); const side = rnd() < 0.5 ? -1 : 1; const off = ROAD_W / 2 + 3 + Math.pow(rnd(), 1.6) * 40; const { p, n } = placeOnTrack(new THREE.Object3D(), curve, u, side * off); const x = p.x + n.x * side * off * 0 , z = p.z; const pos = p.clone().addScaledVector(n, side * off); const d = dist(pos.x, pos.z); if (d < ROAD_W / 2 + 2.4) continue; const h = hAt(pos.x, pos.z, d); if (th.ocean && h < -0.5) continue;
     const r = rnd(); if (r < 0.75 && tuftG) tufts.push({ x: pos.x, y: h, z: pos.z, s: 0.8 + rnd() * 0.9 }); else if (r < 0.9 && !th.snow) flowers.push({ x: pos.x, y: h, z: pos.z, s: 0.8 + rnd() * 0.7, col: flowerCols[(rnd() * 5) | 0] }); else if (r < 0.95) rocks.push({ x: pos.x, y: h, z: pos.z, s: 0.4 + rnd() * 1.1, col: C(0xffffff) }); else bushes.push({ x: pos.x, y: h, z: pos.z, s: 0.6 + rnd() * 0.6 }); }
-  if (tuftG) scatter(scene, tuftG, vmatDS, tufts, { cast: false });
-  if (flowers.length) scatter(scene, flower(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6 }), flowers, { cast: false });
+  if (tuftG && !th.lavaPools) scatter(scene, tuftG, vmatDS, tufts, { cast: false });
+  if (flowers.length && !th.lavaPools) scatter(scene, flower(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6 }), flowers, { cast: false });
   scatter(scene, rock(th.snow ? 0x8a93a3 : 0x9a948a), rockMat, rocks);
-  if (!th.snow) scatter(scene, geos.bush, vmat, bushes);
+  if (th.lavaPools) {} else if (!th.snow) scatter(scene, geos.bush, vmat, bushes);
   else scatter(scene, rock(0xf4f8ff), rockMat, bushes.map(b => ({ ...b, s: b.s * 1.4, sy: 0.5 })));
 
   // ---- nubes pintadas ----
@@ -251,6 +252,12 @@ export function buildWorld(scene, renderer, opts = {}) {
     scene.add(new THREE.Points(g, new THREE.PointsMaterial({ color: 0xffffff, size: 4, sizeAttenuation: true, fog: false, toneMapped: false })));
     const moon = new THREE.Mesh(new THREE.SphereGeometry(60, 32, 16), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, 2.2, 2.4), fog: false, toneMapped: false })); moon.position.copy(ldir).multiplyScalar(1800); scene.add(moon);
     for (let i = 0; i < 26; i++) { const a = i / 26 * Math.PI * 2; const R = 850 + rnd() * 250; const hgt = 60 + rnd() * 160; const tower = new THREE.Mesh(new THREE.BoxGeometry(30 + rnd() * 20, hgt, 30 + rnd() * 20), new THREE.MeshStandardMaterial({ color: 0x1e2236, roughness: 0.8, emissive: [0xff3d7f, 0x19d3c5, 0xffd23f, 0x8b5cf6][i % 4], emissiveIntensity: 0.08 })); tower.position.set(Math.cos(a) * R, hgt / 2, Math.sin(a) * R); scene.add(tower); const neon = new THREE.Mesh(new THREE.BoxGeometry(tower.geometry.parameters.width + 0.5, 1.2, tower.geometry.parameters.depth + 0.5), glow(...[[4, 0.8, 2], [0.4, 3.5, 3.2], [4, 3, 0.6], [2.2, 1, 4]][i % 4])); neon.position.copy(tower.position).setY(hgt * (0.55 + rnd() * 0.4)); scene.add(neon); }
+  }
+  if (th.lavaPools) { // charcos y ríos de lava a los lados de la pista
+    const lavaM = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.9, 0.5, 0.08), toneMapped: false }); const crustM = new THREE.MeshStandardMaterial({ color: 0x1a100c, roughness: 1 });
+    for (let i = 0; i < 70; i++) { const o = new THREE.Object3D(); const side = i % 2 ? 1 : -1; const lat = ROAD_W / 2 + 5 + rnd() * 9; placeOnTrack(o, curve, i / 70 + rnd() * 0.006, side * lat); const r = 4 + rnd() * 6;
+      const pool = new THREE.Mesh(new THREE.CircleGeometry(r, 28), lavaM); pool.rotation.x = -Math.PI / 2; pool.scale.set(1, 0.55 + rnd() * 0.6, 1); pool.rotation.z = rnd() * 3; pool.position.copy(o.position).setY(Math.max(hAt(o.position.x, o.position.z, lat), hAt(o.position.x, o.position.z, lat + r)) + 0.7); scene.add(pool);
+      const rim = new THREE.Mesh(new THREE.RingGeometry(r, r + 1.2, 28), crustM); rim.rotation.copy(pool.rotation); rim.scale.copy(pool.scale); rim.position.copy(pool.position).setY(pool.position.y + 0.02); scene.add(rim); }
   }
   if (th.lava) {
     const vol = new THREE.Mesh(new THREE.CylinderGeometry(40, 210, 260, 48, 6, true), new THREE.MeshStandardMaterial({ color: 0x3a2420, roughness: 1 })); vol.position.set(60, 110, 1250); scene.add(vol);
