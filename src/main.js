@@ -1,3 +1,4 @@
+import '@fontsource/lilita-one/400.css';
 import '@fontsource/barlow-condensed/600.css';
 import '@fontsource/barlow-condensed/700.css';
 import '@fontsource/barlow-condensed/800.css';
@@ -149,7 +150,8 @@ function bindTouch() {
 // ---------- utilidades de UI ----------
 const app = { mode: 'menu', view: 'boot', race: null, gp: null, menuT: 0 };
 function screen(html, cls = '') { ui.innerHTML = `<div class="scr ${cls}">${html}</div>`; ui.querySelectorAll('[data-sfx]').forEach(b => b.addEventListener('pointerenter', () => audio.sfx('click'))); return ui.firstChild; }
-function on(sel, fn) { ui.querySelectorAll(sel).forEach(el => el.addEventListener('click', (e) => { audio.init(); fn(el, e); })); }
+let clickLock = 0; // evita que el toque de "empezar" active el botón que queda debajo
+function on(sel, fn) { ui.querySelectorAll(sel).forEach(el => el.addEventListener('click', (e) => { if (performance.now() < clickLock) return; audio.init(); fn(el, e); })); }
 let notifyT = 0; function notify(list, col = '#2fbf71') { const now = Date.now(); notifyT = Math.max(notifyT, now); for (const t of list) { setTimeout(() => { audio.sfx('unlock'); toast(t, col); }, notifyT - now + 400); notifyT += 2700; } }
 function toast(text, col = '#ff3b30') { const t = document.createElement('div'); t.className = 'toast dark'; t.style.borderColor = col; t.textContent = text; ui.appendChild(t); setTimeout(() => t.remove(), 2600); }
 const chipsHtml = () => `<div class="chips"><div class="chip dark">${star('#ffb81c', 22)}<span>${D.totalStars()}/${D.MAX_STARS}</span></div><div class="chip dark" title="Monedas">${paw('#ffc93c', 22)}<span>${S.paws.toLocaleString('es')}</span></div></div>`;
@@ -162,11 +164,13 @@ function toggleMusic() { if (S.settings.music > 0) { S.settings.lastMusic = S.se
 document.addEventListener('click', (e) => { if (e.target.closest('[data-music]')) { audio.init(); toggleMusic(); } });
 
 // ---------- pantallas ----------
+const rrLogo = () => `<div class="rr-logo"><div class="row"><span class="rr-word a">RUSH</span><span class="rr-amp">&amp;</span><span class="rr-word b">RUN</span></div><div class="rr-tag">KARTS · AVENTURA · ARCADE</div></div>`;
+const rrBits = () => `<div class="rr-bits">${Array.from({ length: 26 }, (_, i) => `<i style="left:${(i * 37) % 100}%;background:${['#ffd23f', '#ff3d7f', '#22e1ff', '#8cff4a', '#8b5cf6'][i % 5]};animation-duration:${7 + (i * 13) % 9}s;animation-delay:-${(i * 7) % 9}s;width:${8 + (i * 5) % 12}px;height:${8 + (i * 5) % 12}px;border-radius:${i % 3 ? 4 : 50}%"></i>`).join('')}</div>`;
 function showBoot() {
   app.view = 'boot';
-  screen(`<div class="shade"></div><div class="logo"><div class="row"><div class="paw" style="transform:rotate(-12deg)">${paw('#ff3b30', 90)}</div><div class="bung big w">RACE</div><div class="bung pink w">KARTS</div></div><div class="bung" style="margin-top:10px;font-size:clamp(14px,1.8vw,24px);letter-spacing:6px;text-shadow:0 3px 0 #0b0f17">GRAN PREMIO</div></div>
-  <div class="press">${isTouch ? 'TOCA PARA EMPEZAR' : 'PRESIONA CUALQUIER TECLA'}</div>`);
-  const go = () => { removeEventListener('keydown', go); removeEventListener('pointerdown', go); audio.init(); audio.setVolumes(S.settings.music, S.settings.sfx); audio.playMusic('menu'); audio.sfx('select'); if (D.hasProfile() && S.pin) { syncCloud(); showTitle(); } else showName(); };
+  screen(`<div class="shade"></div>${rrLogo()}
+  ${rrBits()}<div class="rr-press">${isTouch ? '¡TOCA PARA JUGAR!' : '¡PRESIONA CUALQUIER TECLA!'}</div>`);
+  const go = (ev) => { clickLock = performance.now() + 500; if (ev && ev.type === 'pointerdown') { const eat = (c) => { c.stopPropagation(); c.preventDefault(); }; addEventListener('click', eat, { capture: true, once: true }); setTimeout(() => removeEventListener('click', eat, { capture: true }), 2500); } removeEventListener('keydown', go); removeEventListener('pointerdown', go); audio.init(); audio.setVolumes(S.settings.music, S.settings.sfx); audio.playMusic('menu'); audio.sfx('select'); if (D.hasProfile() && S.pin) { syncCloud(); showTitle(); } else showName(); };
   setTimeout(() => { addEventListener('keydown', go); addEventListener('pointerdown', go); }, 200);
 }
 function showName() {
@@ -213,10 +217,19 @@ function syncCloud() { if (!S.pin || !S.name) return; cloud.login(S.name, S.pin)
 function showTitle() {
   setTimeout(checkMessages, 1200);
   app.view = 'title'; app.mode = 'menu'; audio.playMusic('menu');
-  screen(`<div class="shade"></div><div class="logo"><div class="row"><div class="paw" style="transform:rotate(-12deg)">${paw('#ff3b30', 90)}</div><div class="bung big w">RACE</div><div class="bung pink w">KARTS</div></div><div class="bung" style="margin-top:10px;font-size:clamp(14px,1.8vw,24px);letter-spacing:6px;text-shadow:0 3px 0 #0b0f17">GRAN PREMIO</div></div>
+  screen(`<div class="shade"></div>${rrLogo()}
   <div class="hrow" style="position:absolute;right:max(14px,env(safe-area-inset-right));top:max(12px,env(safe-area-inset-top));justify-content:flex-end">${musicBtn()}${chipsHtml()}</div>
-  <div class="chip dark" style="position:absolute;left:max(14px,env(safe-area-inset-left));top:max(12px,env(safe-area-inset-top));gap:10px"><span style="font-weight:800">Hola, <b style="color:#ffb81c">${(S.name || '').replace(/</g, '&lt;')}</b></span><button class="btn" id="who" style="padding:4px 10px;font-size:12px" data-sfx>CAMBIAR</button></div>
-  <div class="menu"><button class="btn primary" id="adv" data-sfx>MODO AVENTURA</button><button class="btn" id="arc" data-sfx style="background:linear-gradient(180deg,#ff8a00,#d94a00);color:#fff">MODO ARCADE</button><button class="btn" id="free" data-sfx>CARRERA LIBRE</button><button class="btn" id="tt" data-sfx>CONTRARRELOJ</button><button class="btn" id="gar" data-sfx>GARAJE Y TIENDA</button><button class="btn" id="ret" data-sfx style="position:relative">RETOS Y LOGROS${PR.pendingCount() ? `<span class="pill" style="background:#ff3b30;margin-left:8px">${PR.pendingCount()}</span>` : ''}</button><button class="btn" id="opt" data-sfx>OPCIONES</button><button class="btn" id="onl" data-sfx>ONLINE <span class="pill" style="background:#19d3c5;color:#0b0f17;margin-left:6px">NUEVO</span></button></div>`);
+  <div class="rr-menu">
+    <button class="tile big t-adv" id="adv" data-sfx><span class="ic">🏆</span><span class="tx"><span class="nm">Modo Aventura</span><span class="ds">Copas, estrellas y pistas nuevas</span></span></button>
+    <button class="tile big t-arc" id="arc" data-sfx><span class="ic">🏃</span><span class="tx"><span class="nm">Modo Arcade</span><span class="ds">Corre, salta y rompe cajas a pie</span></span></button>
+    <button class="tile t-free" id="free" data-sfx><span class="ic">🏎️</span><span class="tx"><span class="nm">Carrera libre</span><span class="ds">Elige pista y corre</span></span></button>
+    <button class="tile t-tt" id="tt" data-sfx><span class="ic">⏱️</span><span class="tx"><span class="nm">Contrarreloj</span><span class="ds">Vence a tu fantasma</span></span></button>
+    <button class="tile t-onl" id="onl" data-sfx><span class="ic">🌎</span><span class="tx"><span class="nm">Online</span><span class="ds">Juega con amigos</span></span></button>
+    <button class="tile t-gar" id="gar" data-sfx><span class="ic">🛠️</span><span class="tx"><span class="nm">Garaje</span><span class="ds">Carros, pinturas y mejoras</span></span></button>
+    <button class="tile t-ret" id="ret" data-sfx><span class="ic">🎯</span><span class="tx"><span class="nm">Retos</span><span class="ds">Misiones y logros</span></span>${PR.pendingCount() ? `<span class="badge">${PR.pendingCount()}</span>` : ''}</button>
+    <button class="tile t-opt" id="opt" data-sfx><span class="ic">⚙️</span><span class="tx"><span class="nm">Opciones</span><span class="ds">Sonido y gráficos</span></span></button>
+    <button class="tile t-opt" id="who" data-sfx style="grid-column:span 2;background:linear-gradient(135deg,#ffffff,#d8d0ff);color:#120a2a"><span class="ic">👤</span><span class="tx"><span class="nm" style="text-shadow:none">${esc(S.name || 'Jugador')}</span><span class="ds">Cambiar jugador</span></span></button>
+  </div>`);
   on('#adv', () => { audio.sfx('select'); app.tt = false; showMap(); }); on('#arc', () => { audio.sfx('select'); showArcade(); }); on('#free', () => { audio.sfx('select'); app.tt = false; showSelect(() => showTrackPick()); }); on('#tt', () => { audio.sfx('select'); app.tt = true; showSelect(() => showTrackPick(true)); }); on('#gar', () => { audio.sfx('select'); showGarage(); }); on('#who', () => { audio.sfx('select'); showName(); }); on('#ret', () => { audio.sfx('select'); showChallenges('d'); });
   PR.checkAchievements(); if (PR.giftReady()) setTimeout(() => { if (app.view === 'title') showGift(); }, 500); on('#opt', () => { audio.sfx('select'); showOptions(); });
   on('#onl', () => { audio.sfx('select'); app.tt = false; showOnline(); });

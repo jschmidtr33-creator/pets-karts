@@ -39,7 +39,7 @@ export function fakeBox() { const tex = canvasTex(256, 256, (g, w, h) => { const
 export function hairball() { const g = new THREE.Group(); const m = phys({ color: 0xd9b98a, roughness: 0.85, sheen: 1, sheenColor: new THREE.Color(0xfff0d0) }); g.add(S(0.55, m)); for (let i = 0; i < 70; i++) { const h = caps(0.035, 0.35, m); const v = new THREE.Vector3().randomDirection(); h.position.copy(v.clone().multiplyScalar(0.58)); h.lookAt(v.clone().multiplyScalar(3)); h.rotateX(Math.PI / 2 + (Math.random() - 0.5) * 0.8); g.add(h); } return g; }
 
 
-// ---------- modelos de Race Karts ----------
+// ---------- modelos de Rush & Run ----------
 const metal = (hex, r = 0.25) => new THREE.MeshStandardMaterial({ color: hex, metalness: 0.9, roughness: r });
 export function nitro(color = 0xd7261e, golden = false) {
   const g = new THREE.Group(); const body = golden ? new THREE.MeshStandardMaterial({ color: 0xffc94a, metalness: 1, roughness: 0.18, emissive: 0x4a3000 }) : phys({ color, roughness: 0.28, clearcoat: 1, metalness: 0.3 });

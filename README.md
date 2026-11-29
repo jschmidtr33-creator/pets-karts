@@ -1,4 +1,4 @@
-# Race Karts
+# Rush & Run
 
 Juego de carreras de karts 3D en el navegador: derrapes, turbos, premios y trampas.
 

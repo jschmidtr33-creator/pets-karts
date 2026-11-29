@@ -1,4 +1,4 @@
-// Servidor de Race Karts: sirve el juego, guarda cuentas y récords en la nube y maneja las salas online.
+// Servidor de Rush & Run: sirve el juego, guarda cuentas y récords en la nube y maneja las salas online.
 import express from 'express';
 import path from 'node:path';
 import fs from 'node:fs';
@@ -59,7 +59,7 @@ async function auth(req, res) {
 }
 const wrap = (fn) => (req, res) => fn(req, res).catch((e) => { console.error(e); res.status(500).json({ error: 'Error del servidor' }); });
 
-app.get('/health', (_req, res) => res.json({ ok: true, game: 'Race Karts', storage: db?.kind }));
+app.get('/health', (_req, res) => res.json({ ok: true, game: 'Rush & Run', storage: db?.kind }));
 // entrar o crear cuenta con nombre + clave de 4 números
 app.post('/api/login', wrap(async (req, res) => {
   const name = String(req.body?.name || '').trim().slice(0, 16), key = keyOf(name), pin = String(req.body?.pin || '');
@@ -126,4 +126,4 @@ wss.on('connection', (ws) => {
 setInterval(() => { for (const ws of wss.clients) { if (!ws.alive) { ws.terminate(); continue; } ws.alive = false; ws.ping(); } }, 20000);
 
 const port = process.env.PORT || 3000;
-initDb().catch((e) => { console.error('No se pudo abrir la base de datos, uso memoria:', e.message); process.env.DATABASE_URL = ''; return initDb(); }).then(() => server.listen(port, () => console.log(`Race Karts corriendo en el puerto ${port}`)));
+initDb().catch((e) => { console.error('No se pudo abrir la base de datos, uso memoria:', e.message); process.env.DATABASE_URL = ''; return initDb(); }).then(() => server.listen(port, () => console.log(`Rush & Run corriendo en el puerto ${port}`)));
