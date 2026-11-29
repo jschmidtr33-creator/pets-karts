@@ -72,7 +72,7 @@ app.post('/api/login', wrap(async (req, res) => {
 app.post('/api/save', wrap(async (req, res) => { const a = await auth(req, res); if (!a) return; const data = req.body.data; if (!data || typeof data !== 'object') return res.status(400).json({ error: 'Sin datos' }); await db.saveData(a.key, data); res.json({ ok: true }); }));
 app.post('/api/record', wrap(async (req, res) => {
   const a = await auth(req, res); if (!a) return; const { track, time, ch, kart } = req.body;
-  if (!/^[a-z]{2,20}$/.test(track || '') || !(time > 40 && time < 3600)) return res.status(400).json({ error: 'Récord inválido' });
+  if (!/^[a-z0-9]{2,20}$/.test(track || '') || !(time > 40 && time < 3600)) return res.status(400).json({ error: 'Récord inválido' });
   const prev = await db.getRecord(track, a.key); if (!prev || time < prev.time) await db.putRecord({ track, key: a.key, name: a.p.name, time, ch: String(ch || '').slice(0, 16), kart: String(kart || '').slice(0, 16) });
   const top = await db.top(track, 100); res.json({ ok: true, rank: top.findIndex(r => r.name === a.p.name) + 1 });
 }));

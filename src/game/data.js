@@ -1,4 +1,5 @@
 // Datos del juego: pilotos, karts, pistas, copas, premios y progreso guardado.
+import EXTRA from './tracks-extra.json';
 import { CHARS } from '../engine/pets.js';
 export { CHARS };
 
@@ -111,6 +112,10 @@ export const CUPS = [
   { id: 'arcoiris', name: 'Copa Leyenda', col: '#b388ff', stars: 22, prize: 'Nitro Dorado al inicio' },
   { id: 'galaxia', name: 'Copa Galaxia', col: '#22e1ff', stars: 30, prize: '1.000 monedas', coins: 1000 }
 ];
+// 35 copas más (140 pistas) generadas con las mismas reglas de diseño
+const THEME_THUMB = { park: 'parque', beach: 'playa', autumn: 'bosque', snow: 'cumbre', night: 'neon', twilight: 'castillo', rainbow: 'dulce', volcano: 'volcan', inferno: 'meteoro', space: 'arcoiris', orbit: 'orbital', nebula: 'nebulosa', galaxy: 'cometa', void: 'agujero' };
+for (const t of EXTRA.tracks) TRACKS.push({ ...t, thumb: THEME_THUMB[t.theme] });
+for (const c of EXTRA.cups) CUPS.push(c);
 export const MAX_STARS = TRACKS.length * 3;
 export const POINTS = [10, 8, 6, 5, 4, 3, 2, 1];
 export const starsFor = (pos) => (pos === 1 ? 3 : pos <= 3 ? 2 : pos <= 5 ? 1 : 0);
