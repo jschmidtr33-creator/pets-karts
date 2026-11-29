@@ -313,5 +313,3 @@ button,.btn{-webkit-appearance:none;appearance:none;-webkit-tap-highlight-color:
 .btn{background-color:#2d1f68}
 .btn.primary{background-color:#ffb02e}
 .btn.teal{background-color:#2fd3e6}
-.c-plat{grid-column:span 2;--g:linear-gradient(110deg,rgba(255,120,30,.92),rgba(230,40,90,.55))}
-.lb-grid:has(.c-plat) .lb-card{height:clamp(62px,8.4vh,90px)}
