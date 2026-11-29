@@ -90,7 +90,12 @@ function buildMenuScene() {
   menuWorld = buildWorld(menuScene, renderer, { theme: 'park', curve, treeCount: quality === 'baja' || isTouch ? 220 : 420, grass: quality === 'baja' || isTouch ? 1500 : 6000, shadowSize: quality === 'baja' ? 1024 : 2048, banners: [0.035, 0.2, 0.42, 0.7], sunElev: 22, sunAz: 120 });
   for (const [id, u, lat] of [['kiara', 0.985, -3.2], ['michi', 0.985, 3.2], ['volt', 0.972, -6], ['draco', 0.972, 0], ['zorg', 0.972, 6], ['nova', 0.96, -3.2], ['tibu', 0.96, 3.2]]) { const k = bakeKart(makeKart(id)); placeOnTrack(k, curve, u, lat); menuScene.add(k); }
   const f = placeOnTrack(new THREE.Object3D(), curve, 0.004, 0); menuWorld.aimSun(f.p); menuWorld.focus = f;
+  const hp = placeOnTrack(new THREE.Object3D(), curve, 0.03, 0); menuWorld.heroAt = hp;
+  const ring = new THREE.Mesh(new THREE.RingGeometry(2.9, 3.4, 64), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.2, 0.5, 2.4), toneMapped: false, transparent: true, opacity: 0.8, depthWrite: false })); ring.rotation.x = -Math.PI / 2; ring.position.copy(hp.p).setY(0.06); menuScene.add(ring);
+  const disc = new THREE.Mesh(new THREE.CircleGeometry(3.2, 48), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.16, depthWrite: false })); disc.rotation.x = -Math.PI / 2; disc.position.copy(hp.p).setY(0.05); menuScene.add(disc); menuWorld.heroRing = ring;
 }
+let menuHero = null, menuHeroKey = '';
+function setMenuHero() { if (!menuScene || !menuWorld.heroAt) return; const look = D.kartLook(); const key = S.char + '|' + S.kart + '|' + JSON.stringify(look); if (key === menuHeroKey) return; menuHeroKey = key; if (menuHero) menuScene.remove(menuHero); menuHero = bakeKart(makeKart(S.char || 'kiara', { body: S.kart, ...look })); menuHero.position.copy(menuWorld.heroAt.p); menuHero.rotation.y = Math.atan2(menuWorld.heroAt.t.x, menuWorld.heroAt.t.z); menuHero.scale.setScalar(1.05); menuScene.add(menuHero); }
 let studio = null;
 function buildStudio() {
   const sc = new THREE.Scene(); sc.environment = studioEnv(renderer); sc.environmentIntensity = 0.45;
@@ -162,8 +167,23 @@ function loading(text = 'Cargando pista…') { const d = document.createElement(
 
 // ---------- música sí/no ----------
 const musicLabel = () => (S.settings.music > 0 ? '♪ MÚSICA: SÍ' : '♪ MÚSICA: NO');
+const musicIc = () => S.settings.music > 0 ? ICO.music : ICO.mute;
+const ICO = {
+  trophy: '<svg viewBox="0 0 24 24"><path d="M7 3h10v3h3.5v2.5A4.5 4.5 0 0 1 16.2 13 5.5 5.5 0 0 1 13 15.6V18h3.5v3h-9v-3H11v-2.4A5.5 5.5 0 0 1 7.8 13 4.5 4.5 0 0 1 3.5 8.5V6H7zm0 5H5.5v.5A2.5 2.5 0 0 0 7.2 10.9 8 8 0 0 1 7 9zm10 0v1a8 8 0 0 1-.2 1.9 2.5 2.5 0 0 0 1.7-2.4V8z"/></svg>',
+  flag: '<svg viewBox="0 0 24 24"><path d="M5 2h2v20H5zM8 3h12l-3 4.5L20 12H8z"/></svg>',
+  clock: '<svg viewBox="0 0 24 24"><path d="M9 1h6v2.2h-2v1.9A8.5 8.5 0 1 1 11 5.1V3.2H9zm3 6a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zm-.9 2h1.8v4.6l3 1.8-.9 1.5-3.9-2.3zM18.6 4.6l1.4-1.4 1.8 1.8-1.4 1.4z"/></svg>',
+  globe: '<svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 1 0 20 10 10 0 0 1 0-20zm-1.3 2.1A8 8 0 0 0 4.3 9.5H8c.4-2.1 1.3-4 2.7-5.4zm2.6 0c1.4 1.4 2.3 3.3 2.7 5.4h3.7a8 8 0 0 0-6.4-5.4zM12 4.6C10.9 5.8 10.2 7.5 9.9 9.5h4.2c-.3-2-1-3.7-2.1-4.9zM4 11.5a8 8 0 0 0 .3 2h3.6a17 17 0 0 1 0-2zm5.8 0a15 15 0 0 0 0 2h4.4a15 15 0 0 0 0-2zm6.3 0a17 17 0 0 1 0 2h3.6a8 8 0 0 0 0-2zM4.9 15.5a8 8 0 0 0 5.8 4.4c-1.3-1.3-2.2-2.8-2.7-4.4zm5.2 0c.4 1.5 1 2.8 1.9 3.9.9-1.1 1.5-2.4 1.9-3.9zm5.9 0c-.5 1.6-1.4 3.1-2.7 4.4a8 8 0 0 0 5.8-4.4z"/></svg>',
+  wrench: '<svg viewBox="0 0 24 24"><path d="M21.7 6.3a6 6 0 0 1-7.9 7.4L6.4 21a2.4 2.4 0 0 1-3.4-3.4l7.3-7.4a6 6 0 0 1 7.4-7.9L14 6l.6 3.4L18 10z"/></svg>',
+  target: '<svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 1 0 20 10 10 0 0 1 0-20zm0 3a7 7 0 1 0 0 14 7 7 0 0 0 0-14zm0 3a4 4 0 1 1 0 8 4 4 0 0 1 0-8zm0 2.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3z"/></svg>',
+  gear: '<svg viewBox="0 0 24 24"><path d="M10.3 2h3.4l.5 2.6 1.9.8 2.2-1.5 2.4 2.4-1.5 2.2.8 1.9 2.6.5v3.4l-2.6.5-.8 1.9 1.5 2.2-2.4 2.4-2.2-1.5-1.9.8-.5 2.6h-3.4l-.5-2.6-1.9-.8-2.2 1.5-2.4-2.4 1.5-2.2-.8-1.9L2 13.7v-3.4l2.6-.5.8-1.9-1.5-2.2 2.4-2.4 2.2 1.5 1.9-.8zM12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z"/></svg>',
+  people: '<svg viewBox="0 0 24 24"><path d="M9 4a3.5 3.5 0 1 1 0 7 3.5 3.5 0 0 1 0-7zm7.5 1a3 3 0 1 1 0 6 3 3 0 0 1 0-6zM2 19c0-3.3 3-5.5 7-5.5s7 2.2 7 5.5v1H2zm15.2-5.4c2.8.3 4.8 2 4.8 4.4v1h-4.3v-1c0-1.7-.2-3.2-.5-4.4z"/></svg>',
+  play: '<svg viewBox="0 0 24 24"><path d="M7 4.5v15a1 1 0 0 0 1.5.9l12-7.5a1 1 0 0 0 0-1.8l-12-7.5A1 1 0 0 0 7 4.5z"/></svg>',
+  music: '<svg viewBox="0 0 24 24"><path d="M9 4.5 20 2v13.5a3 3 0 1 1-2-2.8V6.6l-7 1.6v9.3a3 3 0 1 1-2-2.8z"/></svg>',
+  mute: '<svg viewBox="0 0 24 24"><path d="M3 9h4l5-4.5v15L7 15H3zm12.6.2 1.4-1.4 2 2 2-2 1.4 1.4-2 2 2 2-1.4 1.4-2-2-2 2-1.4-1.4 2-2z"/></svg>',
+  chev: '<svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7-1.6-1.6L12.8 12 7.4 6.6z"/></svg>'
+};
 const musicBtn = () => `<button class="btn mbtn" data-music aria-label="Activar o quitar la música">${musicLabel()}</button>`;
-function toggleMusic() { if (S.settings.music > 0) { S.settings.lastMusic = S.settings.music; S.settings.music = 0; } else S.settings.music = S.settings.lastMusic || 0.6; audio.setVolumes(S.settings.music, S.settings.sfx); D.persist(); document.querySelectorAll('[data-music]').forEach(b => b.textContent = musicLabel()); const mu = document.getElementById('mu'); if (mu) mu.value = S.settings.music; }
+function toggleMusic() { if (S.settings.music > 0) { S.settings.lastMusic = S.settings.music; S.settings.music = 0; } else S.settings.music = S.settings.lastMusic || 0.6; audio.setVolumes(S.settings.music, S.settings.sfx); D.persist(); document.querySelectorAll('[data-music]').forEach(b => { if (b.dataset.music === 'ic') b.innerHTML = musicIc(); else b.textContent = musicLabel(); }); const mu = document.getElementById('mu'); if (mu) mu.value = S.settings.music; }
 document.addEventListener('click', (e) => { if (e.target.closest('[data-music]')) { audio.init(); toggleMusic(); } });
 
 // ---------- pantallas ----------
@@ -219,21 +239,35 @@ setInterval(checkMessages, 20000);
 function syncCloud() { if (!S.pin || !S.name) return; cloud.login(S.name, S.pin).then(r => { if (r.data && (r.data.updated || 0) > (S.updated || 0)) { D.adoptProfile(r.name, r.data, S.pin); if (app.view === 'title') showTitle(); } else if (!r.data || (r.data.updated || 0) < (S.updated || 0)) D.persist(); }).catch(() => {}); }
 function showTitle() { app.mission = null;
   setTimeout(checkMessages, 1200);
-  app.view = 'title'; app.mode = 'menu'; audio.playMusic('menu');
-  screen(`<div class="shade"></div>${rrLogo()}
-  <div class="hrow" style="position:absolute;right:max(14px,env(safe-area-inset-right));top:max(12px,env(safe-area-inset-top));justify-content:flex-end">${musicBtn()}${chipsHtml()}</div>
-  <div class="rr-menu">
-    <button class="tile big t-adv" id="adv" data-sfx><span class="ic">🏆</span><span class="tx"><span class="nm">Modo Aventura</span><span class="ds">Copas, estrellas y pistas nuevas</span></span></button>
-    <button class="tile big t-arc" id="arc" data-sfx><span class="ic">🏎️</span><span class="tx"><span class="nm">Modo Arcade</span><span class="ds">Misiones en kart por mundos</span></span></button>
-    <button class="tile t-free" id="free" data-sfx><span class="ic">🏎️</span><span class="tx"><span class="nm">Carrera libre</span><span class="ds">Elige pista y corre</span></span></button>
-    <button class="tile t-tt" id="tt" data-sfx><span class="ic">⏱️</span><span class="tx"><span class="nm">Contrarreloj</span><span class="ds">Vence a tu fantasma</span></span></button>
-    <button class="tile t-onl" id="onl" data-sfx><span class="ic">🌎</span><span class="tx"><span class="nm">Online</span><span class="ds">Juega con amigos</span></span></button>
-    <button class="tile t-gar" id="gar" data-sfx><span class="ic">🛠️</span><span class="tx"><span class="nm">Garaje</span><span class="ds">Carros, pinturas y mejoras</span></span></button>
-    <button class="tile t-ret" id="ret" data-sfx><span class="ic">🎯</span><span class="tx"><span class="nm">Retos</span><span class="ds">Misiones y logros</span></span>${PR.pendingCount() ? `<span class="badge">${PR.pendingCount()}</span>` : ''}</button>
-    <button class="tile t-opt" id="opt" data-sfx><span class="ic">⚙️</span><span class="tx"><span class="nm">Opciones</span><span class="ds">Sonido y gráficos</span></span></button>
-    <button class="tile t-opt" id="who" data-sfx style="grid-column:span 2;background:linear-gradient(135deg,#ffffff,#d8d0ff);color:#120a2a"><span class="ic">👤</span><span class="tx"><span class="nm" style="text-shadow:none">${esc(S.name || 'Jugador')}</span><span class="ds">Cambiar jugador</span></span></button>
-  </div>`);
+  app.view = 'title'; app.mode = 'menu'; audio.playMusic('menu'); setMenuHero();
+  const th = (id) => { const t = D.TRACKS.find(x => x.id === id); return `./thumbs/${t ? (t.thumb || t.id) : 'parque'}.jpg`; };
+  const st = D.totalStars(), pct = Math.round(st / D.MAX_STARS * 100); const lvl = 1 + Math.floor(Math.sqrt(st * 2)); const pend = PR.pendingCount();
+  const ch = D.CHARS[S.char] || D.CHARS.kiara; const kt = D.KARTS.find(k => k.id === S.kart) || D.KARTS[0];
+  const arcDone = AW.reduce((a, w) => a + wDone(w), 0), arcTot = AW.reduce((a, w) => a + w.ms.length, 0);
+  screen(`<div class="lb-shade"></div>
+  <div class="lb-top">
+    <button class="lb-prof" id="who" data-sfx><span class="av" style="background:${hex((ch.kart || [0x8b5cf6])[0])}"><img src="${portrait(S.char)}" alt=""><b class="lv">${lvl}</b></span><span class="pi"><span class="pn">${esc(S.name || 'Jugador')}</span><span class="pb"><i style="width:${Math.max(4, pct)}%"></i></span><span class="ps">Nivel ${lvl} · ${pct}% del juego</span></span></button>
+    <div class="lb-cur"><div class="lb-pill">${star('#ffb81c', 22)}<span>${st}</span></div><div class="lb-pill">${paw('#ffc93c', 22)}<span>${S.paws.toLocaleString('es')}</span></div><button class="lb-ic" data-music="ic" aria-label="Música">${musicIc()}</button></div>
+  </div>
+  <div class="lb-logo">${rrLogo()}</div>
+  <div class="lb-hero"><button class="lb-tag" id="sel" data-sfx><span class="hn">${esc(ch.name)}</span><span class="hk">${esc(kt.name)}</span><span class="hc">CAMBIAR ${ICO.chev}</span></button></div>
+  <div class="lb-modes">
+    <button class="lb-play" id="adv" data-sfx><span class="img" style="background-image:url(${th('cumbre')})"></span><span class="gl"></span><span class="pc">${ICO.play}</span><span class="tx"><span class="k">MODO AVENTURA</span><span class="n">JUGAR</span><span class="d">${D.CUPS.length} copas · ${st}/${D.MAX_STARS} estrellas</span></span></button>
+    <div class="lb-grid">
+      <button class="lb-card c-arc" id="arc" data-sfx><span class="img" style="background-image:url(${th('volcan')})"></span><span class="ico">${ICO.flag}</span><span class="n">Arcade</span><span class="d">${arcDone}/${arcTot} misiones</span></button>
+      <button class="lb-card c-onl" id="onl" data-sfx><span class="img" style="background-image:url(${th('nebulosa')})"></span><span class="ico">${ICO.globe}</span><span class="n">Online</span><span class="d">Juega con amigos</span></button>
+      <button class="lb-card c-free" id="free" data-sfx><span class="img" style="background-image:url(${th('playa')})"></span><span class="ico">${ICO.trophy}</span><span class="n">Carrera libre</span><span class="d">Elige pista</span></button>
+      <button class="lb-card c-tt" id="tt" data-sfx><span class="img" style="background-image:url(${th('neon')})"></span><span class="ico">${ICO.clock}</span><span class="n">Contrarreloj</span><span class="d">Ranking mundial</span></button>
+    </div>
+  </div>
+  <nav class="lb-nav">
+    <button id="gar" data-sfx>${ICO.wrench}<span>Garaje</span></button>
+    <button id="sel2" data-sfx>${ICO.people}<span>Pilotos</span></button>
+    <button id="ret" data-sfx>${ICO.target}<span>Retos</span>${pend ? `<b class="bd">${pend}</b>` : ''}</button>
+    <button id="opt" data-sfx>${ICO.gear}<span>Opciones</span></button>
+  </nav>`);
   on('#adv', () => { audio.sfx('select'); app.tt = false; showMap(); }); on('#arc', () => { audio.sfx('select'); showArcade(); }); on('#free', () => { audio.sfx('select'); app.tt = false; showSelect(() => showTrackPick()); }); on('#tt', () => { audio.sfx('select'); app.tt = true; showSelect(() => showTrackPick(true)); }); on('#gar', () => { audio.sfx('select'); showGarage(); }); on('#who', () => { audio.sfx('select'); showName(); }); on('#ret', () => { audio.sfx('select'); showChallenges('d'); });
+  const pick = () => { audio.sfx('select'); app.tt = false; showSelect(() => showTitle()); }; on('#sel', pick); on('#sel2', pick);
   PR.checkAchievements(); if (PR.giftReady()) setTimeout(() => { if (app.view === 'title') showGift(); }, 500); on('#opt', () => { audio.sfx('select'); showOptions(); });
   on('#onl', () => { audio.sfx('select'); app.tt = false; showOnline(); });
   ui.querySelector('#adv').focus();
@@ -643,7 +677,7 @@ function frame(now) {
     if (r._shadowSkip) { r._sf = (r._sf || 0) + 1; renderer.shadowMap.needsUpdate = r._sf % 2 === 0; }
     const steps = +params.get('sim') || 1; for (let s = 0; s < steps; s++) { const sdt = steps > 1 ? 1 / 30 : dt; const inp = params.has('auto') ? r._ai(r.player, sdt) : readInput(); r.update(sdt, inp); if (s < steps - 1) updateHud(sdt); } if (r.net && online.connected) { r._ns = (r._ns || 0) + dt; if (r._ns > 0.066 && r.state !== 'intro') { r._ns = 0; online.send({ t: 's', d: r.netState() }); } for (const e of r.netOut) online.send({ t: 'ev', e }); r.netOut.length = 0; } r.aspect = lastW / Math.max(1, lastH); updateHud(dt); r.camera.aspect = innerWidth / innerHeight; draw(r.scene, r.camera);
   } else if (['select', 'garage'].includes(app.view) && studio) { studio.update(dt); draw(studio.scene, studio.cam); }
-  else if (menuScene && (['title', 'boot'].includes(app.view) || (app._mt = (app._mt || 0) + dt) > 0.083)) { app._mt = 0; app.menuT += dt; menuWorld.update?.(dt); const f = menuWorld.focus; const a = Math.sin(app.menuT * 0.12) * 0.35; menuCam.fov = 44; menuCam.position.copy(f.p).addScaledVector(f.n, 4.5 + a * 6); menuCam.position.y = 2.4 + Math.sin(app.menuT * 0.2) * 0.4; const tg = menuWorld.curve.getPointAt(0.976); menuCam.lookAt(tg.x, 2.6, tg.z); draw(menuScene, menuCam); }
+  else if (menuScene && (['title', 'boot'].includes(app.view) || (app._mt = (app._mt || 0) + dt) > 0.083)) { app._mt = 0; app.menuT += dt; menuWorld.update?.(dt); const f = menuWorld.focus; if (app.view === 'title' && menuHero) { const H = menuHero.position, por = menuCam.aspect < 1; const ang = menuHero.rotation.y + 0.75 + Math.sin(app.menuT * 0.22) * 0.45; const R = por ? 15 : 12.5; menuCam.fov = por ? 48 : 36; menuCam.position.set(H.x + Math.sin(ang) * R, por ? 4.4 : 3.3, H.z + Math.cos(ang) * R); const rt = new V3(Math.cos(ang), 0, -Math.sin(ang)); const tgt = H.clone().setY(por ? 0.1 : 1.3).addScaledVector(rt, por ? 0 : 3.6); menuCam.lookAt(tgt); menuWorld.heroRing.rotation.z += dt * 0.6; menuWorld.heroRing.material.opacity = 0.55 + Math.sin(app.menuT * 3) * 0.25; menuCam.updateProjectionMatrix(); } else { const a = Math.sin(app.menuT * 0.12) * 0.35; menuCam.fov = 44; menuCam.position.copy(f.p).addScaledVector(f.n, 4.5 + a * 6); menuCam.position.y = 2.4 + Math.sin(app.menuT * 0.2) * 0.4; const tg = menuWorld.curve.getPointAt(0.976); menuCam.lookAt(tg.x, 2.6, tg.z); menuCam.updateProjectionMatrix(); } draw(menuScene, menuCam); }
 }
 
 // ---------- arranque ----------
