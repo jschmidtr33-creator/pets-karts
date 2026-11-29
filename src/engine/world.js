@@ -73,7 +73,7 @@ function scatter(scene, geo, mat, list, opts = {}) {
 function scatterOne(scene, geo, mat, list, opts = {}) {
   const im = new THREE.InstancedMesh(geo, mat, list.length); const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
   list.forEach((it, i) => { e.set(it.tilt || 0, it.rot ?? rnd() * Math.PI * 2, 0); q.setFromEuler(e); m.compose(new V3(it.x, it.y, it.z), q, new V3(it.s, it.s * (it.sy || 1), it.s)); im.setMatrixAt(i, m); if (it.col) im.setColorAt(i, it.col); });
-  im.castShadow = opts.cast ?? true; im.receiveShadow = true; im.computeBoundingSphere(); scene.add(im); return im;
+  im.castShadow = opts.cast ?? true; im.receiveShadow = true; if (opts.lite) im.userData.lite = true; im.computeBoundingSphere(); scene.add(im); return im;
 }
 
 // ---------- temas ----------
@@ -228,8 +228,8 @@ export function buildWorld(scene, renderer, opts = {}) {
   const flowerCols = [0xff5fa2, 0xffd23f, 0xffffff, 0x8b5cf6, 0xff7a1a].map(C);
   for (let i = 0; i < (opts.grass ?? 12000); i++) { const u = rnd(); const side = rnd() < 0.5 ? -1 : 1; const off = ROAD_W / 2 + 3 + Math.pow(rnd(), 1.6) * 40; const { p, n } = placeOnTrack(new THREE.Object3D(), curve, u, side * off); const x = p.x + n.x * side * off * 0 , z = p.z; const pos = p.clone().addScaledVector(n, side * off); const d = dist(pos.x, pos.z); if (d < ROAD_W / 2 + 2.4) continue; const h = hAt(pos.x, pos.z, d); if (th.ocean && h < -0.5) continue;
     const r = rnd(); if (r < 0.75 && tuftG) tufts.push({ x: pos.x, y: h, z: pos.z, s: 0.8 + rnd() * 0.9 }); else if (r < 0.9 && !th.snow) flowers.push({ x: pos.x, y: h, z: pos.z, s: 0.8 + rnd() * 0.7, col: flowerCols[(rnd() * 5) | 0] }); else if (r < 0.95) rocks.push({ x: pos.x, y: h, z: pos.z, s: 0.4 + rnd() * 1.1, col: C(0xffffff) }); else bushes.push({ x: pos.x, y: h, z: pos.z, s: 0.6 + rnd() * 0.6 }); }
-  if (tuftG && !th.lavaPools) scatter(scene, tuftG, vmatDS, tufts, { cast: false });
-  if (flowers.length && !th.lavaPools) scatter(scene, flower(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6 }), flowers, { cast: false });
+  if (tuftG && !th.lavaPools) scatter(scene, tuftG, vmatDS, tufts, { cast: false, lite: true });
+  if (flowers.length && !th.lavaPools) scatter(scene, flower(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6 }), flowers, { cast: false, lite: true });
   scatter(scene, rock(th.snow ? 0x8a93a3 : 0x9a948a), rockMat, rocks);
   if (th.lavaPools) {} else if (!th.snow && opts.nature && opts.nature.bush_1) { const bl = {}; for (const b of bushes) { const nm = NATURE_FOR.bush[(rnd() * NATURE_FOR.bush.length) | 0]; (bl[nm] ||= []).push({ ...b, s: b.s * 0.8 }); } for (const nm in bl) for (const part of opts.nature[nm] || []) { const mt = part.m.clone(); if (mt.color) { const hsl = {}; mt.color.getHSL(hsl); mt.color.setHSL(hsl.h, hsl.s, Math.min(0.55, hsl.l * 1.5 + 0.04)); } scatter(scene, part.g, mt, bl[nm]); } }
   else if (!th.snow) scatter(scene, geos.bush, vmat, bushes);

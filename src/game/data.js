@@ -43,6 +43,8 @@ export const PAINTS = [
   { id: 'galaxia', name: 'Morado Galaxia', body: 0x5a2aa8, acc: 0x19d3c5, finish: 'metal', price: 200 },
   { id: 'cromo', name: 'Cromo', body: 0xe3e6ee, acc: 0x1f5bd6, finish: 'metal', price: 250 },
   { id: 'oro', name: 'Oro Puro', body: 0xffc94a, acc: 0x2a1a00, finish: 'metal', price: 300 },
+  { id: 'escamas', name: 'Escamas de Dragón', body: 0x6a1fb8, acc: 0xffc94a, neon: [1.6, 0.4, 2.2], finish: 'metal', price: 0, boss: 'dragon', how: 'Vence al Dragón Rey' },
+  { id: 'magma', name: 'Piel de Gólem', body: 0x3a3a40, acc: 0xff6a1a, neon: [2.2, 0.7, 0.1], finish: 'mate', price: 0, boss: 'golem', how: 'Vence al Gólem Rey' },
   { id: 'neoncian', name: 'Neón Cian', body: 0x10141c, acc: 0x00e5ff, neon: [0.15, 1.5, 1.9], finish: 'brillo', price: 300 },
   { id: 'neonrosa', name: 'Neón Rosa', body: 0x10141c, acc: 0xff3fa4, neon: [1.9, 0.2, 1.1], finish: 'brillo', price: 300 }
 ];
@@ -67,9 +69,10 @@ export const TRAILS = [
 const CUSTOM_LIST = { paint: PAINTS, rim: RIMS, trail: TRAILS };
 const CUSTOM_DEF = { paint: 'orig', rim: 'cromo', trail: 'fuego' };
 const cust = () => (save.custom ||= { owned: { paint: [], rim: [], trail: [] }, paint: 'orig', rim: 'cromo', trail: 'fuego' });
-export const customOwned = (kind, id) => CUSTOM_LIST[kind].find(x => x.id === id)?.price === 0 || cust().owned[kind].includes(id);
+export const customOwned = (kind, id) => { const it = CUSTOM_LIST[kind].find(x => x.id === id); if (it?.boss) return !!(save.bossWins || {})[it.boss]; return it?.price === 0 || cust().owned[kind].includes(id); };
+export function winBoss(type, cup) { const w = (save.bossWins ||= {}); const first = !w[type]; w[type] = (w[type] || 0) + 1; (save.bossCups ||= {})[cup] = true; persist(); return first; }
 export const customSel = (kind) => CUSTOM_LIST[kind].find(x => x.id === cust()[kind]) || CUSTOM_LIST[kind].find(x => x.id === CUSTOM_DEF[kind]);
-export function buyCustom(kind, id) { const it = CUSTOM_LIST[kind].find(x => x.id === id); if (!it || customOwned(kind, id) || save.paws < it.price) return false; save.paws -= it.price; cust().owned[kind].push(id); cust()[kind] = id; persist(); return true; }
+export function buyCustom(kind, id) { const it = CUSTOM_LIST[kind].find(x => x.id === id); if (!it || it.boss || customOwned(kind, id) || save.paws < it.price) return false; save.paws -= it.price; cust().owned[kind].push(id); cust()[kind] = id; persist(); return true; }
 export function equipCustom(kind, id) { if (!customOwned(kind, id)) return false; cust()[kind] = id; persist(); return true; }
 // lo que recibe makeKart para el carro del jugador
 export const kartLook = () => { const p = customSel('paint'), r = customSel('rim'); return { paint: p.body != null ? p : null, rim: r.color != null || r.neon ? r : null }; };

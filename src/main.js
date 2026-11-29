@@ -18,7 +18,7 @@ import { gradePass } from './engine/fx.js';
 import * as D from './game/data.js';
 import * as PR from './game/progress.js';
 import { cloud, Online } from './net/net.js';
-import { Platformer, WORLDS as ARC_WORLDS, LEVELS as ARC_LEVELS, ARC_HEROES, loadArcadeAssets, loadModelParts } from './arcade/platformer.js';
+import { loadModelParts } from './engine/models.js';
 import { THEMES, NATURE_FOR } from './engine/world.js';
 const online = new Online();
 import { audio, SPECIES_VOICE } from './audio/audio.js';
@@ -61,7 +61,7 @@ function makeComposer() {
 }
 makeComposer();
 function setQuality(q) { quality = q; applyPR(); }
-function drawArc(scene, cam) { syncSize(); cam.aspect = lastW / lastH; cam.updateProjectionMatrix(); bloomPass.enabled = quality === 'alta'; renderPass.scene = scene; renderPass.camera = cam; if (aoPass) aoPass.enabled = false; composer.render(); }
+const fpsEl = params.has('fps') ? Object.assign(document.body.appendChild(document.createElement('div')), { style: 'position:fixed;left:50%;top:6px;transform:translateX(-50%);z-index:99;background:rgba(0,0,0,.6);color:#9ff2a0;font:800 13px monospace;padding:3px 8px;border-radius:8px;pointer-events:none' }) : null;
 function draw(scene, cam) { syncSize(); cam.aspect = lastW / lastH; cam.updateProjectionMatrix(); bloomPass.enabled = quality === 'alta'; renderPass.scene = scene; renderPass.camera = cam; if (aoPass) { aoPass.enabled = quality === 'alta'; aoPass.scene = scene; aoPass.camera = cam; } composer.render(); }
 function applyPR() { syncSize(true); }
 let lastW = 0, lastH = 0;
@@ -217,14 +217,14 @@ function checkMessages() {
 }
 setInterval(checkMessages, 20000);
 function syncCloud() { if (!S.pin || !S.name) return; cloud.login(S.name, S.pin).then(r => { if (r.data && (r.data.updated || 0) > (S.updated || 0)) { D.adoptProfile(r.name, r.data, S.pin); if (app.view === 'title') showTitle(); } else if (!r.data || (r.data.updated || 0) < (S.updated || 0)) D.persist(); }).catch(() => {}); }
-function showTitle() {
+function showTitle() { app.mission = null;
   setTimeout(checkMessages, 1200);
   app.view = 'title'; app.mode = 'menu'; audio.playMusic('menu');
   screen(`<div class="shade"></div>${rrLogo()}
   <div class="hrow" style="position:absolute;right:max(14px,env(safe-area-inset-right));top:max(12px,env(safe-area-inset-top));justify-content:flex-end">${musicBtn()}${chipsHtml()}</div>
   <div class="rr-menu">
     <button class="tile big t-adv" id="adv" data-sfx><span class="ic">🏆</span><span class="tx"><span class="nm">Modo Aventura</span><span class="ds">Copas, estrellas y pistas nuevas</span></span></button>
-    <button class="tile big t-arc" id="arc" data-sfx><span class="ic">🏃</span><span class="tx"><span class="nm">Modo Arcade</span><span class="ds">Corre, salta y rompe cajas a pie</span></span></button>
+    <button class="tile big t-arc" id="arc" data-sfx><span class="ic">🏎️</span><span class="tx"><span class="nm">Modo Arcade</span><span class="ds">Misiones en kart por mundos</span></span></button>
     <button class="tile t-free" id="free" data-sfx><span class="ic">🏎️</span><span class="tx"><span class="nm">Carrera libre</span><span class="ds">Elige pista y corre</span></span></button>
     <button class="tile t-tt" id="tt" data-sfx><span class="ic">⏱️</span><span class="tx"><span class="nm">Contrarreloj</span><span class="ds">Vence a tu fantasma</span></span></button>
     <button class="tile t-onl" id="onl" data-sfx><span class="ic">🌎</span><span class="tx"><span class="nm">Online</span><span class="ds">Juega con amigos</span></span></button>
@@ -308,7 +308,7 @@ function showLobby() {
   on('#bk', () => { audio.sfx('back'); online.leave(); showOnline(); });
 }
 function showOnlineResults() {
-  const r = app.race; const res = r.results(); const me = res.player; hudEls = null; const paws = Math.round(D.pawsFor(me.place, res.coins) * (res.list.length > 1 ? 1 : 0.5)) + (res.bonus || 0); S.paws += paws; D.persist();
+  const r = app.race; const res = r.results(); const me = res.player; hudEls = null; const paws = Math.round(D.pawsFor(me.place, res.coins) * (res.list.length > 1 ? 1 : 0.5)) + (res.bonus || 0); S.paws += paws; if (res.bossDown) D.winBoss(res.bossDown, app.track.cup); D.persist();
   const news = PR.recordRace({ place: me.place, track: app.track.id, stats: res.stats || {} }); audio.playMusic('menu');
   const byPlace = {}; for (const k of r.karts) byPlace[k.place] = k;
   screen(`<div style="position:absolute;inset:0;background:rgba(11,15,23,.7)"></div><div class="layout" style="align-items:center">
@@ -319,125 +319,68 @@ function showOnlineResults() {
   on('#lb', () => { audio.sfx('select'); if (app.race) { app.race.dispose(); app.race = null; } app.mode = 'menu'; app.net = null; if (online.room?.host === online.you) online.send({ t: 'lobby' }); showLobby(); });
   on('#out', () => { audio.sfx('back'); online.leave(); exitRace(); });
 }
-// ---------- MODO ARCADE (plataformas a pie) ----------
-const ARC_MISSIONS = [['done', '🏁', 'Llega a la meta'], ['crates', '📦', 'Rompe todas las cajas'], ['fast', '⏱', 'Gánale al reloj'], ['nodeath', '❤', 'Sin perder vidas']];
-const arcSave = () => (S.arcade ||= { lv: {} });
-const lvState = (id) => arcSave().lv[id] || {};
-const gemsOf = (id) => ARC_MISSIONS.filter(([k]) => lvState(id)[k]).length;
-const lvOpen = (lv) => lv.diff === 0 || !!lvState(ARC_LEVELS[lv.diff - 1].id).done;
-const worldOpen = (wi) => wi === 0 || ARC_LEVELS.filter(l => l.world === wi - 1).every(l => lvState(l.id).done);
-const totalGems = () => ARC_LEVELS.reduce((a, l) => a + gemsOf(l.id), 0);
-const akeys = {}; let arcJump = false, arcSpin = false;
-const ARC_KEYS = { ArrowUp: 'jump', KeyW: 'jump', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', Space: 'run', KeyK: 'jump', KeyX: 'spin', KeyJ: 'spin', ShiftLeft: 'spin', ShiftRight: 'spin', KeyE: 'spin' };
-addEventListener('keydown', (e) => { if (app.mode !== 'arcade') return; const k = ARC_KEYS[e.code]; if (k) { e.preventDefault(); if (!e.repeat) { if (k === 'jump') arcJump = true; if (k === 'spin') arcSpin = true; } akeys[k] = true; } if (e.code === 'Escape' || e.code === 'KeyP') arcPause(); });
-addEventListener('keyup', (e) => { const k = ARC_KEYS[e.code]; if (k) akeys[k] = false; });
-const astick = { id: null, x0: 0, y0: 0, x: 0, y: 0 }; const aright = { id: null, x0: 0, y0: 0, t0: 0 }; let apadPrev = {};
-function readArcInput() {
-  const inp = { run: !!akeys.run || astick.id !== null, down: !!akeys.down, left: !!akeys.left, right: !!akeys.right, jump: !!akeys.jump || astick.jumpHeld, jumpEdge: arcJump, spinEdge: arcSpin }; arcJump = arcSpin = false;
-  if (astick.id !== null) { const dx = astick.x - astick.x0; if (Math.abs(dx) > 6) inp.ax = Math.max(-1, Math.min(1, dx / 55)); }
-  const gp = navigator.getGamepads ? [...navigator.getGamepads()].find(Boolean) : null;
-  if (gp) { const ax = gp.axes[0] || 0, ay = gp.axes[1] || 0; if (Math.abs(ax) > 0.2) inp.ax = ax; if (ay > 0.5) inp.down = true; if (gp.buttons[7]?.pressed || gp.buttons[3]?.pressed || ay < -0.4) inp.run = true; const b = (i) => gp.buttons[i]?.pressed; const j = b(0), s = b(2) || b(1); inp.jump ||= j; if (j && !apadPrev.j) inp.jumpEdge = true; if (s && !apadPrev.s) inp.spinEdge = true; apadPrev = { j, s }; if (gp.buttons[12]?.pressed && !apadPrev.u) inp.jumpEdge = true; apadPrev.u = gp.buttons[12]?.pressed; if (gp.buttons[13]?.pressed) inp.down = true; if (gp.buttons[14]?.pressed) inp.left = true; if (gp.buttons[15]?.pressed) inp.right = true; }
-  return inp;
-}
-function arcTouch() {
-  const z = document.getElementById('arcZone'); if (!z) return;
-  z.addEventListener('pointerdown', (e) => { audio.init(); if (astick.id !== null) { arcJump = true; return; } Object.assign(astick, { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, t0: performance.now(), jumped: false, moved: false, jumpHeld: false }); z.setPointerCapture?.(e.pointerId); });
-  z.addEventListener('pointermove', (e) => { if (e.pointerId !== astick.id) return; astick.x = e.clientX; astick.y = e.clientY; if (Math.abs(e.clientX - astick.x0) > 14) astick.moved = true; if (!astick.jumped && astick.y0 - e.clientY > 38 && astick.y0 - e.clientY > Math.abs(e.clientX - astick.x0) * 0.8) { astick.jumped = true; astick.jumpHeld = true; arcJump = true; } });
-  const up = (e) => { if (e.pointerId !== astick.id) return; if (!astick.moved && !astick.jumped && performance.now() - astick.t0 < 250) arcSpin = true; astick.id = null; astick.jumpHeld = false; };
-  z.addEventListener('pointerup', up); z.addEventListener('pointercancel', up);
-}
+// ---------- MODO ARCADE (misiones en kart por mundos) ----------
+const AW = [
+  { id: 'valle', name: 'Valle Turbo', col: '#2fbf71', ms: [['parque', 'coins', 15], ['playa', 'place', 3], ['cumbre', 'boxes', 8], ['mercado', 'turbos', 5], ['bosque', 'hits', 2], ['muelle', 'place', 1]] },
+  { id: 'fuego', name: 'Noche y Fuego', col: '#ff5a2a', ms: [['neon', 'items', 8], ['volcan', 'place', 2], ['castillo', 'coins', 20], ['meteoro', 'place', 3], ['arcoiris', 'tricks', 4], ['nebulosa', 'place', 1]] },
+  { id: 'galaxia', name: 'Galaxia', col: '#8a5cff', ms: [['cometa', 'coins', 20], ['orbital', 'place', 2], ['dulce', 'boxes', 10], ['agujero', 'hits', 1], ['aurora', 'turbos', 8], ['encantado', 'place', 1]] },
+  { id: 'monstruos', name: 'Tierra de Monstruos', col: '#ff7a5a', ms: [['c10t1', 'monsters', 2], ['c12t2', 'place', 3], ['c14t3', 'coins', 22], ['c16t1', 'monsters', 4], ['c18t2', 'place', 2], ['c20t3', 'monsters', 5]] },
+  { id: 'jefes', name: 'Reino de los Jefes', col: '#ffb81c', ms: [['c10t4', 'boss', 1], ['c13t4', 'boss', 1], ['c22t4', 'boss', 1], ['c27t4', 'boss', 1], ['c32t4', 'boss', 1], ['c40t4', 'boss', 1]] }
+].map((w, wi) => ({ ...w, wi, ms: w.ms.filter(([t]) => D.TRACKS.some(x => x.id === t)).map(([track, type, n], i) => ({ id: w.id + (i + 1), wi, i, track, type, n })) }));
+const MTXT = { coins: (n) => `Recoge ${n} monedas`, place: (n) => n === 1 ? 'Gana la carrera' : `Termina entre los ${n} primeros`, boxes: (n) => `Abre ${n} cajas de premio`, turbos: (n) => `Haz ${n} turbos de derrape`, items: (n) => `Usa ${n} premios`, tricks: (n) => `Haz ${n} piruetas en las rampas`, hits: (n) => n <= 1 ? 'Top 3 recibiendo máximo 1 golpe' : `Top 3 recibiendo máximo ${n} golpes`, monsters: (n) => `Derrota ${n} monstruos`, boss: () => 'Vence al jefe' };
+const MICO = { coins: '🪙', place: '🏁', boxes: '🎁', turbos: '🔥', items: '🎯', tricks: '🤸', hits: '🛡️', monsters: '👹', boss: '👑' };
+const arcSave = () => (S.arcK ||= {});
+const mStars = (m) => arcSave()[m.id] || 0;
+const mOpen = (m) => m.i === 0 || mStars(AW[m.wi].ms[m.i - 1]) > 0;
+const wDone = (w) => w.ms.filter(m => mStars(m) > 0).length;
+const wOpen = (wi) => wi === 0 || wDone(AW[wi - 1]) >= 4;
+const arcTotal = () => AW.reduce((a, w) => a + w.ms.reduce((b, m) => b + mStars(m), 0), 0);
+function mProgress(m, r) { const st = r.st || {}; const v = { coins: r.coinsGot || 0, boxes: st.boxes, turbos: st.turbos, items: st.items, tricks: st.tricks, monsters: st.monsters, hits: st.hits }[m.type]; return v; }
+function mLive(m, r) { const v = mProgress(m, r); if (m.type === 'place') return `${MICO.place} Posición ${r.player.place}º / meta ${m.n}º`; if (m.type === 'boss') return r.boss ? `👑 ${r.boss.name}: ${Math.max(0, r.boss.hp)}/${r.boss.max}` : (r.bossDown ? '👑 ¡Jefe vencido!' : '👑 Vence al jefe'); if (m.type === 'hits') return `🛡️ Golpes ${v}/${m.n} · top 3`; return `${MICO[m.type]} ${Math.min(v, m.n)}/${m.n}`; }
+function mCheck(m, res, r) { const me = res.player; const v = mProgress(m, r); if (m.type === 'place') return me.place <= m.n; if (m.type === 'boss') return !!res.bossDown; if (m.type === 'hits') return v <= m.n && me.place <= 3; return v >= m.n; }
 function showArcade() {
-  app.view = 'arcade'; audio.playMusic('menu');
-  screen(`<div style="position:absolute;inset:0;background:rgba(11,15,23,.7)"></div><div class="layout"><header><span class="bung outline title" style="color:#ff8a00">MODO ARCADE</span><div class="hrow">${musicBtn()}<div class="chip dark">💎<span>${totalGems()}/${ARC_LEVELS.length * 4}</span></div>${chipsHtml()}</div></header>
-  <div class="sub">Corre, salta y gira con tu personaje. Rompe cajas, esquiva enemigos y consigue las 4 gemas de cada nivel.</div>
-  <main><div class="cards" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px">${ARC_WORLDS.map((w, wi) => { const open = worldOpen(wi); const lvs = ARC_LEVELS.filter(l => l.world === wi); const g = lvs.reduce((a, l) => a + gemsOf(l.id), 0);
-    return `<button class="trk ${open ? '' : 'locked'}" data-w="${wi}" style="max-width:none;aspect-ratio:4/3" data-sfx><img src="./arcade/thumbs/${w.id}.jpg" alt=""><div class="cap" style="flex-direction:column;align-items:flex-start;gap:2px"><span style="font-weight:900;font-size:12px;color:#ffb81c">MUNDO ${wi + 1}</span><span class="bung" style="font-size:22px">${w.name}</span><span style="font-weight:800;font-size:13px">💎 ${g}/${lvs.length * 4}</span></div>${open ? '' : `<div class="lockov">${lock(34)}<div style="font-weight:900;font-size:13px;margin-top:6px">Termina el mundo ${wi}</div></div>`}</button>`; }).join('')}</div></main>
-  <footer><button class="btn" id="bk" data-sfx>← VOLVER</button><div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><span style="font-weight:900;font-size:13px;color:#aab4c8">HÉROE:</span>${ARC_HEROES.map(h => `<button class="btn ${(S.arcHero || 'knight') === h.id ? 'primary' : ''}" data-h="${h.id}" style="padding:8px 12px;font-size:13px" data-sfx><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${h.col};margin-right:6px"></span>${h.name}</button>`).join('')}</div></footer></div>`);
-  on('[data-h]', (el) => { S.arcHero = el.dataset.h; D.persist(); audio.sfx('click'); showArcade(); });
-  on('[data-w]', (el) => { const wi = +el.dataset.w; if (!worldOpen(wi)) { audio.sfx('wrong'); toast('Termina todos los niveles del mundo anterior'); return; } audio.sfx('select'); showArcWorld(wi); });
+  app.view = 'arcade'; app.mission = null; audio.playMusic('menu');
+  screen(`<div style="position:absolute;inset:0;background:rgba(11,15,23,.7)"></div><div class="layout"><header><span class="bung outline title" style="color:#ff5fa8">ARCADE</span><div class="hrow">${musicBtn()}<div class="chip dark">⭐ ${arcTotal()}/${AW.reduce((a, w) => a + w.ms.length * 3, 0)}</div>${chipsHtml()}</div></header>
+  <main><div style="font-weight:900;color:#c9d2e0;margin-bottom:10px">Misiones en kart por mundos. Completa 4 misiones para abrir el siguiente mundo.</div><div class="cards" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px">${AW.map((w, wi) => { const open = wOpen(wi); const t = D.TRACKS.find(x => x.id === w.ms[0].track);
+    return `<button class="trk ${open ? '' : 'locked'}" data-w="${wi}" style="max-width:none;aspect-ratio:4/3;border:3px solid ${w.col}" data-sfx><img src="./thumbs/${t.thumb || t.id}.jpg" alt="" loading="lazy"><div class="cap" style="flex-direction:column;align-items:flex-start"><span class="bung" style="font-size:22px;color:${w.col}">MUNDO ${wi + 1}</span><span class="bung" style="font-size:18px">${w.name}</span><span style="font-weight:900;font-size:13px">${wDone(w)}/${w.ms.length} misiones · ⭐ ${w.ms.reduce((a, m) => a + mStars(m), 0)}</span></div>${open ? '' : `<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:8px;background:rgba(0,0,0,.45);font-weight:900">${lock(26)} 4 misiones del mundo ${wi}</div>`}</button>`; }).join('')}</div></main>
+  <footer><button class="btn" id="bk" data-sfx>← VOLVER</button></footer></div>`);
+  on('[data-w]', (el) => { const wi = +el.dataset.w; if (!wOpen(wi)) { audio.sfx('wrong'); toast('Completa 4 misiones del mundo anterior'); return; } audio.sfx('select'); showArcWorld(wi); });
   on('#bk', () => { audio.sfx('back'); showTitle(); });
 }
 function showArcWorld(wi) {
-  app.view = 'arcworld'; const w = ARC_WORLDS[wi]; const lvs = ARC_LEVELS.filter(l => l.world === wi);
-  screen(`<div style="position:absolute;inset:0;background:linear-gradient(180deg,rgba(11,15,23,.35),rgba(11,15,23,.8)),url(./arcade/thumbs/${w.id}.jpg) center/cover"></div><div class="layout"><header><span class="bung outline title" style="color:#ffb81c">MUNDO ${wi + 1} · ${w.name.toUpperCase()}</span><div class="hrow">${musicBtn()}${chipsHtml()}</div></header>
-  <main style="display:flex;align-items:center;justify-content:center"><div style="display:flex;gap:18px;flex-wrap:wrap;justify-content:center;align-items:center">${lvs.map((l, i) => { const open = lvOpen(l); const st = lvState(l.id);
-    return `${i ? '<div style="width:40px;height:6px;border-radius:3px;background:repeating-linear-gradient(90deg,#ffb81c 0 10px,transparent 10px 18px)"></div>' : ''}<button class="dark" data-l="${l.id}" style="width:min(250px,80vw);padding:16px;border-radius:18px;border:3px solid ${st.done ? '#2fbf71' : open ? '#ffb81c' : 'rgba(255,255,255,.15)'};color:#fff;text-align:left;opacity:${open ? 1 : 0.55}" data-sfx>
-      <div style="font-weight:900;font-size:12px;color:#ffb81c">NIVEL ${wi + 1}-${i + 1}</div><div class="bung" style="font-size:24px;line-height:1.1">${l.name}</div>
-      <div style="display:flex;gap:6px;margin-top:10px">${ARC_MISSIONS.map(([k, ic]) => `<span title="${k}" style="width:40px;height:40px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:20px;background:${st[k] ? 'rgba(57,208,255,.25)' : 'rgba(255,255,255,.07)'};filter:${st[k] ? 'none' : 'grayscale(1) opacity(.45)'}">${ic}</span>`).join('')}</div>
-      ${st.best ? `<div style="font-weight:800;font-size:12.5px;color:#9ff2e9;margin-top:8px">Mejor tiempo: ${fmtT(st.best)}</div>` : ''}${open ? '' : `<div style="font-weight:800;font-size:12.5px;margin-top:8px">${lock(14)} Termina el nivel anterior</div>`}</button>`; }).join('')}</div></main>
+  app.view = 'arcworld'; const w = AW[wi];
+  screen(`<div style="position:absolute;inset:0;background:rgba(11,15,23,.72)"></div><div class="layout"><header><span class="bung outline title" style="color:${w.col}">${w.name.toUpperCase()}</span><div class="hrow">${musicBtn()}${chipsHtml()}</div></header>
+  <main><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px">${w.ms.map(m => { const t = D.TRACKS.find(x => x.id === m.track); const open = mOpen(m); const s = mStars(m);
+    return `<button class="dark" data-m="${m.id}" style="display:flex;gap:10px;align-items:center;padding:10px;border-radius:16px;border:2px solid ${s ? w.col : 'rgba(255,255,255,.12)'};text-align:left;color:#fff;${open ? '' : 'opacity:.5'}" data-sfx><img src="./thumbs/${t.thumb || t.id}.jpg" style="width:92px;height:62px;object-fit:cover;border-radius:10px" alt=""><div style="display:flex;flex-direction:column;gap:3px"><span class="bung" style="font-size:16px;color:${w.col}">MISIÓN ${m.i + 1} · ${t.name}</span><span style="font-weight:900;font-size:14px">${MICO[m.type]} ${MTXT[m.type](m.n)}</span><span style="font-size:15px">${open ? [0, 1, 2].map(i => `<span style="color:${i < s ? '#ffb81c' : 'rgba(255,255,255,.25)'}">★</span>`).join('') : lock(16)}</span></div></button>`; }).join('')}</div>
+  <div style="font-weight:800;color:#aab4c8;margin-top:12px">★ misión cumplida · ★★ y además top 3 · ★★★ y además 1er lugar</div></main>
   <footer><button class="btn" id="bk" data-sfx>← MUNDOS</button></footer></div>`);
-  on('[data-l]', (el) => { const lv = ARC_LEVELS.find(l => l.id === el.dataset.l); if (!lvOpen(lv)) { audio.sfx('wrong'); toast('Termina el nivel anterior primero'); return; } audio.sfx('select'); arcBrief(lv); });
+  on('[data-m]', (el) => { const m = w.ms.find(x => x.id === el.dataset.m); if (!mOpen(m)) { audio.sfx('wrong'); toast('Completa la misión anterior'); return; } audio.sfx('select'); startMission(m); });
   on('#bk', () => { audio.sfx('back'); showArcade(); });
 }
-function arcBrief(lv) {
-  const st = lvState(lv.id); const d = document.createElement('div'); d.className = 'scr modal'; d.style.background = 'rgba(6,8,12,.7)';
-  const par = Math.round(0); d.innerHTML = `<div class="dark" style="width:min(480px,92vw);padding:22px 24px"><div style="font-weight:900;font-size:12px;color:#ffb81c">NIVEL ${lv.world + 1}-${lv.idx + 1}</div><div class="bung" style="font-size:30px">${lv.name}</div>
-    <div style="font-weight:800;color:#aab4c8;margin:6px 0 10px">MISIONES (cada una da una gema 💎 y 50 monedas)</div>
-    ${ARC_MISSIONS.map(([k, ic, txt]) => `<div style="display:flex;align-items:center;gap:10px;padding:7px 0;border-top:1px solid rgba(255,255,255,.08)"><span style="font-size:22px;width:30px;text-align:center">${ic}</span><span style="flex:1;font-weight:800">${txt}</span><span style="font-weight:900;color:${st[k] ? '#2fbf71' : '#aab4c8'}">${st[k] ? '✓ HECHA' : 'pendiente'}</span></div>`).join('')}
-    <div style="font-weight:700;font-size:13px;color:#c9d2e0;margin-top:10px">${isTouch ? 'Mantén el dedo en la pantalla para correr, desliza a los lados para moverte, desliza hacia arriba para saltar y toca rápido para dar la vuelta.' : 'Barra espaciadora: correr · Flecha ↑: saltar · Flechas ← →: moverte · Flecha ↓: retroceder · X o Shift: dar la vuelta (tornado)'}</div>
-    <div style="display:flex;gap:8px;margin-top:14px"><button class="btn" id="bx" style="flex:1">ATRÁS</button><button class="btn primary" id="bp" style="flex:2">¡JUGAR!</button></div></div>`;
-  ui.appendChild(d); d.querySelector('#bx').onclick = () => { audio.sfx('back'); d.remove(); }; d.querySelector('#bp').onclick = () => { audio.init(); audio.sfx('select'); d.remove(); startArcade(lv); };
-}
-function startArcade(lv) {
-  const l = loading('Preparando el nivel…'); app.mode = 'arcade'; app.view = 'arcplay';
-  const hero = ARC_HEROES.find(h => h.id === S.arcHero) ? S.arcHero : 'knight';
-  loadArcadeAssets(ARC_WORLDS[lv.world].id, hero).then(assets => { if (app.arc) app.arc.dispose(); if (app.race) { app.race.dispose(); app.race = null; }
-    app.arc = new Platformer({ renderer, level: lv, charId: S.char, quality, assets }); app.arcLv = lv; l.remove(); audio.playMusic(ARC_WORLDS[lv.world].song); buildArcHud(); })
-    .catch(() => { l.remove(); app.mode = 'menu'; toast('No se pudieron cargar los modelos del nivel. Revisa tu conexión.'); showArcade(); });
-}
-let arcHud = null;
-function buildArcHud() {
-  screen(`<div class="hud" style="position:absolute;inset:0;pointer-events:none">
-    <div style="position:absolute;left:max(12px,env(safe-area-inset-left));top:max(10px,env(safe-area-inset-top));display:flex;flex-direction:column;gap:6px">
-      <div class="chip dark"><span style="font-size:20px">❤</span><span id="aL">×4</span></div>
-      <div class="chip dark">${paw('#ffc93c', 22)}<span id="aC">0</span></div>
-      <div class="chip dark">📦<span id="aB">0/0</span></div></div>
-    <div style="position:absolute;right:max(12px,env(safe-area-inset-right));top:max(10px,env(safe-area-inset-top));display:flex;gap:8px;align-items:flex-start;pointer-events:auto"><div class="chip dark" style="flex-direction:column;align-items:flex-end;gap:0"><span class="bung" id="aT" style="font-size:24px">0:00.00</span><span id="aP" style="font-size:12px;font-weight:800;color:#aab4c8"></span></div><button class="btn" id="aPause" style="padding:8px 12px">II</button></div>
-    <div style="position:absolute;left:50%;transform:translateX(-50%);bottom:max(14px,env(safe-area-inset-bottom));width:min(420px,70vw);height:8px;border-radius:4px;background:rgba(0,0,0,.35)"><i id="aProg" style="display:block;height:100%;width:0;border-radius:4px;background:linear-gradient(90deg,#ffb81c,#ff3b30)"></i></div>
-    <div id="aCenter" style="position:absolute;left:0;right:0;top:32%;text-align:center"></div>
-    ${isTouch ? '<div id="arcZone" style="position:absolute;inset:0;pointer-events:auto;touch-action:none"></div>' : ''}</div>`);
-  arcHud = { L: ui.querySelector('#aL'), C: ui.querySelector('#aC'), B: ui.querySelector('#aB'), T: ui.querySelector('#aT'), P: ui.querySelector('#aP'), prog: ui.querySelector('#aProg'), center: ui.querySelector('#aCenter') };
-  on('#aPause', () => arcPause()); arcTouch(); arcCenter('¡A CORRER!', 1400);
-}
-function arcCenter(text, ms = 1100, col = '#ffb81c') { if (!arcHud) return; arcHud.center.innerHTML = `<div class="bung" style="font-size:clamp(34px,7vw,72px);color:${col};text-shadow:0 4px 0 rgba(0,0,0,.35)">${text}</div>`; clearTimeout(arcHud.ct); arcHud.ct = setTimeout(() => { if (arcHud) arcHud.center.innerHTML = ''; }, ms); }
-function updateArcHud() {
-  const a = app.arc; if (!a || !arcHud) return; const h = a.hud(); arcHud.L.textContent = '×' + h.lives; arcHud.C.textContent = h.coins; arcHud.B.textContent = h.crates + '/' + h.total; arcHud.T.textContent = fmtT(h.time); arcHud.T.style.color = h.time > h.par ? '#ff8a7a' : '#fff'; arcHud.P.textContent = '⏱ Meta en ' + fmtT(h.par); arcHud.prog.style.width = (h.prog * 100).toFixed(1) + '%';
-  for (const e of a.events) { if (e.type === 'msg') arcCenter(e.text, 1000, '#9ff2e9'); else if (e.type === 'die') arcCenter(e.why === 'fall' ? '¡CAÍSTE!' : '¡AY!', 1100, '#ff5a4a'); else if (e.type === 'win') arcCenter('¡NIVEL COMPLETADO!', 2200); else if (e.type === 'results') showArcResults(); else if (e.type === 'over') setTimeout(showArcOver, 600); }
-  a.events.length = 0;
-}
-function arcPause() {
-  const a = app.arc; if (!a || a.state === 'win' || a.state === 'over') return; const ex = document.getElementById('arcPauseM'); if (ex) { ex.remove(); a.paused = false; return; } a.paused = true;
-  const d = document.createElement('div'); d.className = 'scr modal'; d.id = 'arcPauseM'; d.innerHTML = `<div class="dark" style="padding:26px 30px;display:flex;flex-direction:column;gap:12px;min-width:280px;text-align:center"><div class="bung" style="font-size:30px;color:#ffb81c">PAUSA</div><button class="btn primary" id="pc">CONTINUAR</button><button class="btn" id="pr">REINICIAR NIVEL</button><button class="btn" id="pq">SALIR AL MUNDO</button></div>`; ui.appendChild(d);
-  d.querySelector('#pc').onclick = () => { d.remove(); a.paused = false; }; d.querySelector('#pr').onclick = () => { d.remove(); startArcade(app.arcLv); }; d.querySelector('#pq').onclick = () => { d.remove(); exitArcade(); };
-}
-function exitArcade(toWorld = true) { const lv = app.arcLv; if (app.arc) { app.arc.dispose(); app.arc = null; } arcHud = null; app.mode = 'menu'; if (toWorld && lv) showArcWorld(lv.world); else showArcade(); }
-function showArcResults() {
-  app.view = 'arcres'; const a = app.arc; const lv = app.arcLv; const r = a.result(); arcHud = null; const st = (arcSave().lv[lv.id] ||= {}); const got = { done: r.done, crates: r.done && r.allCrates, fast: r.fast, nodeath: r.noDeath }; const fresh = [];
-  for (const [k] of ARC_MISSIONS) if (got[k] && !st[k]) { st[k] = true; fresh.push(k); }
-  if (r.done && (!st.best || r.time < st.best)) st.best = r.time; const pay = r.coins + fresh.length * 50; S.paws += pay; D.persist(); audio.playMusic('menu');
-  const next = ARC_LEVELS[lv.diff + 1];
-  screen(`<div style="position:absolute;inset:0;background:rgba(11,15,23,.72)"></div><div class="layout" style="align-items:center"><header style="flex-direction:column;justify-content:center"><div class="bung big" style="font-size:clamp(38px,6vw,80px);line-height:1">¡NIVEL COMPLETADO!</div><div class="bung" style="font-size:28px">${lv.name} · ${fmtT(r.time)}</div></header>
-  <main style="width:min(520px,100%)"><div class="dark res" style="width:100%">${ARC_MISSIONS.map(([k, ic, txt]) => `<div class="r ${fresh.includes(k) ? 'me' : ''}"><span style="font-size:22px;width:30px">${ic}</span><span style="flex:1">${txt}${k === 'crates' ? ` (${r.crates}/${r.total})` : k === 'fast' ? ` (meta ${fmtT(r.par)})` : ''}</span><span>${st[k] ? (fresh.includes(k) ? '💎 ¡NUEVA!' : '💎') : '—'}</span></div>`).join('')}
-    <div class="r"><span style="flex:1">Monedas</span><span>+${pay}${fresh.length ? ` (gemas +${fresh.length * 50})` : ''}</span></div></div></main>
-  <footer style="justify-content:center">${next && next.world === lv.world ? '<button class="btn primary" id="nx">SIGUIENTE NIVEL</button>' : next ? '<button class="btn primary" id="nw">¡SIGUIENTE MUNDO!</button>' : ''}<button class="btn" id="rp">REPETIR</button><button class="btn" id="wm">MUNDO</button></footer></div>`);
-  if (fresh.length) audio.sfx('unlock'); notify(PR.checkAchievements());
-  on('#nx', () => { audio.sfx('select'); if (app.arc) { app.arc.dispose(); app.arc = null; } arcBrief(next); }); on('#nw', () => { audio.sfx('select'); exitArcade(false); showArcWorld(next.world); });
-  on('#rp', () => { audio.sfx('select'); startArcade(lv); }); on('#wm', () => { audio.sfx('back'); exitArcade(); });
-  if (params.has('auto')) window.__results = true;
-}
-function showArcOver() {
-  const a = app.arc; if (!a) return; const lv = app.arcLv; arcHud = null; const coins = a.coins; S.paws += Math.floor(coins / 2); D.persist();
-  screen(`<div style="position:absolute;inset:0;background:rgba(11,15,23,.7)"></div><div class="modal"><div class="dark" style="padding:26px 30px;text-align:center;min-width:300px"><div class="bung pink" style="font-size:48px">SIN VIDAS</div><div style="font-weight:800;color:#c9d2e0;margin:6px 0 14px">Te quedas con la mitad de las monedas: +${Math.floor(coins / 2)}</div><div style="display:flex;gap:8px;justify-content:center"><button class="btn primary" id="rp">REINTENTAR</button><button class="btn" id="wm">MUNDO</button></div></div></div>`);
-  on('#rp', () => { audio.sfx('select'); startArcade(lv); }); on('#wm', () => { audio.sfx('back'); exitArcade(); });
+function startMission(m) { app.gp = null; app.tt = false; app.mission = m; startRace(D.TRACKS.find(x => x.id === m.track)); }
+function showMissionResults() {
+  const r = app.race; const m = app.mission; const res = r.results(); const me = res.player; hudEls = null; const w = AW[m.wi];
+  const ok = mCheck(m, res, r); const stars = ok ? 1 + (me.place <= 3 ? 1 : 0) + (me.place === 1 ? 1 : 0) : 0; const prev = mStars(m);
+  let pay = D.pawsFor(me.place, res.coins) + (res.bonus || 0); if (res.bossDown) D.winBoss(res.bossDown, app.track.cup);
+  if (params.has('auto')) window.__results = true; if (stars > prev) { pay += (stars - prev) * (30 + m.wi * 15); arcSave()[m.id] = stars; } S.paws += pay; D.persist(); audio.playMusic('menu'); audio.sfx(ok ? 'unlock' : 'wrong');
+  const next = w.ms[m.i + 1] || (AW[m.wi + 1] && wOpen(m.wi + 1) ? AW[m.wi + 1].ms[0] : null);
+  screen(`<div style="position:absolute;inset:0;background:rgba(11,15,23,.72)"></div><div class="modal"><div class="dark" style="padding:24px 28px;text-align:center;min-width:min(420px,92vw)">
+    <div class="bung ${ok ? 'big' : 'pink'}" style="font-size:clamp(38px,7vw,64px);line-height:1">${ok ? '¡MISIÓN CUMPLIDA!' : 'MISIÓN FALLIDA'}</div>
+    <div style="font-weight:900;font-size:17px;margin:8px 0">${MICO[m.type]} ${MTXT[m.type](m.n)}</div>
+    <div style="font-size:42px;letter-spacing:6px">${[0, 1, 2].map(i => `<span style="color:${i < Math.max(stars, prev) ? '#ffb81c' : 'rgba(255,255,255,.2)'}">★</span>`).join('')}</div>
+    <div style="font-weight:900;margin:6px 0 14px">${me.place}º lugar · ${paw('#ffc93c', 18)} +${pay} monedas</div>
+    <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap">${ok && next ? '<button class="btn primary" id="mn" data-sfx>SIGUIENTE MISIÓN</button>' : ''}<button class="btn ${ok && next ? '' : 'primary'}" id="mr" data-sfx>REINTENTAR</button><button class="btn" id="mw" data-sfx>MISIONES</button></div></div></div>`);
+  if (next) on('#mn', () => { audio.sfx('select'); startMission(next); });
+  on('#mr', () => { audio.sfx('select'); startMission(m); }); on('#mw', () => { audio.sfx('back'); if (app.race) { app.race.dispose(); app.race = null; } app.mode = 'menu'; showArcWorld(m.wi); });
 }
 function showMap() {
-  app.view = 'map';
+  app.view = 'map'; app.mission = null;
   const rows = D.CUPS.map(c => { const open = D.cupUnlocked(c.id); const trks = D.TRACKS.filter(t => t.cup === c.id); const got = trks.reduce((a, t) => a + (S.stars[t.id] || 0), 0);
     return `<div class="cuprow"><button class="cupc dark" data-cup="${c.id}" style="border-color:${c.col};${open ? '' : 'opacity:.75'}" ${open ? '' : 'disabled'} data-sfx>
       <span class="bung" style="font-size:19px;color:${c.col};line-height:1.1">${c.name}</span>
       <span style="font-weight:900;font-size:14px">${got}/${trks.length * 3} <span style="color:#ffb81c">★</span> ${S.cupsWon[c.id] ? '· ' + trophy(18) : ''}</span>
       <span style="font-weight:800;font-size:12.5px;color:#aab4c8">Premio: ${c.prize}</span>
-      ${(() => { const n = +(/^c(\d+)$/.exec(c.id) || [0, 0])[1]; return n >= 10 ? `<span style="font-weight:900;font-size:12.5px;color:#ff7a5a">👹 Monstruos ${'★'.repeat(Math.min(5, 1 + Math.floor((n - 10) / 6)))}</span>` : ''; })()}
+      ${(() => { const n = +(/^c(\d+)$/.exec(c.id) || [0, 0])[1]; return n >= 10 ? `<span style="font-weight:900;font-size:12.5px;color:#ff7a5a">👹 Monstruos ${'★'.repeat(Math.min(5, 1 + Math.floor((n - 10) / 6)))}</span><span style="font-weight:900;font-size:12.5px;color:#ffb81c">👑 ${(S.bossCups || {})[c.id] ? 'Jefe vencido' : 'Jefe: ' + (n % 2 ? 'Dragón Rey' : 'Gólem Rey')}</span>` : ''; })()}
       ${open ? `<span class="btn primary" style="padding:8px 12px;font-size:14px;text-align:center;margin-top:6px">JUGAR COPA</span>` : `<span style="display:flex;align-items:center;gap:6px;font-weight:900;color:#ffb81c">${lock(22)} ${c.stars} ★</span>`}</button>
       ${trks.map(t => `<div class="trk ${open ? '' : 'locked'}"><img src="./thumbs/${t.thumb || t.id}.jpg" alt="" loading="lazy"><div class="cap"><span class="bung" style="font-size:17px">${t.name}</span>${open ? `<span style="display:flex;gap:2px">${[0, 1, 2].map(i => star(i < (S.stars[t.id] || 0) ? '#ffb81c' : 'rgba(255,255,255,.25)', 20)).join('')}</span>` : ''}</div>${open ? '' : `<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:8px;padding-bottom:26px">${lock(36)}<span class="bung" style="color:#ffb81c">${c.stars} ★</span></div>`}</div>`).join('')}</div>`; }).join('');
   screen(`<div style="position:absolute;inset:0;background:rgba(11,15,23,.7)"></div><div class="layout">
@@ -483,8 +426,8 @@ function showGarage() {
   const preview = () => { const look = D.kartLook(); if (prev && prev.kind !== 'trail') { const it = LIST[prev.kind].find(x => x.id === prev.id); if (prev.kind === 'paint') look.paint = it.body != null ? it : null; else look.rim = it.color != null || it.neon ? it : null; } studio.set(S.char, body, true, look); };
   const customHtml = () => { const kind = tab; const cur = D.customSel(kind).id; const sel = prev && prev.kind === kind ? prev.id : cur; const it = LIST[kind].find(x => x.id === sel); const own = D.customOwned(kind, sel);
     return `<div style="font-weight:800;font-size:13.5px;color:#aab4c8;margin-bottom:8px">${kind === 'trail' ? 'El color del fuego y las chispas cuando usas turbo.' : kind === 'paint' ? 'Se aplica a todos tus carros.' : 'Los rines de tus llantas.'}</div>
-    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px;max-height:min(46vh,330px);overflow:auto;padding:2px">${LIST[kind].map(x => { const o = D.customOwned(kind, x.id); return `<button data-cu="${x.id}" style="display:flex;flex-direction:column;align-items:center;gap:5px;padding:8px 4px;border-radius:12px;background:${x.id === sel ? 'rgba(255,184,28,.22)' : 'rgba(255,255,255,.06)'};border:2px solid ${x.id === sel ? '#ffb81c' : 'transparent'};color:#fff" data-sfx>${swatch(kind, x)}<span style="font-weight:900;font-size:12px;line-height:1.1;text-align:center">${x.name}</span><span style="font-weight:900;font-size:11.5px;color:${x.id === cur ? '#2fbf71' : o ? '#9ff2e9' : '#ffc93c'};display:flex;align-items:center;gap:3px">${x.id === cur ? 'USANDO' : o ? 'TUYO' : paw('#ffc93c', 12) + x.price}</span></button>`; }).join('')}</div>
-    ${sel === cur ? '' : own ? `<button class="btn teal" id="cuEq" style="width:100%;margin-top:12px" data-sfx>USAR ${it.name.toUpperCase()}</button>` : `<button class="btn primary" id="cuBuy" style="width:100%;margin-top:12px;display:flex;align-items:center;justify-content:center;gap:6px${S.paws >= it.price ? '' : ';filter:grayscale(.7)'}" data-sfx>${paw('#fff3c4', 20)} COMPRAR ${it.name.toUpperCase()} · ${it.price}</button>`}`; };
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px;max-height:min(46vh,330px);overflow:auto;padding:2px">${LIST[kind].map(x => { const o = D.customOwned(kind, x.id); return `<button data-cu="${x.id}" style="display:flex;flex-direction:column;align-items:center;gap:5px;padding:8px 4px;border-radius:12px;background:${x.id === sel ? 'rgba(255,184,28,.22)' : 'rgba(255,255,255,.06)'};border:2px solid ${x.id === sel ? '#ffb81c' : 'transparent'};color:#fff" data-sfx>${swatch(kind, x)}<span style="font-weight:900;font-size:12px;line-height:1.1;text-align:center">${x.name}</span><span style="font-weight:900;font-size:11.5px;color:${x.id === cur ? '#2fbf71' : o ? '#9ff2e9' : '#ffc93c'};display:flex;align-items:center;gap:3px">${x.id === cur ? 'USANDO' : o ? 'TUYO' : x.boss ? '👑 JEFE' : paw('#ffc93c', 12) + x.price}</span></button>`; }).join('')}</div>
+    ${sel === cur ? '' : !own && it.boss ? `<div style="margin-top:12px;font-weight:900;color:#ffb81c;text-align:center">👑 ${it.how} en las copas lejanas</div>` : own ? `<button class="btn teal" id="cuEq" style="width:100%;margin-top:12px" data-sfx>USAR ${it.name.toUpperCase()}</button>` : `<button class="btn primary" id="cuBuy" style="width:100%;margin-top:12px;display:flex;align-items:center;justify-content:center;gap:6px${S.paws >= it.price ? '' : ';filter:grayscale(.7)'}" data-sfx>${paw('#fff3c4', 20)} COMPRAR ${it.name.toUpperCase()} · ${it.price}</button>`}`; };
   const render = () => {
     const tabsHtml = `<div style="display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap">${[['mej', 'MEJORAS'], ['paint', LABEL.paint], ['rim', LABEL.rim], ['trail', LABEL.trail]].map(([id, l]) => `<button class="btn ${tab === id ? 'primary' : ''}" data-tb="${id}" style="padding:7px 12px;font-size:13.5px" data-sfx>${l}</button>`).join('')}</div>`;
     const k = D.KARTS.find(x => x.id === body); const st = D.finalStats(S.char, body); const owned = D.kartUnlocked(k); const UP = D.upgradesFor(body); const price = D.KART_PRICE[body];
@@ -535,7 +478,7 @@ function startCup(cupId) {
 const ghostKey = (id) => `racekarts.ghost.${S.name}.${id}`;
 function loadGhost(id) { try { const g = JSON.parse(localStorage.getItem(ghostKey(id)) || 'null'); if (!g) return null; const p = D.PAINTS.find(x => x.id === g.paint), rm = D.RIMS.find(x => x.id === g.rim); g.look = { paint: p && p.body != null ? p : null, rim: rm && (rm.color != null || rm.neon) ? rm : null }; return g; } catch { return null; } }
 function saveGhost(id, race, time) { try { localStorage.setItem(ghostKey(id), JSON.stringify({ char: S.char, kart: S.kart, paint: D.customSel('paint').id, rim: D.customSel('rim').id, dt: 0.1, time, s: race.rec })); } catch { /* sin espacio */ } }
-function startRace(track) {
+function startRace(track) { renderer.shadowMap.autoUpdate = true;
   const l = loading(`Cargando ${track.name}…`); audio.stopMusic();
   const th = THEMES[track.theme] || {}; const want = th.space ? [] : [...new Set([...(th.trees || []), 'bush'].flatMap(k => NATURE_FOR[k] || []))];
   const natP = want.length ? loadModelParts(want).catch(() => null) : Promise.resolve(null);
@@ -587,6 +530,9 @@ function drawSpeed(dt, h) {
 }
 function updateHud(dt) {
   const r = app.race; if (!r || !hudEls) return; const h = r.hud();
+  if (app.mission) { let me = hudEls.mis; if (!me) { me = hudEls.mis = document.createElement('div'); me.style.cssText = 'position:absolute;left:50%;bottom:calc(12px + env(safe-area-inset-bottom));transform:translateX(-50%);pointer-events:none;background:rgba(20,12,40,.78);border:2px solid #ff5fa8;border-radius:12px;padding:4px 12px;font:900 15px Barlow,sans-serif;color:#fff;white-space:nowrap'; hudEls.center.parentNode.appendChild(me); } const tx = mLive(app.mission, r); if (me._t !== tx) { me._t = tx; me.textContent = tx; } }
+  { const b = r.boss; let el = hudEls.boss; if (b && !el) { el = hudEls.boss = document.createElement('div'); el.style.cssText = 'position:absolute;left:50%;bottom:calc(52px + env(safe-area-inset-bottom));transform:translateX(-50%);width:min(420px,48vw);pointer-events:none;text-align:center;font:900 15px Barlow,sans-serif;color:#fff;text-shadow:0 2px 0 #000'; el.innerHTML = `<div class="bn"></div><div style="height:14px;border-radius:8px;background:rgba(0,0,0,.55);border:2px solid #ffb81c;overflow:hidden;margin-top:3px"><div class="hp" style="height:100%;width:100%;background:linear-gradient(90deg,#ff3b30,#ff9a1a);transition:width .25s"></div></div>`; hudEls.center.parentNode.appendChild(el); }
+    if (el) { if (!b) { el.remove(); hudEls.boss = null; } else { const k = b.hp + '/' + b.dead; if (el._k !== k) { el._k = k; el.querySelector('.bn').textContent = '👑 ' + b.name + (b.dead ? ' · ¡VENCIDO!' : ''); el.querySelector('.hp').style.width = Math.max(0, b.hp / b.max * 100) + '%'; } } } }
   if (h.coins !== lastHud.coins) hudEls.coins.textContent = '×' + String(h.coins).padStart(2, '0');
   const lap = `VUELTA <span style="color:#ffc93c">${h.lap}</span>/${h.laps}`; if (lap !== lastHud.lap) hudEls.lap.innerHTML = lap;
   hudEls.time.textContent = fmtT(h.time); drawSpeed(dt, h);
@@ -605,7 +551,7 @@ function updateHud(dt) {
   // eventos
   for (const e of r.events) {
     if (e.type === 'count') center(String(e.n), 'pink', 900);
-    else if (e.type === 'go') center('¡YA!', 'big', 900);
+    else if (e.type === 'go') { center('¡YA!', 'big', 900); if (app.mission) feed('🎯 Misión: ' + MTXT[app.mission.type](app.mission.n)); }
     else if (e.type === 'msg') center(e.text, 'big', 1400);
     else if (e.type === 'feed') feed(e.text);
     if (e.type === 'finish' && r.net) online.send({ t: 'fin', time: r.player.finishTime });
@@ -613,7 +559,7 @@ function updateHud(dt) {
     else if (e.type === 'flash') { const f = document.createElement('div'); f.style.cssText = 'position:absolute;inset:0;background:#fff;opacity:.85;transition:opacity .5s;pointer-events:none'; hudEls.center.parentNode.appendChild(f); requestAnimationFrame(() => { f.style.opacity = 0; }); setTimeout(() => f.remove(), 600); }
     else if (e.type === 'finish') { const ord = r.tt ? fmtT(r.player.finishTime) : `${e.place}º LUGAR`; hudEls.center.innerHTML = `<div class="center pop" style="display:flex;flex-direction:column;align-items:center;gap:0"><div class="bung big" style="font-size:clamp(70px,13vw,190px);line-height:1">FIN</div><div class="bung ${e.place <= 3 ? 'big' : 'pink'}" style="font-size:clamp(34px,5.5vw,84px);line-height:1.1">${ord}</div></div>`; clearTimeout(msgTimer); if (hudEls.charge) hudEls.charge.style.opacity = 0; }
     else if (e.type === 'split') { const sp = document.getElementById('hSplits'); if (sp) { sp.style.display = 'flex'; } if (sp) sp.insertAdjacentHTML('beforeend', `<span style="font-weight:900;font-size:14px">Vuelta ${e.lap}: ${fmtT(e.t)}</span>`); center('VUELTA ' + e.lap + ' · ' + fmtT(e.t), 'big', 1300); }
-    else if (e.type === 'results') r.net ? showOnlineResults() : r.tt ? showTTResults() : showResults();
+    else if (e.type === 'results') r.net ? showOnlineResults() : r.tt ? showTTResults() : app.mission ? showMissionResults() : showResults();
   }
 }
 function togglePause() {
@@ -628,6 +574,7 @@ function exitRace() { if (app.race) { app.race.dispose(); app.race = null; } app
 function showResults() {
   const r = app.race; const res = r.results(); const me = res.player; const t = app.track; hudEls = null;
   const stars = D.starsFor(me.place); const prevStars = S.stars[t.id] || 0; const paws = D.pawsFor(me.place, res.coins) + (res.bonus || 0);
+  const bossFirst = res.bossDown ? D.winBoss(res.bossDown, t.cup) : false;
   const before = snapshotUnlocks();
   S.stars[t.id] = Math.max(prevStars, stars); S.paws += paws; D.persist();
   const gp = app.gp; if (gp) { res.list.forEach(x => gp.points[x.id] = (gp.points[x.id] || 0) + D.POINTS[x.place - 1]); gp.history.push(me.place); }
@@ -639,7 +586,7 @@ function showResults() {
   <div class="hrow" style="justify-content:center"><div class="chip dark">${[0, 1, 2].map(i => star(i < stars ? '#ffb81c' : 'rgba(255,255,255,.25)', 24)).join('')}<span style="margin-left:4px">${stars > prevStars ? '¡NUEVO RÉCORD!' : t.name}</span></div><div class="chip dark" title="Monedas ganadas">${paw('#ffc93c', 22)}<span>+${paws} monedas (${res.coins} recogidas${res.bonus ? ' · premios +' + res.bonus : ''})</span></div></div></header>
   <main style="width:min(720px,100%)"><div class="dark res" style="width:100%">${res.list.map(x => `<div class="r ${x.isPlayer ? 'me' : ''}"><span class="bung" style="width:30px">${x.place}</span><img src="${portrait(x.id)}" style="background:${hex(D.CHARS[x.id].kart[0])}" alt=""><span style="flex:1">${x.isPlayer && S.name ? S.name.replace(/</g, '&lt;') + ' · ' + D.CHARS[x.id].name : D.CHARS[x.id].name}</span><span style="opacity:.85">${x.time != null ? fmtT(x.time) : ''}</span>${gp ? `<span class="bung" style="width:64px;text-align:right">+${D.POINTS[x.place - 1]}</span>` : ''}</div>`).join('')}</div></main>
   <footer style="justify-content:center">${gp ? `<button class="btn primary" id="nx">${gp.i < gp.tracks.length - 1 ? 'SIGUIENTE PISTA' : 'VER RESULTADOS DE LA COPA'}</button>` : `<button class="btn primary" id="again">REVANCHA</button><button class="btn" id="menu">MENÚ</button>`}</footer></div>`);
-  notify(newOnes.map(n => '¡Desbloqueaste ' + n + '!'), '#ffb81c'); notify(news);
+  notify(newOnes.map(n => '¡Desbloqueaste ' + n + '!'), '#ffb81c'); notify(news); if (res.bossDown) notify([bossFirst ? `👑 ¡Venciste al ${res.bossDown === 'dragon' ? 'Dragón Rey' : 'Gólem Rey'}! Pintura exclusiva desbloqueada en el Garaje` : '👑 ¡Jefe vencido otra vez!'], '#ffb81c');
   if (me.place <= 3) audio.voice(...SPECIES_VOICE[S.char]);
   on('#again', () => { audio.sfx('select'); startRace(t); }); on('#menu', () => { audio.sfx('back'); exitRace(); });
   on('#nx', () => { audio.sfx('select'); gp.i++; if (gp.i < gp.tracks.length) startRace(gp.tracks[gp.i]); else showCupEnd(); });
@@ -682,15 +629,16 @@ function showCupEnd() {
 // ---------- bucle principal ----------
 let last = performance.now(); let fpsN = 0, fpsT = 0, fps = 0;
 window.__app = app; window.__audio = audio; window.__raceInfo = () => { const r = app.race; if (!r) return { view: app.view, fps }; const p = r.player; return { pr: +pixelRatio().toFixed(2), calls: renderer.info.render.calls, tris: renderer.info.render.triangles, fps, state: r.state, t: +r.time.toFixed(1), lap: p.lap, place: p.place, speed: +p.speed.toFixed(1), lat: +(p.lat || 0).toFixed(1), item: p.item, coins: p.coins, hz: r.hazards.length, pj: r.projectiles.length }; };
-function arcBot(a) { const p = a.p; const ahead = a._groundAt(p.pos.x, p.pos.z + 2.2, p.pos.y + 0.05); const higher = a.P.some(pl => pl.top > p.pos.y + 0.3 && pl.z0 > p.pos.z && pl.z0 < p.pos.z + 2.5); const tgt = a.P.find(pl => pl.z1 > p.pos.z + 1); const cx = tgt ? tgt.cx + a._platPos(tgt) : 0; return { run: true, right: p.pos.x > cx + 0.6, left: p.pos.x < cx - 0.6, jump: true, jumpEdge: p.onGround && (!ahead || higher || a.crates.some(c => c.alive && c.kind === 'tnt' && Math.abs(c.pos.x - p.pos.x) < 1.4 && c.pos.z - p.pos.z > 0 && c.pos.z - p.pos.z < 2.6)), spinEdge: a.enemies.some(e => e.alive && e.pos.distanceTo(p.pos) < 2.6) }; }
 function frame(now) {
   requestAnimationFrame(frame); renderer.info.autoReset = false; renderer.info.reset(); const last0 = last; const dt = Math.min(0.05, (now - last) / 1000); last = now; fpsN++; fpsT += dt; if (fpsT > 1) { fps = fpsN; fpsN = 0; fpsT = 0; }
   if (app.mode === 'race' && app.race) {
     const r = app.race; if (r.state === 'race' && !r.paused) { r._pf = (r._pf || 0) + (now - last0) / 1000; r._pn = (r._pn || 0) + 1; if (r._pf > 2) { const f = r._pn / r._pf; r._pf = 0; r._pn = 0;
       if (f < 45 && curPR > minPR()) { curPR = Math.max(minPR(), curPR - 0.15); applyPR(); } else if (f > 57 && curPR < maxPR()) { curPR = Math.min(maxPR(), curPR + 0.1); applyPR(); }
-      else if (f < 38 && curPR <= minPR() + 0.01 && quality === 'alta' && !S.settings.qualityChosen && !isTouch) { setQuality('baja'); } } }
+      else if (f < 38 && curPR <= minPR() + 0.01 && quality === 'alta' && !S.settings.qualityChosen && !isTouch) { setQuality('baja'); }
+      if (isTouch && f < 40) { r._slow = (r._slow || 0) + 1; if (r._slow === 1) r.scene.traverse(o => { if (o.userData.lite) o.visible = false; }); if (r._slow === 2) { renderer.shadowMap.autoUpdate = false; r._shadowSkip = true; } }
+      if (fpsEl) fpsEl.textContent = `${Math.round(f)} fps · ${renderer.getPixelRatio().toFixed(2)}x${r._slow ? ' · ahorro ' + Math.min(2, r._slow) : ''}`; } }
+    if (r._shadowSkip) { r._sf = (r._sf || 0) + 1; renderer.shadowMap.needsUpdate = r._sf % 2 === 0; }
     const steps = +params.get('sim') || 1; for (let s = 0; s < steps; s++) { const sdt = steps > 1 ? 1 / 30 : dt; const inp = params.has('auto') ? r._ai(r.player, sdt) : readInput(); r.update(sdt, inp); if (s < steps - 1) updateHud(sdt); } if (r.net && online.connected) { r._ns = (r._ns || 0) + dt; if (r._ns > 0.066 && r.state !== 'intro') { r._ns = 0; online.send({ t: 's', d: r.netState() }); } for (const e of r.netOut) online.send({ t: 'ev', e }); r.netOut.length = 0; } r.aspect = lastW / Math.max(1, lastH); updateHud(dt); r.camera.aspect = innerWidth / innerHeight; draw(r.scene, r.camera);
-  } else if (app.mode === 'arcade' && app.arc) { const a = app.arc; if (a.state === 'play' && !a.paused) { a._pf = (a._pf || 0) + (now - last0) / 1000; a._pn = (a._pn || 0) + 1; if (a._pf > 2) { const f = a._pn / a._pf; a._pf = 0; a._pn = 0; if (f < 45 && curPR > minPR()) { curPR = Math.max(minPR(), curPR - 0.15); applyPR(); } else if (f > 57 && curPR < maxPR()) { curPR = Math.min(maxPR(), curPR + 0.1); applyPR(); } } } a.aspect = lastW / Math.max(1, lastH); const steps = +params.get('sim') || 1; for (let s = 0; s < steps; s++) a.update(steps > 1 ? 1 / 30 : dt, params.has('arcbot') ? arcBot(a) : readArcInput()); updateArcHud(); if (aoPass) aoPass.enabled = false; drawArc(a.scene, a.camera);
   } else if (['select', 'garage'].includes(app.view) && studio) { studio.update(dt); draw(studio.scene, studio.cam); }
   else if (menuScene && (['title', 'boot'].includes(app.view) || (app._mt = (app._mt || 0) + dt) > 0.083)) { app._mt = 0; app.menuT += dt; menuWorld.update?.(dt); const f = menuWorld.focus; const a = Math.sin(app.menuT * 0.12) * 0.35; menuCam.fov = 44; menuCam.position.copy(f.p).addScaledVector(f.n, 4.5 + a * 6); menuCam.position.y = 2.4 + Math.sin(app.menuT * 0.2) * 0.4; const tg = menuWorld.curve.getPointAt(0.976); menuCam.lookAt(tg.x, 2.6, tg.z); draw(menuScene, menuCam); }
 }
@@ -702,8 +650,7 @@ async function boot() {
   if (params.has('thumb')) return renderThumb(params.get('thumb'));
   const l = loading('Preparando la pista…'); await new Promise(r => setTimeout(r, 30)); buildMenuScene(); l.remove();
   requestAnimationFrame(frame);
-  if (params.has('arcbot')) { if (!S.name) S.name = 'Prueba'; S.char = params.get('char') || 'kiara'; S.arcHero = params.get('hero') || 'knight'; startArcade(ARC_LEVELS.find(l => l.id === params.get('arcbot')) || ARC_LEVELS[0]); window.__arcReady = true; return; }
-  if (params.has('auto')) { if (!S.name) S.name = 'Prueba'; app.tt = params.has('tt'); const t = D.TRACKS.find(x => x.id === params.get('auto')) || D.TRACKS[0]; S.char = params.get('char') || 'kiara'; startRace(t); return; }
+  if (params.has('auto')) { if (!S.name) S.name = 'Prueba'; app.tt = params.has('tt'); const t = D.TRACKS.find(x => x.id === params.get('auto')) || D.TRACKS[0]; S.char = params.get('char') || 'kiara'; const mi = params.get('mission') && AW.flatMap(w => w.ms).find(m => m.id === params.get('mission')); if (mi) { startMission(mi); return; } startRace(t); return; }
   showBoot();
 }
 // miniaturas para el mapa (se generan con un script al compilar)

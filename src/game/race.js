@@ -3,7 +3,7 @@ import { THREE, makeKart, bakeKart, ROAD_W, glow, rnd } from '../engine/engine.j
 import { buildWorld } from '../engine/world.js';
 import * as IT from '../engine/items.js';
 import * as MON from '../engine/monsters.js';
-import { CHARS, CHAR_ORDER, finalStats } from './data.js';
+import { CHARS, CHAR_ORDER, finalStats, TRACKS } from './data.js';
 import { audio } from '../audio/audio.js';
 import { SpriteParticles, blobShadow } from '../engine/fx.js';
 
@@ -133,14 +133,24 @@ export class Race {
   }
   _gapAt(u) { return this.gaps.some(([a, b]) => u > a - 0.012 && u < b + 0.012); }
   _placeBoxes() {
-    for (const u of [0.06, 0.19, 0.32, 0.45, 0.58, 0.71, 0.84].map(u => this._gapAt(u) ? u + 0.05 : u)) for (let i = 0; i < 4; i++) { const lat = (i - 1.5) * 4.6; const g = new THREE.Group(); g.add(this._goodBox()); g.position.copy(this.td.place(u, lat)).setY(1.6); this.scene.add(g); this.boxes.push({ g, active: true, t: 0, pos: g.position.clone() }); }
+    for (const u of [0.06, 0.19, 0.32, 0.45, 0.58, 0.71, 0.84].map(u => this._gapAt(u) ? u + 0.05 : u)) for (let i = 0; i < 4; i++) { const lat = (i - 1.5) * 4.6; const g = this._goodBox(i + Math.round(u * 20)); g.position.copy(this.td.place(u, lat)).setY(1.6); this.scene.add(g); this.boxes.push({ g, active: true, t: 0, pos: g.position.clone() }); }
   }
-  _goodBox() {
-    if (!this._boxTpl) { const tex = (() => { const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'); const gr = g.createLinearGradient(0, 0, 256, 256); ['#ff3d7f', '#ffc93c', '#19d3c5', '#8b5cf6'].forEach((col, i) => gr.addColorStop(i / 3, col)); g.fillStyle = gr; g.fillRect(0, 0, 256, 256); g.fillStyle = '#fff'; g.font = '800 190px "Barlow Condensed", Arial Narrow, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('?', 128, 140); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
-      const grp = new THREE.Group(); grp.add(new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.1, 1.1), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false, color: new THREE.Color(1.5, 1.5, 1.5) })));
-      grp.add(new THREE.Mesh(new THREE.BoxGeometry(1.7, 1.7, 1.7), new THREE.MeshPhysicalMaterial({ color: 0xffffff, transparent: true, opacity: 0.35, roughness: 0.02, clearcoat: 1, iridescence: 1, depthWrite: false })));
-      this._boxTpl = grp; }
-    return this._boxTpl.clone();
+  _goodBox(k = 0) {
+    if (!this._boxTex) { const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'); const cols = ['#ff2d6f', '#ff9a1a', '#ffe14a', '#3ee06a', '#19c8ff', '#8b5cf6'];
+      cols.forEach((col, i) => { g.fillStyle = col; g.beginPath(); g.moveTo(128, 128); g.arc(128, 128, 200, i / 6 * Math.PI * 2, (i + 1) / 6 * Math.PI * 2); g.fill(); });
+      const rg = g.createRadialGradient(128, 128, 10, 128, 128, 150); rg.addColorStop(0, 'rgba(255,255,255,.2)'); rg.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = rg; g.fillRect(0, 0, 256, 256);
+      g.strokeStyle = '#fff'; g.lineWidth = 14; g.strokeRect(7, 7, 242, 242); g.font = '900 200px "Barlow Condensed", Arial Narrow, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 16; g.strokeStyle = '#2a0a4a'; g.strokeText('?', 128, 142); g.fillStyle = '#fff'; g.fillText('?', 128, 142);
+      this._boxTex = new THREE.CanvasTexture(c); this._boxTex.colorSpace = THREE.SRGBColorSpace; this._boxTex.anisotropy = 8;
+      this._boxCore = new THREE.MeshBasicMaterial({ map: this._boxTex, toneMapped: false, color: new THREE.Color(1.1, 1.1, 1.1) });
+      this._boxShell = new THREE.MeshPhysicalMaterial({ color: 0xffffff, transparent: true, opacity: 0.08, roughness: 0.02, clearcoat: 1, iridescence: 1, iridescenceIOR: 1.8, depthWrite: false, envMapIntensity: 2.5 });
+      this._boxG = { core: new THREE.BoxGeometry(1.25, 1.25, 1.25), shell: new THREE.BoxGeometry(1.95, 1.95, 1.95), edge: new THREE.CylinderGeometry(0.1, 0.1, 1.95, 6), gem: new THREE.OctahedronGeometry(0.16), halo: new THREE.TorusGeometry(1.5, 0.07, 8, 40) }; }
+    const G = this._boxG; const grp = new THREE.Group(); const spin = new THREE.Group(); grp.add(spin);
+    spin.add(new THREE.Mesh(G.core, this._boxCore), new THREE.Mesh(G.shell, this._boxShell));
+    const col = new THREE.Color().setHSL((k * 0.17) % 1, 1, 0.5).multiplyScalar(1.5); const em = new THREE.MeshBasicMaterial({ color: col, toneMapped: false });
+    const h = 0.975; for (const ax of [0, 1, 2]) for (const a of [-h, h]) for (const b of [-h, h]) { const e = new THREE.Mesh(G.edge, em); if (ax === 0) { e.rotation.z = Math.PI / 2; e.position.set(0, a, b); } else if (ax === 1) e.position.set(a, 0, b); else { e.rotation.x = Math.PI / 2; e.position.set(a, b, 0); } spin.add(e); }
+    const halo = new THREE.Mesh(G.halo, new THREE.MeshBasicMaterial({ color: col.clone().multiplyScalar(0.8), toneMapped: false, transparent: true, opacity: 0.75, depthWrite: false })); halo.rotation.x = Math.PI / 2; halo.position.y = -1.25; grp.add(halo);
+    const gems = new THREE.Group(); for (let i = 0; i < 4; i++) { const gm = new THREE.Mesh(G.gem, new THREE.MeshBasicMaterial({ color: new THREE.Color().setHSL(((k + i) * 0.17 + 0.3) % 1, 1, 0.5).multiplyScalar(1.8), toneMapped: false })); const a = i / 4 * Math.PI * 2; gm.position.set(Math.cos(a) * 1.55, 0.2, Math.sin(a) * 1.55); gems.add(gm); } grp.add(gems);
+    grp.userData = { spin, em, halo, gems, hue: k * 0.17 }; return grp;
   }
   _placeCoins() {
     const coinTpl = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'); const gr = g.createRadialGradient(55, 50, 5, 64, 64, 64); gr.addColorStop(0, '#fff3b0'); gr.addColorStop(0.6, '#ffc93c'); gr.addColorStop(1, '#d48a00'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128); g.fillStyle = '#8a4f00'; g.beginPath(); g.moveTo(72, 18); g.lineTo(38, 72); g.lineTo(60, 72); g.lineTo(52, 112); g.lineTo(90, 54); g.lineTo(68, 54); g.closePath(); g.fill(); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
@@ -267,7 +277,7 @@ export class Race {
     if (racing) this._skids(dt);
     if (this.trackDef.meteors && this.state !== 'intro') this._meteors(dt);
     if (this.space) this._spaceFx(dt, racing);
-    if (this.fxL.length) this._fx(dt); if (this.mons !== false && !this.tt && this.state !== 'intro') this._monsters(dt, racing);
+    if (this.fxL.length) this._fx(dt); if (this.mons !== false && !this.tt && this.state !== 'intro') { this._monsters(dt, racing); if (this.boss) this._boss(dt, racing); }
     if (racing) { this._collideKarts(); this._pickups(dt); this._updateHazards(dt); this._updateProjectiles(dt); this._updateObstacles(dt); }
     this._ranking();
     this._fx(dt); this._syncMeshes(dt); this._camera(dt); const vh = (window.innerHeight || 800) * this.renderer.getPixelRatio(); this.smoke.update(dt, vh); this.glowS.update(dt, vh); this.starsP.update(dt, vh);
@@ -275,7 +285,7 @@ export class Race {
     const p = this.player; audio.updateEngine(clamp(Math.abs(p.speed) / 50, 0, 1), p.boost > 0, p.drift !== 0, p.offroad);
     this.world.aimSun(p.pos); this.world.update?.(dt); this._ambient(dt);
     // animación de cajas y monedas
-    const rot = this.time * 1.4; for (const b of this.boxes) { if (!b.active) { b.t -= dt; if (b.t <= 0) { b.active = true; b.g.visible = true; } } b.g.rotation.set(rot * 0.6, rot, 0.3); b.g.position.y = 1.6 + Math.sin(this.time * 2 + b.pos.x) * 0.2; }
+    const rot = this.time * 1.4; for (const b of this.boxes) { if (!b.active) { b.t -= dt; if (b.t <= 0) { b.active = true; b.g.visible = true; } } const ud = b.g.userData; if (ud.spin) { ud.spin.rotation.set(rot * 0.6, rot, 0.3); ud.gems.rotation.y = -rot * 1.6; const hh = (ud.hue + this.time * 0.25) % 1; ud.em.color.setHSL(hh, 1, 0.5).multiplyScalar(1.5); ud.halo.material.color.setHSL(hh, 1, 0.5).multiplyScalar(1.2); const pu = 1 + Math.sin(this.time * 5 + b.pos.z) * 0.06; ud.spin.scale.setScalar(pu); ud.halo.scale.setScalar(1 + ((this.time * 0.8 + b.pos.x * 0.1) % 1) * 0.35); ud.halo.material.opacity = 0.8 - ((this.time * 0.8 + b.pos.x * 0.1) % 1) * 0.6; } else b.g.rotation.set(rot * 0.6, rot, 0.3); b.g.position.y = 1.8 + Math.sin(this.time * 2 + b.pos.x) * 0.25; }
     for (const c of this.coins) { if (!c.active) { c.t -= dt; if (c.t <= 0) c.active = true; } this._coinQ.setFromEuler(this._coinE.set(0, this.time * 3 + c.i * 0.4, 0)); this._coinM.compose(c.pos, this._coinQ, c.active ? this._coinS : this._coinZ); this.coinMesh.setMatrixAt(c.i, this._coinM); }
     this.coinMesh.instanceMatrix.needsUpdate = true; if (!this._coinBS) { this.coinMesh.computeBoundingSphere(); this._coinBS = true; }
   }
@@ -389,7 +399,7 @@ export class Race {
   _pickups(dt) {
     for (const k of this.karts) {
       for (const b of this.boxes) if (b.active && Math.abs(b.pos.x - k.pos.x) < 2.2 && Math.abs(b.pos.z - k.pos.z) < 2.2) { b.active = false; b.t = 2.5; b.g.visible = false; this._burst(b.g.position, 'box');
-        if (!k.item && k.roulette <= 0) { k.item = rollItem(k.place, this.karts.length); k.count = k.item === 'triple' || k.item === 'misil3' ? 3 : 1; k.roulette = k.isPlayer ? 1.3 : 0.1; k.ai.itemT = 0.8 + rnd() * 2.5; if (k.isPlayer) { this.st.boxes++; audio.sfx('box'); this.events.push({ type: 'roulette' }); } } }
+        if (!k.item && k.roulette <= 0) { k.item = (k.isPlayer && this.boss && !this.boss.dead && rnd() < 0.55) ? ['estambre', 'misil3', 'hueso', 'enjambre', 'misil3'][(rnd() * 5) | 0] : rollItem(k.place, this.karts.length); k.count = k.item === 'triple' || k.item === 'misil3' ? 3 : 1; k.roulette = k.isPlayer ? 1.3 : 0.1; k.ai.itemT = 0.8 + rnd() * 2.5; if (k.isPlayer) { this.st.boxes++; audio.sfx('box'); this.events.push({ type: 'roulette' }); } } }
       const mr = k.magnet > 0 ? 12 : 1.8;
       for (const c of this.coins) if (c.active) { const dx = c.pos.x - k.pos.x, dz = c.pos.z - k.pos.z; if (dx * dx + dz * dz < mr * mr) { c.active = false; c.t = 9; if (k.coins < 10) k.coins++; if (k.isPlayer) { audio.sfx('coin'); this.coinsGot = (this.coinsGot || 0) + 1; } this._burst(c.pos, 'coin'); } }
     }
@@ -402,7 +412,7 @@ export class Race {
     else if (it === 'burbuja') { k.shield = 8; audio.sfx('shield'); done(); }
     else if (it === 'iman') { k.magnet = 5; if (k.isPlayer) audio.sfx('magnet'); const ahead = this.karts.find(o => o.place === k.place - 1); if (ahead && ahead.pos.distanceTo(k.pos) < 45) { ahead.slow = 2; k.boost = Math.max(k.boost, 1.1); } done(); }
     else if (it === 'ladrido') { audio.sfx('sonic'); const ring = new THREE.Mesh(new THREE.TorusGeometry(1, 0.25, 8, 48), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, 1, 3.4), toneMapped: false, transparent: true })); ring.rotation.x = Math.PI / 2; ring.position.copy(k.pos).setY(1.2); this.scene.add(ring); this.waves.push({ m: ring, t: 0 }); for (const o of this.karts) if (o !== k && o.pos.distanceTo(k.pos) < 26) this._hit(o, 'spin'); done(); }
-    else if (it === 'rayo') { audio.sfx('thunder'); for (const o of this.karts) if (o !== k) { if (o.shield > 0) { o.shield = 0; continue; } if (o.ghost > 0 || o.bullet > 0) continue; o.shrink = 3.5; o.spin = Math.max(o.spin, 0.5); o.speed *= 0.5; o.drift = 0; if (o.isPlayer) this.events.push({ type: 'flash' }); } if (!k.isPlayer) this.events.push({ type: 'flash' }); this.events.push({ type: 'feed', text: `⚡ ${CHARS[k.id].name} usó el Rayo` }); if (this.mons) for (const mo of this.mons) this._stunMon(mo, k); done(); }
+    else if (it === 'rayo') { audio.sfx('thunder'); for (const o of this.karts) if (o !== k) { if (o.shield > 0) { o.shield = 0; continue; } if (o.ghost > 0 || o.bullet > 0) continue; o.shrink = 3.5; o.spin = Math.max(o.spin, 0.5); o.speed *= 0.5; o.drift = 0; if (o.isPlayer) this.events.push({ type: 'flash' }); } if (!k.isPlayer) this.events.push({ type: 'flash' }); this.events.push({ type: 'feed', text: `⚡ ${CHARS[k.id].name} usó el Rayo` }); if (this.mons) for (const mo of this.mons) this._stunMon(mo, k); if (this.boss && !this.boss.dead) this._bossDamage(2, k); done(); }
     else if (it === 'bala') { k.bullet = 4.5; if (k.isPlayer) audio.sfx('boost'); done(); }
     else if (it === 'fantasma') { k.ghost = 5; audio.sfx('ghost'); const victim = this.karts.filter(o => o !== k && o.item && o.roulette <= 0).sort((a, b) => a.place - b.place)[0]; if (victim) { k.item = victim.item; k.count = victim.count; victim.item = null; victim.count = 0; if (k.isPlayer) this.events.push({ type: 'feed', text: `Le robaste el premio a ${CHARS[victim.id].name}` }); if (victim.isPlayer) this.events.push({ type: 'feed', text: `${CHARS[k.id].name} te robó el premio` }); return; } done(); }
     else if (it === 'hielo') { const tg = this.karts.filter(o => o !== k && !o.finished && o.place < k.place).sort((a, b) => b.place - a.place)[0] || this.karts.filter(o => o !== k && !o.finished && o.place > k.place).sort((a, b) => a.place - b.place)[0]; audio.sfx('thunder'); if (tg) { this._beam(k.pos, tg.pos, new THREE.Color(1.2, 3.2, 5)); const ok = this._hit(tg, 'freeze'); if (ok && k.isPlayer) this.events.push({ type: 'feed', text: `❄️ ¡Congelaste a ${CHARS[tg.id].name}!` }); } done(); }
@@ -444,12 +454,45 @@ export class Race {
       const idx = Math.round(u * N) % N; const mo = { type, m, idx, home: idx, lat, side, t: rnd() * 3, cd: 2 + rnd() * 2, stun: 0, pos: new V3(), ring: null, hp: 1 };
       if (type === 'golem') { mo.ring = MON.warnRing(); mo.ring.visible = false; this.scene.add(mo.ring); }
       this._placeMon(mo); this.scene.add(m); this.mons.push(mo); }
-    this.monFly = [];
+    this.monFly = []; this._initBoss(lv);
   }
+  _initBoss(lv) {
+    if (this.net || this.tt) return; const cupT = TRACKS.filter(t => t.cup === this.trackDef.cup); if (!cupT.length || cupT[cupT.length - 1].id !== this.trackDef.id) return;
+    const n = +(/^c(\d+)$/.exec(this.trackDef.cup) || [0, 0])[1]; const type = n % 2 ? 'dragon' : 'golem';
+    const m = type === 'dragon' ? MON.dragon(0x6a1fb8) : MON.golem(0x4a4048); m.scale.setScalar(type === 'dragon' ? 2.8 : 2.3);
+    if (type === 'golem') { const crown = new THREE.Group(); const gold = new THREE.MeshStandardMaterial({ color: 0xffc94a, metalness: 1, roughness: 0.2 }); const band = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.95, 0.35, 20, 1, true), gold); band.material.side = THREE.DoubleSide; crown.add(band); for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2; const sp = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.5, 8), gold); sp.position.set(Math.cos(a) * 0.88, 0.4, Math.sin(a) * 0.88); crown.add(sp); } crown.position.set(0, 6.55, 0.2); m.add(crown); }
+    else { const head = m.userData.head; const gold = new THREE.MeshStandardMaterial({ color: 0xffc94a, metalness: 1, roughness: 0.2 }); for (let k = 0; k < 5; k++) { const sp = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.45, 8), gold); sp.position.set(-0.4 + k * 0.2, 0.75, -0.1); head.add(sp); } }
+    const hp = 6 + lv * 2; this.boss = { type, m, hp, max: hp, pos: this.player.pos.clone().setY(type === 'dragon' ? 13 : 0), t: 0, cd: 3, cd2: 7, stun: 0, idx: this.player.idx, name: type === 'dragon' ? 'Dragón Rey' : 'Gólem Rey', dead: false, prevPh: 0 }; this.scene.add(m);
+  }
+  _bossDamage(n, by) { const b = this.boss; if (!b || b.dead || !by || !by.isPlayer) return; b.hp -= n; b.stun = 0.7; this._burst(b.m.position.clone().setY(b.type === 'dragon' ? b.pos.y : 6), 'boom'); this.shake = Math.max(this.shake, 0.3); audio.sfx('hit');
+    if (b.hp <= 0) { b.dead = true; b.fall = 0; this.bonus += 150; this.bossDown = b.type; this.events.push({ type: 'msg', text: `¡VENCISTE AL ${b.name.toUpperCase()}!` }); this.events.push({ type: 'feed', text: '👑 +150 monedas' }); audio.sfx('unlock'); } else this.events.push({ type: 'feed', text: `💥 ${b.name}: ${b.hp}/${b.max}` }); }
+  _boss(dt, racing) {
+    const b = this.boss; if (!b) return; const P = this.player, td = this.td; b.t += dt;
+    if (b.dead) { b.fall += dt; b.m.rotation.z = Math.min(1.4, b.fall * 1.2); b.m.position.y -= dt * (b.type === 'dragon' ? 10 : 3); if (rnd() < 0.6) this.smoke.emit(b.m.position.clone().setY(3), new V3((rnd() - 0.5) * 6, 4, (rnd() - 0.5) * 6), 1, new THREE.Color(0.4, 0.4, 0.45), 2.2); if (b.fall > 3) { this.scene.remove(b.m); this.boss = null; } return; }
+    if (racing && !this._bossMsg && this.time - this.raceStart > 3) { this._bossMsg = true; this.events.push({ type: 'msg', text: `¡JEFE: ${b.name.toUpperCase()}!` }); }
+    // se mantiene delante del jugador
+    const ahead = Math.round((48 + Math.sin(b.t * 0.4) * 10) * td.perUnit); const ti = td.at(P.idx + ahead); const tgt = td.p[ti].clone().addScaledVector(td.n[ti], Math.sin(b.t * 0.6) * (b.type === 'dragon' ? 7 : 4)); tgt.y = b.type === 'dragon' ? 13 + Math.sin(b.t * 2) * 1.2 : 0;
+    b.pos.lerp(tgt, Math.min(1, dt * (racing ? 2.2 : 6))); b.idx = ti; b.m.position.copy(b.pos); b.m.rotation.y = Math.atan2(P.pos.x - b.pos.x, P.pos.z - b.pos.z);
+    const ud = b.m.userData; if (b.type === 'dragon') ud.wings.forEach((w, i) => w.rotation.z = (i ? 1 : -1) * Math.sin(b.t * 5) * 0.7); else { const step = Math.sin(b.t * 6); b.m.position.y = Math.abs(step) * 0.6; ud.arms.forEach((a, i) => a.rotation.x = (i ? 1 : -1) * step * 0.5 - (b.cd2 < 1 ? (1 - b.cd2) * 2.4 : 0)); }
+    if (b.stun > 0) { b.stun -= dt; b.m.rotation.z = Math.sin(b.t * 30) * 0.08; } else b.m.rotation.z = 0;
+    // daño por armas del jugador
+    for (const p of this.projectiles) if (!p.dead && p.owner && p.owner.isPlayer) { const dx = p.pos.x - b.pos.x, dz = p.pos.z - b.pos.z; if (dx * dx + dz * dz < 60) { p.dead = true; this.scene.remove(p.m); this._bossDamage(1, p.owner); if (!this.boss) return; } }
+    if (!racing || b.stun > 0) return; const lv = this.monLv;
+    b.cd -= dt; b.cd2 -= dt;
+    if (b.cd <= 0) { b.cd = Math.max(1.8, 3.4 - lv * 0.25); const shots = b.type === 'dragon' ? 3 : 1; audio.sfx('throw');
+      for (let j = 0; j < shots; j++) { const v = j === 0 ? P : this.karts[(rnd() * this.karts.length) | 0]; const ai = td.at(v.idx + Math.round((Math.max(18, Math.abs(v.speed)) * 1.2 + j * 6) * td.perUnit)); const to = td.p[ai].clone().addScaledVector(td.n[ai], (rnd() - 0.5) * HALF * 1.2); to.y = 0.08; this._lob(b.m.position.clone().setY(b.type === 'dragon' ? b.pos.y : 9), to, b.type === 'dragon' ? 'fire' : 'rock', 1.3 + j * 0.15); } }
+    if (b.cd2 <= 0) { b.cd2 = Math.max(4.5, 8 - lv * 0.5);
+      if (b.type === 'dragon') { const ai = td.at(P.idx + Math.round(Math.max(20, P.speed) * 1.4 * td.perUnit)); const gapLat = (rnd() - 0.5) * HALF * 1.2; for (let j = -3; j <= 3; j++) { const lat = j * HALF / 3.3; if (Math.abs(lat - gapLat) < 3) continue; const to = td.p[ai].clone().addScaledVector(td.n[ai], lat); to.y = 0.08; this._lob(b.pos.clone(), to, 'fire', 1.5); } this.events.push({ type: 'feed', text: '🔥 ¡Lluvia de fuego! Busca el hueco' }); }
+      else { this.shake = Math.max(this.shake, 0.6); audio.sfx('boom'); const ring = new THREE.Mesh(new THREE.TorusGeometry(1, 0.4, 8, 48), new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 1.6, 0.6), toneMapped: false, transparent: true })); ring.rotation.x = Math.PI / 2; ring.position.copy(b.pos).setY(0.4); this.scene.add(ring); const R = 16; this.fxL.push({ t: 0, T: 0.6, up: (f) => { const sc = 1 + f * R; ring.scale.set(sc, sc, 1); ring.material.opacity = 1 - f; if (f >= 1) { this.scene.remove(ring); ring.geometry.dispose(); ring.material.dispose(); } } }); for (const k of this.karts) { if (k.remote || k.y > 1.5) continue; if (k.pos.distanceTo(b.pos) < R) this._hit(k, 'lift'); } } }
+    // chocar con el gólem
+    if (b.type === 'golem') for (const k of this.karts) { if (k.remote || (k._monT || 0) > this.time) continue; if (k.pos.distanceTo(b.pos) < 5) { k._monT = this.time + 1.2; this._hit(k, 'spin'); tmpV.copy(k.pos).sub(b.pos).setY(0).normalize(); k.pos.addScaledVector(tmpV, 2); } }
+  }
+  _lob(from, to, kind, T) { const fb = kind === 'fire' ? MON.fireball() : new THREE.Mesh(this.metG || (this.metG = new THREE.DodecahedronGeometry(1.6, 1)), new THREE.MeshStandardMaterial({ color: 0x5a5058, roughness: 0.9, flatShading: true })); fb.position.copy(from); this.scene.add(fb); const ring = MON.warnRing(); ring.scale.setScalar(4.6); ring.position.copy(to); this.scene.add(ring);
+    this.fxL.push({ t: 0, T, up: (f) => { fb.position.lerpVectors(from, to, f); fb.position.y = from.y * (1 - f) + Math.sin(f * Math.PI) * 8; fb.rotation.x += 0.15; ring.material.opacity = 0.4 + 0.5 * Math.abs(Math.sin(f * 20)); if (kind === 'fire' && rnd() < 0.7) this.glowS.emit(fb.position.clone(), new V3((rnd() - 0.5) * 2, 3, (rnd() - 0.5) * 2), 0.35, new THREE.Color(6, 1.8, 0.3), 1.4); if (f >= 1) { this.scene.remove(fb); this.scene.remove(ring); ring.material.dispose(); this._explode(to.clone().setY(1), 4.8, null); } } }); }
   _placeMon(mo, y = 0) { const i = this.td.at(mo.idx); mo.pos.copy(this.td.p[i]).addScaledVector(this.td.n[i], mo.lat); mo.pos.y = y; mo.m.position.copy(mo.pos); }
   _faceMon(mo, tx, tz) { mo.m.rotation.y = Math.atan2(tx - mo.pos.x, tz - mo.pos.z); }
   _stunMon(mo, by) { if (mo.stun > 0) return; mo.stun = 5; if (mo.ring) mo.ring.visible = false; this._burst(mo.pos.clone().setY(3), 'boom'); if (by && by.isPlayer) { this.bonus += 15; this.st.monsters++; const nm = { golem: 'Gólem', goblin: 'Duende', slime: 'Babosa', ball: 'Bola de Pinchos', dragon: 'Dragón' }[mo.type]; this.events.push({ type: 'feed', text: `👹 ¡Derrotaste al ${nm}! +15` }); } }
-  _monsterHit(pos, r, by) { if (!this.mons) return; for (const mo of this.mons) if (mo.type !== 'dragon' && mo.pos.distanceTo(pos) < r + 2.5) this._stunMon(mo, by); }
+  _monsterHit(pos, r, by) { if (this.boss && !this.boss.dead && by && by.isPlayer) { const b = this.boss; const dx = pos.x - b.pos.x, dz = pos.z - b.pos.z; if (dx * dx + dz * dz < (r + 6) * (r + 6)) this._bossDamage(r > 10 ? 2 : 1, by); } if (!this.mons) return; for (const mo of this.mons) if (mo.type !== 'dragon' && mo.pos.distanceTo(pos) < r + 2.5) this._stunMon(mo, by); }
   _monTouch(mo, r, kind) { for (const k of this.karts) { if (k.remote || k.finished && !k.isPlayer) continue; if ((k._monT || 0) > this.time) continue; const dx = k.pos.x - mo.pos.x, dz = k.pos.z - mo.pos.z; if (dx * dx + dz * dz < r * r && k.y < 2.5) { k._monT = this.time + 1.4; if (this._hit(k, kind)) { if (kind === 'spin' || kind === 'lift') { tmpV.set(dx, 0, dz).normalize(); k.pos.addScaledVector(tmpV, 1.2); } } } } }
   _monsters(dt, racing) {
     if (this.mons === undefined) this._initMonsters(); if (!this.mons) return; const lv = this.monLv, T = this.time, P = this.player;
@@ -615,7 +658,7 @@ export class Race {
   }
   results() {
     this._ranking(); const res = this.order.map((k, i) => ({ id: k.id, place: i + 1, time: k.finished ? k.finishTime : null, isPlayer: k.isPlayer }));
-    return { list: res, player: res.find(r => r.isPlayer), coins: this.player.coins, bonus: this.bonus || 0, stats: { ...this.st, coins: this.coinsGot || 0 } };
+    return { list: res, player: res.find(r => r.isPlayer), coins: this.player.coins, bonus: this.bonus || 0, bossDown: this.bossDown || null, boss: this.boss ? { name: this.boss.name } : null, stats: { ...this.st, coins: this.coinsGot || 0 } };
   }
   hud() { const p = this.player; return { boost: p.boost > 0, speed01: clamp(Math.abs(p.speed) / 52, 0, 1), lap: clamp(p.lap, 1, LAPS), laps: LAPS, place: p.place, n: this.karts.length, coins: p.coins, item: p.roulette > 0 ? 'roulette' : p.item, count: p.count, time: this.state === 'intro' ? 0 : (p.finished ? p.finishTime : this.time - this.raceStart), drift: p.drift ? p.driftStage : -1, charge: p.driftCharge, order: this.order || this.karts, golden: p.golden > 0, shield: p.shield > 0, state: this.state, countdown: this.countdown }; }
   dispose() { audio.stopEngine(); audio.setTempo(1); this.scene.traverse(o => { if (o.isMesh || o.isInstancedMesh || o.isPoints) { o.geometry?.dispose?.(); } }); while (this.scene.children.length) this.scene.remove(this.scene.children[0]); }
