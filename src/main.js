@@ -310,22 +310,22 @@ const lvOpen = (lv) => lv.diff === 0 || !!lvState(ARC_LEVELS[lv.diff - 1].id).do
 const worldOpen = (wi) => wi === 0 || ARC_LEVELS.filter(l => l.world === wi - 1).every(l => lvState(l.id).done);
 const totalGems = () => ARC_LEVELS.reduce((a, l) => a + gemsOf(l.id), 0);
 const akeys = {}; let arcJump = false, arcSpin = false;
-const ARC_KEYS = { ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', Space: 'jump', KeyK: 'jump', ShiftLeft: 'spin', ShiftRight: 'spin', KeyX: 'spin', KeyJ: 'spin', KeyE: 'spin' };
+const ARC_KEYS = { ArrowUp: 'jump', KeyW: 'jump', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', Space: 'spin', KeyK: 'jump', KeyX: 'spin', KeyJ: 'spin' };
 addEventListener('keydown', (e) => { if (app.mode !== 'arcade') return; const k = ARC_KEYS[e.code]; if (k) { e.preventDefault(); if (!e.repeat) { if (k === 'jump') arcJump = true; if (k === 'spin') arcSpin = true; } akeys[k] = true; } if (e.code === 'Escape' || e.code === 'KeyP') arcPause(); });
 addEventListener('keyup', (e) => { const k = ARC_KEYS[e.code]; if (k) akeys[k] = false; });
 const astick = { id: null, x0: 0, y0: 0, x: 0, y: 0 }; const aright = { id: null, x0: 0, y0: 0, t0: 0 }; let apadPrev = {};
 function readArcInput() {
-  const inp = { up: !!akeys.up, down: !!akeys.down, left: !!akeys.left, right: !!akeys.right, jump: !!akeys.jump || aright.id !== null, jumpEdge: arcJump, spinEdge: arcSpin }; arcJump = arcSpin = false;
-  if (astick.id !== null) { const dx = astick.x - astick.x0, dy = astick.y - astick.y0; const l = Math.hypot(dx, dy); if (l > 8) { const s = Math.min(1, l / 60) / l; inp.ax = dx * s; inp.ay = dy * s; } }
+  const inp = { down: !!akeys.down, left: !!akeys.left, right: !!akeys.right, jump: !!akeys.jump || astick.jumpHeld, jumpEdge: arcJump, spinEdge: arcSpin }; arcJump = arcSpin = false;
+  if (astick.id !== null) { const dx = astick.x - astick.x0; if (Math.abs(dx) > 6) inp.ax = Math.max(-1, Math.min(1, dx / 55)); }
   const gp = navigator.getGamepads ? [...navigator.getGamepads()].find(Boolean) : null;
-  if (gp) { const ax = gp.axes[0] || 0, ay = gp.axes[1] || 0; if (Math.hypot(ax, ay) > 0.2) { inp.ax = ax; inp.ay = ay; } const b = (i) => gp.buttons[i]?.pressed; const j = b(0), s = b(2) || b(1); inp.jump ||= j; if (j && !apadPrev.j) inp.jumpEdge = true; if (s && !apadPrev.s) inp.spinEdge = true; apadPrev = { j, s }; if (gp.buttons[12]?.pressed) inp.up = true; if (gp.buttons[13]?.pressed) inp.down = true; if (gp.buttons[14]?.pressed) inp.left = true; if (gp.buttons[15]?.pressed) inp.right = true; }
+  if (gp) { const ax = gp.axes[0] || 0, ay = gp.axes[1] || 0; if (Math.abs(ax) > 0.2) inp.ax = ax; if (ay > 0.5) inp.down = true; const b = (i) => gp.buttons[i]?.pressed; const j = b(0), s = b(2) || b(1); inp.jump ||= j; if (j && !apadPrev.j) inp.jumpEdge = true; if (s && !apadPrev.s) inp.spinEdge = true; apadPrev = { j, s }; if (gp.buttons[12]?.pressed && !apadPrev.u) inp.jumpEdge = true; apadPrev.u = gp.buttons[12]?.pressed; if (gp.buttons[13]?.pressed) inp.down = true; if (gp.buttons[14]?.pressed) inp.left = true; if (gp.buttons[15]?.pressed) inp.right = true; }
   return inp;
 }
 function arcTouch() {
   const z = document.getElementById('arcZone'); if (!z) return;
-  z.addEventListener('pointerdown', (e) => { audio.init(); const left = e.clientX < innerWidth * 0.5; if (left && astick.id === null) { Object.assign(astick, { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY }); } else if (!left && aright.id === null) { Object.assign(aright, { id: e.pointerId, x0: e.clientX, y0: e.clientY, t0: performance.now() }); arcJump = true; } z.setPointerCapture?.(e.pointerId); });
-  z.addEventListener('pointermove', (e) => { if (e.pointerId === astick.id) { astick.x = e.clientX; astick.y = e.clientY; } else if (e.pointerId === aright.id && Math.hypot(e.clientX - aright.x0, e.clientY - aright.y0) > 40 && !aright.sp) { aright.sp = true; arcSpin = true; } });
-  const up = (e) => { if (e.pointerId === astick.id) astick.id = null; if (e.pointerId === aright.id) { aright.id = null; aright.sp = false; } };
+  z.addEventListener('pointerdown', (e) => { audio.init(); if (astick.id !== null) { arcJump = true; return; } Object.assign(astick, { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, t0: performance.now(), jumped: false, moved: false, jumpHeld: false }); z.setPointerCapture?.(e.pointerId); });
+  z.addEventListener('pointermove', (e) => { if (e.pointerId !== astick.id) return; astick.x = e.clientX; astick.y = e.clientY; if (Math.abs(e.clientX - astick.x0) > 14) astick.moved = true; if (!astick.jumped && astick.y0 - e.clientY > 38 && astick.y0 - e.clientY > Math.abs(e.clientX - astick.x0) * 0.8) { astick.jumped = true; astick.jumpHeld = true; arcJump = true; } });
+  const up = (e) => { if (e.pointerId !== astick.id) return; if (!astick.moved && !astick.jumped && performance.now() - astick.t0 < 250) arcSpin = true; astick.id = null; astick.jumpHeld = false; };
   z.addEventListener('pointerup', up); z.addEventListener('pointercancel', up);
 }
 function showArcade() {
@@ -356,14 +356,14 @@ function arcBrief(lv) {
   const par = Math.round(0); d.innerHTML = `<div class="dark" style="width:min(480px,92vw);padding:22px 24px"><div style="font-weight:900;font-size:12px;color:#ffb81c">NIVEL ${lv.world + 1}-${lv.idx + 1}</div><div class="bung" style="font-size:30px">${lv.name}</div>
     <div style="font-weight:800;color:#aab4c8;margin:6px 0 10px">MISIONES (cada una da una gema 💎 y 50 monedas)</div>
     ${ARC_MISSIONS.map(([k, ic, txt]) => `<div style="display:flex;align-items:center;gap:10px;padding:7px 0;border-top:1px solid rgba(255,255,255,.08)"><span style="font-size:22px;width:30px;text-align:center">${ic}</span><span style="flex:1;font-weight:800">${txt}</span><span style="font-weight:900;color:${st[k] ? '#2fbf71' : '#aab4c8'}">${st[k] ? '✓ HECHA' : 'pendiente'}</span></div>`).join('')}
-    <div style="font-weight:700;font-size:13px;color:#c9d2e0;margin-top:10px">${isTouch ? 'Desliza el dedo en la mitad izquierda para moverte. En la mitad derecha: toca para saltar, desliza para girar.' : 'Flechas/WASD: moverte · Espacio: saltar · Shift o X: girar (tornado)'}</div>
+    <div style="font-weight:700;font-size:13px;color:#c9d2e0;margin-top:10px">${isTouch ? 'Corres solo. Desliza a los lados para moverte, desliza hacia arriba para saltar y toca la pantalla para dar la vuelta.' : 'Corres solo. Flechas ← → para moverte · Flecha ↑ para saltar · Barra espaciadora para dar la vuelta (tornado) · Flecha ↓ para frenar'}</div>
     <div style="display:flex;gap:8px;margin-top:14px"><button class="btn" id="bx" style="flex:1">ATRÁS</button><button class="btn primary" id="bp" style="flex:2">¡JUGAR!</button></div></div>`;
   ui.appendChild(d); d.querySelector('#bx').onclick = () => { audio.sfx('back'); d.remove(); }; d.querySelector('#bp').onclick = () => { audio.init(); audio.sfx('select'); d.remove(); startArcade(lv); };
 }
 function startArcade(lv) {
   const l = loading('Preparando el nivel…'); app.mode = 'arcade'; app.view = 'arcplay';
   setTimeout(() => { if (app.arc) app.arc.dispose(); if (app.race) { app.race.dispose(); app.race = null; }
-    app.arc = new Platformer({ renderer, level: lv, charId: S.char }); app.arcLv = lv; l.remove(); audio.playMusic(ARC_WORLDS[lv.world].song); buildArcHud(); }, 40);
+    app.arc = new Platformer({ renderer, level: lv, charId: S.char, quality }); app.arcLv = lv; l.remove(); audio.playMusic(ARC_WORLDS[lv.world].song); buildArcHud(); }, 40);
 }
 let arcHud = null;
 function buildArcHud() {
@@ -657,7 +657,7 @@ function showCupEnd() {
 // ---------- bucle principal ----------
 let last = performance.now(); let fpsN = 0, fpsT = 0, fps = 0;
 window.__app = app; window.__audio = audio; window.__raceInfo = () => { const r = app.race; if (!r) return { view: app.view, fps }; const p = r.player; return { pr: +pixelRatio().toFixed(2), calls: renderer.info.render.calls, tris: renderer.info.render.triangles, fps, state: r.state, t: +r.time.toFixed(1), lap: p.lap, place: p.place, speed: +p.speed.toFixed(1), lat: +(p.lat || 0).toFixed(1), item: p.item, coins: p.coins, hz: r.hazards.length, pj: r.projectiles.length }; };
-function arcBot(a) { const p = a.p; const ahead = a._groundAt(p.pos.x, p.pos.z + 2.2, p.pos.y + 0.05); const higher = a.P.some(pl => pl.top > p.pos.y + 0.3 && pl.z0 > p.pos.z && pl.z0 < p.pos.z + 2.5); const tgt = a.P.find(pl => pl.z1 > p.pos.z + 1); const cx = tgt ? tgt.cx + a._platPos(tgt) : 0; return { up: true, right: p.pos.x > cx + 0.6, left: p.pos.x < cx - 0.6, jump: true, jumpEdge: p.onGround && (!ahead || higher || a.crates.some(c => c.alive && Math.abs(c.pos.x - p.pos.x) < 1.2 && c.pos.z - p.pos.z > 0 && c.pos.z - p.pos.z < 2.2)), spinEdge: a.enemies.some(e => e.alive && e.pos.distanceTo(p.pos) < 2.6) }; }
+function arcBot(a) { const p = a.p; const ahead = a._groundAt(p.pos.x, p.pos.z + 2.2, p.pos.y + 0.05); const higher = a.P.some(pl => pl.top > p.pos.y + 0.3 && pl.z0 > p.pos.z && pl.z0 < p.pos.z + 2.5); const tgt = a.P.find(pl => pl.z1 > p.pos.z + 1); const cx = tgt ? tgt.cx + a._platPos(tgt) : 0; return { right: p.pos.x > cx + 0.6, left: p.pos.x < cx - 0.6, jump: true, jumpEdge: p.onGround && (!ahead || higher || a.crates.some(c => c.alive && c.kind === 'tnt' && Math.abs(c.pos.x - p.pos.x) < 1.4 && c.pos.z - p.pos.z > 0 && c.pos.z - p.pos.z < 2.6)), spinEdge: a.enemies.some(e => e.alive && e.pos.distanceTo(p.pos) < 2.6) }; }
 function frame(now) {
   requestAnimationFrame(frame); renderer.info.autoReset = false; renderer.info.reset(); const last0 = last; const dt = Math.min(0.05, (now - last) / 1000); last = now; fpsN++; fpsT += dt; if (fpsT > 1) { fps = fpsN; fpsN = 0; fpsT = 0; }
   if (app.mode === 'race' && app.race) {

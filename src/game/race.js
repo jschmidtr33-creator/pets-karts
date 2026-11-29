@@ -152,6 +152,18 @@ export class Race {
     let dh = n.h - k.heading; while (dh > Math.PI) dh -= Math.PI * 2; while (dh < -Math.PI) dh += Math.PI * 2; k.heading += dh * a;
     k.speed = n.sp; k.lap = n.lap; k.idx = n.idx; k.progress = n.lap + n.idx / this.td.N; k.boost = n.b ? 0.1 : 0; k.spin = n.s ? Math.max(k.spin, 0.05) : 0; k.visDrift = n.vd || 0; k.air = k.y > 0.3; k.drift = 0;
   }
+  // marcas de llantas en el piso al derrapar
+  _skids(dt) {
+    if (this.space) return;
+    if (!this.skidMesh) { const g = new THREE.PlaneGeometry(0.42, 1.0); g.rotateX(-Math.PI / 2); this.skidMesh = new THREE.InstancedMesh(g, new THREE.MeshBasicMaterial({ color: 0x14141a, transparent: true, opacity: 0.42, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }), 900); this.skidMesh.count = 0; this.skidMesh.frustumCulled = false; this.skidMesh.renderOrder = 1; this.scene.add(this.skidMesh); this.skidI = 0; this._skM = new THREE.Matrix4(); this._skQ = new THREE.Quaternion(); this._skS = new V3(1, 1, 1); }
+    for (const k of this.karts) {
+      if (!(k.drift || (Math.abs(k.speed) > 20 && k.boost > 0 && k.isPlayer)) || k.y > 0.15 || k.remote) { k._skT = 0; continue; } if (k.pos.distanceToSquared(this.player.pos) > 3600) continue;
+      k._skT = (k._skT || 0) - dt; if (k._skT > 0) continue; k._skT = 0.035;
+      const f = fwd(k.heading), rt = new V3(f.z, 0, -f.x); this._skQ.setFromAxisAngle(new V3(0, 1, 0), k.heading + (k.drift ? (k.visDrift || 0) * 0.5 : 0));
+      for (const sd of [-1, 1]) { const p = k.pos.clone().addScaledVector(f, -1.3).addScaledVector(rt, sd * 1.0); p.y = 0.065; this._skM.compose(p, this._skQ, this._skS); this.skidMesh.setMatrixAt(this.skidI, this._skM); this.skidI = (this.skidI + 1) % 900; this.skidMesh.count = Math.max(this.skidMesh.count, this.skidI); }
+      this.skidMesh.instanceMatrix.needsUpdate = true;
+    }
+  }
   _makeGhost(g) {
     const m = bakeKart(makeKart(g.char, { body: g.kart, ...(g.look || {}) })); m.rotation.order = 'YXZ';
     m.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); o.material.transparent = true; o.material.opacity = 0.38; o.material.depthWrite = false; o.castShadow = false; } });
@@ -195,6 +207,7 @@ export class Race {
     const racing = this.state === 'race' || this.state === 'finished';
     for (const k of this.karts) { if (k.remote) { this._netKart(k, dt); continue; } if (racing) { const inp = k.isPlayer && !k.finished ? input : this._ai(k, dt); this._kartPhysics(k, inp, dt); } }
     if (racing && this.tt) { this._record(dt); this._updateGhost(); }
+    if (racing) this._skids(dt);
     if (racing) { this._collideKarts(); this._pickups(dt); this._updateHazards(dt); this._updateProjectiles(dt); this._updateObstacles(dt); }
     this._ranking();
     this._fx(dt); this._syncMeshes(dt); this._camera(dt); const vh = (window.innerHeight || 800) * this.renderer.getPixelRatio(); this.smoke.update(dt, vh); this.glowS.update(dt, vh); this.starsP.update(dt, vh);
