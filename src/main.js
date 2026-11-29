@@ -52,7 +52,7 @@ renderer.setPixelRatio(pixelRatio());
 document.getElementById('stage').appendChild(renderer.domElement);
 let composer, renderPass, bloomPass, aoPass = null;
 function makeComposer() {
-  const rt = new THREE.WebGLRenderTarget(innerWidth, innerHeight, { samples: 4, type: THREE.HalfFloatType });
+  const rt = new THREE.WebGLRenderTarget(innerWidth, innerHeight, { samples: isTouch ? 2 : 4, type: THREE.HalfFloatType });
   composer = new EffectComposer(renderer, rt); renderPass = new RenderPass(new THREE.Scene(), new THREE.PerspectiveCamera());
   bloomPass = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.42, 0.4, 1.6);
   composer.addPass(renderPass); aoPass = null; if (params.has('ao')) { aoPass = new GTAOPass(new THREE.Scene(), new THREE.PerspectiveCamera(), innerWidth, innerHeight); aoPass.updateGtaoMaterial({ radius: 1.6, distanceExponent: 1.5, thickness: 2, scale: 1.2, samples: 12 }); aoPass.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: 12 }); aoPass.blendIntensity = 0.85; composer.addPass(aoPass); } composer.addPass(bloomPass); composer.addPass(new OutputPass()); composer.addPass(gradePass());
@@ -553,6 +553,7 @@ let hapLabel = null;
 function hapTick() { if (!hapLabel) { hapLabel = document.createElement('label'); hapLabel.setAttribute('aria-hidden', 'true'); hapLabel.style.cssText = 'position:fixed;left:-9999px;top:0;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none'; const inp = document.createElement('input'); inp.type = 'checkbox'; inp.setAttribute('switch', ''); inp.tabIndex = -1; hapLabel.appendChild(inp); document.body.appendChild(hapLabel); } try { hapLabel.click(); } catch (_) {} }
 function haptic(p) { if (!isTouch || S.settings.vib === false) return; if (navigator.vibrate) { try { navigator.vibrate(p); } catch (_) {} return; } const pulses = Array.isArray(p) ? p.filter((_, i) => i % 2 === 0) : [p]; let t = 0; pulses.forEach((ms, i) => { setTimeout(hapTick, t); if (ms >= 60) setTimeout(hapTick, t + 45); t += ms + (Array.isArray(p) ? (p[i * 2 + 1] || 0) : 0); }); }
 function xpToast(x) { if (!x) return; setTimeout(() => { toast(`+${x.n} XP`, '#8b5cf6'); if (x.lvUp) setTimeout(() => toast(`¡Subiste a nivel ${x.lvUp} de piloto!`, '#ffb81c'), 700); if (x.tierUp) setTimeout(() => toast(`¡Pase de temporada: nivel ${x.tierUp}! Reclama tu premio`, '#ff3d7f'), 1400); }, 600); }
+const this_time_ok = (r) => r.time - (r.raceStart || 0) > 4; // los primeros segundos compilan sombreadores: no cuentan
 function musicFor(t) { const n = +(/^c(\d+)$/.exec(t.cup || '') || [0, 0])[1]; if (n >= 10) { const ct = D.TRACKS.filter(x => x.cup === t.cup); return ct[ct.length - 1].id === t.id ? 'boss' : 'monsters'; } return t.music; }
 function startRace(track) { renderer.shadowMap.autoUpdate = true;
   const l = trackLoading(track); audio.stopMusic();
@@ -565,6 +566,7 @@ function startRace(track) { renderer.shadowMap.autoUpdate = true;
     const tt = !!app.tt && !app.gp && !app.net; const ghost = tt ? loadGhost(track.id) : null; const net = app.net || null;
     const race = new Race({ renderer, scene, track, playerChar: S.char, playerKart: S.kart, upgrades: D.upgradesFor(S.kart), look: D.kartLook(), trail: D.customSel('trail'), quality, rivals: app.gp ? app.gp.rivals : null, tt, ghost, net, nature });
     if (app.gp && app.gp.cup === 'arcoiris' && S.cupsWon.arcoiris) { race.player.item = 'dorada'; race.player.count = 1; }
+    try { renderer.compile(scene, race.camera); } catch (_) {} // prepara los sombreadores antes de arrancar (evita tirones)
     app.race = race; app.track = track; app.mode = 'race'; app.view = 'race'; l.remove();
     audio.playMusic(musicFor(track)); buildHud(); if (params.has('auto')) window.__raceReady = true; if (net) { online.send({ t: 'loaded' }); center('ESPERANDO A LOS DEMÁS…', 'pink', 60000); }
   }, 60);
@@ -716,7 +718,8 @@ function frame(now) {
       else if (f < 38 && curPR <= minPR() + 0.01 && quality === 'alta' && !S.settings.qualityChosen && !isTouch) { setQuality('baja'); }
       // iPhone en Modo de bajo consumo limita a 30 cuadros fijos: no es lentitud del juego, así que no se baja la calidad
       if (isTouch) { const inBand = f > 27.5 && f < 31.5; r._cap = inBand ? (r._cap || 0) + 1 : 0; if (r._cap >= 2 && !cap30) { cap30 = true; if (prCap < 9 || noBloom) { prCap = 9; noBloom = false; curPR = Math.min(devicePixelRatio || 1, 2); applyPR(); r.lowFx = false; r._slow = Math.min(r._slow || 0, 2); } } }
-      if (isTouch && f < (cap30 ? 25 : 40)) { r._slow = (r._slow || 0) + 1; if (r._slow === 1) r.scene.traverse(o => { if (o.userData.lite) o.visible = false; }); if (r._slow === 2) { renderer.shadowMap.autoUpdate = false; r._shadowSkip = true; } if (r._slow === 3) { r.lowFx = true; if (r.crowd) { r.crowd.body.visible = r.crowd.head.visible = false; r.crowd = null; } if (r.vitrina) r.vitrina.birds.forEach(b => b.m.visible = false); } if (r._slow === 4) { prCap = 1.6; curPR = Math.min(curPR, 1.6); applyPR(); } if (r._slow === 5) { prCap = 1.35; curPR = Math.min(curPR, 1.35); applyPR(); noBloom = true; } }
+      r._lowN = f < (cap30 ? 25 : 40) && this_time_ok(r) ? (r._lowN || 0) + 1 : 0;
+      if (isTouch && r._lowN >= 2) { r._lowN = 0; r._slow = (r._slow || 0) + 1; if (r._slow === 6 && r.world.light) { r.world.light.castShadow = false; } if (r._slow === 1) r.scene.traverse(o => { if (o.userData.lite) o.visible = false; }); if (r._slow === 2) { renderer.shadowMap.autoUpdate = false; r._shadowSkip = true; } if (r._slow === 3) { r.lowFx = true; if (r.crowd) { r.crowd.body.visible = r.crowd.head.visible = false; r.crowd = null; } if (r.vitrina) r.vitrina.birds.forEach(b => b.m.visible = false); } if (r._slow === 4) { prCap = 1.6; curPR = Math.min(curPR, 1.6); applyPR(); } if (r._slow === 5) { prCap = 1.35; curPR = Math.min(curPR, 1.35); applyPR(); noBloom = true; } }
       if (fpsEl) fpsEl.textContent = `${Math.round(f)} fps · ${renderer.getPixelRatio().toFixed(2)}x${r._slow ? ' · ahorro ' + r._slow : ''}${cap30 ? ' · límite 30 (bajo consumo)' : ''}`; } }
     if (r._shadowSkip) { r._sf = (r._sf || 0) + 1; renderer.shadowMap.needsUpdate = r._sf % 2 === 0; }
     const steps = +params.get('sim') || 1; for (let s = 0; s < steps; s++) { const sdt = steps > 1 ? 1 / 30 : dt; const inp = params.has('auto') ? r._ai(r.player, sdt) : readInput(); r.update(sdt, inp); if (s < steps - 1) updateHud(sdt); } if (r.net && online.connected) { r._ns = (r._ns || 0) + dt; if (r._ns > 0.066 && r.state !== 'intro') { r._ns = 0; online.send({ t: 's', d: r.netState() }); } for (const e of r.netOut) online.send({ t: 'ev', e }); r.netOut.length = 0; } r.aspect = lastW / Math.max(1, lastH); updateHud(dt); r.camera.aspect = innerWidth / innerHeight; draw(r.scene, r.camera);

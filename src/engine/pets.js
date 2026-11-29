@@ -97,7 +97,7 @@ function bow(g, mat, pos, s = 1) {
   b.add(sph(0.065, mat)); b.rotation.z = 0.35; g.add(b);
 }
 function glasses(g, y, z, spread, frame = M.gold, R = 0.15, dark = false) {
-  const lens = phys({ color: dark ? 0x111118 : 0xdff6ff, transmission: dark ? 0 : 0.9, transparent: true, opacity: dark ? 0.92 : 0.35, roughness: 0.02, metalness: dark ? 0.6 : 0, clearcoat: 1, depthWrite: false });
+  const lens = phys({ color: dark ? 0x111118 : 0xdff6ff, transparent: true, opacity: dark ? 0.92 : 0.35, roughness: 0.02, metalness: dark ? 0.6 : 0, clearcoat: 1, depthWrite: false });
   for (const sx of [-1, 1]) { g.add(P(torus(R, 0.022, frame), sx * spread, y, z)); g.add(sph(R, lens, [sx * spread, y, z], [1, 1, 0.12])); const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.5, 8), frame); P(arm, sx * (spread + R), y + 0.02, z - 0.25, Math.PI / 2, 0, 0); g.add(arm); }
   const br = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, spread * 2 - R * 2, 8), frame); P(br, 0, y + 0.03, z + 0.01, 0, 0, Math.PI / 2); g.add(br);
 }

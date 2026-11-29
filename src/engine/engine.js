@@ -42,7 +42,7 @@ export function makeRenderer(w, h, opts = {}) {
   r.setPixelRatio(1); r.setSize(w, h);
   r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = opts.exposure ?? 0.95;
   r.outputColorSpace = THREE.SRGBColorSpace;
-  r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap;
+  r.shadowMap.enabled = true; r.shadowMap.type = matchMedia('(pointer: coarse)').matches ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap; // sombra suave es cara en celular
   return r;
 }
 export function composer(renderer, scene, camera, w, h, bloom = [0.55, 0.45, 0.82]) {

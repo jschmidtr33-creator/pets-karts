@@ -21,7 +21,7 @@ export function golem(tint = 0x7a7f8a) {
 }
 // Babosa gigante: cruza la pista y deja todo pegajoso.
 export function slime(col = 0x5fe36a) {
-  const g = new THREE.Group(); const m = phys({ color: col, roughness: 0.08, transmission: 0.35, thickness: 1.5, clearcoat: 1, emissive: col, emissiveIntensity: 0.12 });
+  const g = new THREE.Group(); const m = phys({ color: col, roughness: 0.08, clearcoat: 1, emissive: col, emissiveIntensity: 0.12 });
   const body = S(1.6, m, [0, 1.25, 0], [1.3, 0.85, 1.3], 32); g.add(body);
   const w = phys({ color: 0xffffff, roughness: 0.2 }), b = phys({ color: 0x050508, roughness: 0.05, clearcoat: 1 });
   const stalks = []; for (const s of [-1, 1]) { const st = new THREE.Group(); st.position.set(s * 0.6, 2.2, 0.9); const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.16, 0.9, 10), m); stem.position.y = 0.4; const eye = S(0.32, w, [0, 1.0, 0]); const pu = S(0.16, b, [0, 1.02, 0.22]); st.add(stem, eye, pu); g.add(st); stalks.push(st); }
