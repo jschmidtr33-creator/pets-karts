@@ -154,6 +154,35 @@ export class Race {
   }
   // marcas de llantas en el piso al derrapar
   // lluvia de meteoritos: círculo rojo de aviso en la pista y, al caer, explosión que voltea los karts
+  // mecánicas propias de cada pista espacial
+  _spaceFx(dt, racing) {
+    const deco = this.world.th.deco; const N = this.td.N; const T = this.time;
+    if (!this.sfx) { this.sfx = { items: [] }; const okU = (u) => !this._gapAt(u) && !this._gapAt(u + 0.01) && !this._gapAt(u - 0.01) && !(this.trackDef.ramps || []).some(r => Math.abs(r.u - u) < 0.02);
+      const spots = (n, off = 0) => { const out = []; for (let i = 0; i < n; i++) { let u = (i + 0.5) / n + off; let tries = 0; while (!okU(u) && tries++ < 20) u += 0.007; if (okU(u)) out.push(u % 1); } return out; };
+      if (deco === 'classic') for (const u of spots(10, 0.03)) { const i = this.td.at(Math.round(u * N)); const lat = ((Math.round(u * 97) % 3) - 1) * 5; const p = this.td.p[i].clone().addScaledVector(this.td.n[i], lat); const ring = new THREE.Mesh(new THREE.TorusGeometry(2.6, 0.32, 12, 40), new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 2.4, 0.4), toneMapped: false })); ring.position.copy(p).setY(2.4); ring.rotation.y = this.td.heading(i); this.scene.add(ring); this.sfx.items.push({ kind: 'ring', m: ring, pos: p, idx: i }); }
+      if (deco === 'orbit') for (const u of spots(7, 0.05)) { const i = this.td.at(Math.round(u * N)); const p = this.td.p[i].clone(); const g = new THREE.Group(); g.position.copy(p); g.rotation.y = this.td.heading(i); const postM = new THREE.MeshStandardMaterial({ color: 0x9aa4b4, metalness: 0.9, roughness: 0.3 });
+        for (const s of [-1, 1]) { const post = new THREE.Mesh(new THREE.BoxGeometry(1, 4.5, 1), postM); post.position.set(s * (HALF + 0.8), 2.25, 0); g.add(post); const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.45, 12, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 0.3, 0.2), toneMapped: false })); lamp.position.set(s * (HALF + 0.8), 4.8, 0); g.add(lamp); }
+        const beams = []; for (const y of [0.9, 2.2]) { const b = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, ROAD_W + 1.6, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(4, 0.3, 0.3), toneMapped: false, transparent: true })); b.rotation.z = Math.PI / 2; b.position.y = y; g.add(b); beams.push(b); }
+        this.scene.add(g); this.sfx.items.push({ kind: 'laser', g, beams, idx: i, ph: u * 7 }); }
+      if (deco === 'nebula') for (const u of spots(8, 0.06)) { const i = this.td.at(Math.round(u * N)); const lat = ((Math.round(u * 53) % 3) - 1) * 5.5; const p = this.td.p[i].clone().addScaledVector(this.td.n[i], lat); const b = new THREE.Mesh(new THREE.SphereGeometry(3.4, 32, 20), new THREE.MeshPhysicalMaterial({ color: 0xff9ae6, transparent: true, opacity: 0.35, roughness: 0, transmission: 0.4, emissive: 0xb0408a, emissiveIntensity: 0.6, depthWrite: false })); b.position.copy(p).setY(3); this.scene.add(b); this.sfx.items.push({ kind: 'bubble', m: b, pos: p, idx: i, cd: 0 }); }
+      if (deco === 'void') for (const u of spots(6, 0.08)) { const i = this.td.at(Math.round(u * N)); const side = Math.round(u * 31) % 2 ? 1 : -1; const p = this.td.p[i].clone().addScaledVector(this.td.n[i], side * (HALF + 3)); const sw = new THREE.Mesh(new THREE.RingGeometry(1, 9, 48, 1, 0, Math.PI * 1.7), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, 0.6, 3.2), transparent: true, opacity: 0.55, toneMapped: false, side: THREE.DoubleSide, depthWrite: false })); sw.rotation.x = -Math.PI / 2; sw.position.copy(p).setY(0.12); this.scene.add(sw); const core = new THREE.Mesh(new THREE.SphereGeometry(1.6, 24, 16), new THREE.MeshBasicMaterial({ color: 0x000000 })); core.position.copy(p).setY(1.6); this.scene.add(core); this.sfx.items.push({ kind: 'well', m: sw, pos: p, idx: i, side }); }
+      if (deco === 'belt') { this.sfx.rockT = 2; this.sfx.rockG = new THREE.DodecahedronGeometry(1.8, 1); this.sfx.rockM = new THREE.MeshStandardMaterial({ color: 0x7a6a5a, roughness: 0.9, flatShading: true, emissive: 0x2a1408 }); }
+    }
+    const S = this.sfx;
+    for (const it of S.items) {
+      if (it.kind === 'ring') { it.m.rotation.z += dt * 2; for (const k of this.karts) { if (k.remote) continue; if (k.pos.distanceTo(it.pos) < 3.4 && k.y < 4.5 && (k._ringT || 0) < T) { k._ringT = T + 1; k.boost = Math.max(k.boost, 1.1 * k.stats.turbo); if (k.isPlayer) { audio.sfx('boost'); this.events.push({ type: 'msg', text: '¡ANILLO TURBO!' }); } } } }
+      if (it.kind === 'laser') { const cyc = (T + it.ph) % 4.5; const on = cyc < 1.2, warn = cyc > 3.6; for (const b of it.beams) { b.visible = on || (warn && Math.floor(T * 10) % 2 === 0); b.material.opacity = on ? 0.95 : 0.35; }
+        if (on && racing) for (const k of this.karts) { if (k.remote || k.y > 2.6) continue; const dz = ((k.idx - it.idx + N * 1.5) % N) - N / 2; if (Math.abs(dz) < 1.4 * this.td.perUnit && (k._lzT || 0) < T) { k._lzT = T + 1.5; if (this._hit(k, 'spin') && k.isPlayer) this.events.push({ type: 'msg', text: '¡LÁSER!' }); } } }
+      if (it.kind === 'bubble') { it.m.scale.setScalar(1 + Math.sin(T * 2 + it.idx) * 0.06); for (const k of this.karts) { if (k.remote) continue; if (k.pos.distanceTo(it.pos) < 3.6 && (k._bbT || 0) < T) { k._bbT = T + 1.5; k.vy = 11; k.y = Math.max(k.y, 0.2); k.air = true; k.boost = Math.max(k.boost, 1.0 * k.stats.turbo); if (k.isPlayer) { audio.sfx('glide'); this.events.push({ type: 'msg', text: '¡ANTIGRAVEDAD!' }); } } } }
+      if (it.kind === 'well') { it.m.rotation.z -= dt * 3; if (racing) for (const k of this.karts) { if (k.remote) continue; const d = k.pos.distanceTo(it.pos); if (d < 18) { const lat = this.td.nearest(k.pos, k.idx).lat; if (Math.abs(lat) < HALF - 1.2 || Math.sign(lat) !== it.side) { const pull = (1 - d / 18) * 5.5 * dt; k.pos.addScaledVector(this.td.n[k.idx], it.side * pull); } if (k.isPlayer && (k._wlT || 0) < T) { k._wlT = T + 3; this.events.push({ type: 'msg', text: '¡GRAVEDAD!' }); } } } }
+    }
+    if (deco === 'belt' && racing) { S.rocks ||= []; S.rockT -= dt; if (S.rockT <= 0 && S.rocks.length < 5) { S.rockT = 1.8 + Math.random() * 1.6; const p = this.player; const i = this.td.at(p.idx + Math.round((40 + Math.random() * 40) * this.td.perUnit)); const side = Math.random() < 0.5 ? -1 : 1; const m = new THREE.Mesh(S.rockG, S.rockM); m.castShadow = true; this.scene.add(m);
+        S.rocks.push({ m, i, side, t: 0, T: 3.2 + Math.random() }); }
+      for (let j = S.rocks.length - 1; j >= 0; j--) { const r = S.rocks[j]; r.t += dt; const f = r.t / r.T; const lat = r.side * (HALF + 14) * (1 - 2 * f); const pos = this.td.p[r.i].clone().addScaledVector(this.td.n[r.i], lat); pos.y = 1.8 + Math.abs(Math.sin(f * Math.PI * 3)) * 1.2; r.m.position.copy(pos); r.m.rotation.x += dt * 5; r.m.rotation.z += dt * 3;
+        if (Math.random() < 0.5) this.glowS.emit(pos.clone(), new V3(0, 1, 0), 0.4, new THREE.Color(3, 1.2, 0.3), 1.2);
+        for (const k of this.karts) { if (k.remote) continue; if (k.pos.distanceTo(pos) < 3 && k.y < 2.5 && (k._rkT || 0) < T) { k._rkT = T + 1.2; if (this._hit(k, 'spin') && k.isPlayer) this.events.push({ type: 'msg', text: '¡ASTEROIDE!' }); } }
+        if (f >= 1) { this.scene.remove(r.m); S.rocks.splice(j, 1); } } }
+  }
   _meteors(dt) {
     if (!this.metL) { this.metL = []; this.metT = 2; const g = new THREE.DodecahedronGeometry(1.6, 1); const pa = g.attributes.position; for (let i = 0; i < pa.count; i++) { const k = 0.85 + Math.sin(pa.getX(i) * 4.1 + pa.getY(i) * 3.3) * 0.15; pa.setXYZ(i, pa.getX(i) * k, pa.getY(i) * k, pa.getZ(i) * k); } g.computeVertexNormals(); this.metG = g;
       this.metM = new THREE.MeshStandardMaterial({ color: 0x2a1c18, roughness: 0.8, emissive: new THREE.Color(1.6, 0.45, 0.08), emissiveIntensity: 0.9, flatShading: true });
@@ -228,6 +257,7 @@ export class Race {
     if (racing && this.tt) { this._record(dt); this._updateGhost(); }
     if (racing) this._skids(dt);
     if (this.trackDef.meteors && this.state !== 'intro') this._meteors(dt);
+    if (this.space) this._spaceFx(dt, racing);
     if (racing) { this._collideKarts(); this._pickups(dt); this._updateHazards(dt); this._updateProjectiles(dt); this._updateObstacles(dt); }
     this._ranking();
     this._fx(dt); this._syncMeshes(dt); this._camera(dt); const vh = (window.innerHeight || 800) * this.renderer.getPixelRatio(); this.smoke.update(dt, vh); this.glowS.update(dt, vh); this.starsP.update(dt, vh);
