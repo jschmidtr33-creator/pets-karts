@@ -157,7 +157,7 @@ function bindTouch() {
 
 // ---------- utilidades de UI ----------
 const app = { mode: 'menu', view: 'boot', race: null, gp: null, menuT: 0 };
-function screen(html, cls = '') { ui.innerHTML = `<div class="scr ${cls}">${html}</div>`; ui.querySelectorAll('[data-sfx]').forEach(b => b.addEventListener('pointerenter', () => audio.sfx('click'))); return ui.firstChild; }
+function screen(html, cls = '') { ui.innerHTML = `<div class="scr ${cls}">${html}</div>`; ui.querySelectorAll('[data-sfx]').forEach(b => b.addEventListener('pointerenter', () => audio.sfx('click'))); ui.querySelectorAll('button').forEach(b => b.addEventListener('pointerdown', () => haptic(12))); return ui.firstChild; }
 let clickLock = 0; // evita que el toque de "empezar" active el botón que queda debajo
 function on(sel, fn) { ui.querySelectorAll(sel).forEach(el => el.addEventListener('click', (e) => { if (performance.now() < clickLock) return; audio.init(); fn(el, e); })); }
 let notifyT = 0; function notify(list, col = '#2fbf71') { const now = Date.now(); notifyT = Math.max(notifyT, now); for (const t of list) { setTimeout(() => { audio.sfx('unlock'); toast(t, col); }, notifyT - now + 400); notifyT += 2700; } }
@@ -492,6 +492,7 @@ function showOptions() {
   app.view = 'options';
   screen(`<div class="modal"><div class="dark" style="width:min(560px,92vw);padding:24px 28px"><div class="bung" style="font-size:32px;color:#ffb81c;margin-bottom:10px">OPCIONES</div>
     <div class="stat"><b>Música</b>${musicBtn()}</div>
+    ${isTouch ? `<div class="stat"><b>Vibración</b><button class="btn ${S.settings.vib === false ? '' : 'primary'}" id="vibB" style="padding:8px 16px">${S.settings.vib === false ? 'NO' : 'SÍ'}</button></div>` : ''}
     <label class="stat"><b>Volumen música</b><input class="slider" type="range" min="0" max="1" step="0.05" value="${S.settings.music}" id="mu"></label>
     <label class="stat"><b>Efectos</b><input class="slider" type="range" min="0" max="1" step="0.05" value="${S.settings.sfx}" id="fx"></label>
     <div class="stat"><b>Gráficos</b><button class="btn ${quality === 'alta' ? 'primary' : ''}" data-q="alta" style="padding:8px 14px" data-sfx>ALTA</button><button class="btn ${quality === 'baja' ? 'primary' : ''}" data-q="baja" style="padding:8px 14px" data-sfx>RÁPIDA</button></div>
@@ -504,7 +505,8 @@ function showOptions() {
   on('#ok', () => { audio.sfx('back'); showTitle(); });
   on('#reset', () => { if (confirmReset()) { D.deleteProfile(); location.reload(); } });
 }
-let resetArmed = 0; function confirmReset() { if (Date.now() - resetArmed < 3000) return true; resetArmed = Date.now(); toast('Toca otra vez para borrar todo el progreso', '#d7263d'); return false; }
+let resetArmed = 0; function confirmReset() { if (Date.now() - resetArmed < 3000) return true; resetArmed = Date.now(); toast('Toca otra vez para borrar todo el progreso', '#d7263d'); return false;   on('#vibB', () => { S.settings.vib = S.settings.vib === false; D.persist(); if (S.settings.vib) haptic([60, 40, 60]); showOptions(); });
+}
 
 // ---------- carreras ----------
 function startCup(cupId) {
@@ -514,6 +516,10 @@ function startCup(cupId) {
 const ghostKey = (id) => `racekarts.ghost.${S.name}.${id}`;
 function loadGhost(id) { try { const g = JSON.parse(localStorage.getItem(ghostKey(id)) || 'null'); if (!g) return null; const p = D.PAINTS.find(x => x.id === g.paint), rm = D.RIMS.find(x => x.id === g.rim); g.look = { paint: p && p.body != null ? p : null, rim: rm && (rm.color != null || rm.neon) ? rm : null }; return g; } catch { return null; } }
 function saveGhost(id, race, time) { try { localStorage.setItem(ghostKey(id), JSON.stringify({ char: S.char, kart: S.kart, paint: D.customSel('paint').id, rim: D.customSel('rim').id, dt: 0.1, time, s: race.rec })); } catch { /* sin espacio */ } }
+// Vibración: Android usa navigator.vibrate; iPhone (Safari iOS 18+) no lo tiene, así que se usa el truco del interruptor oculto que produce un toque háptico.
+let hapLabel = null;
+function hapTick() { if (!hapLabel) { hapLabel = document.createElement('label'); hapLabel.setAttribute('aria-hidden', 'true'); hapLabel.style.cssText = 'position:fixed;left:-9999px;top:0;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none'; const inp = document.createElement('input'); inp.type = 'checkbox'; inp.setAttribute('switch', ''); inp.tabIndex = -1; hapLabel.appendChild(inp); document.body.appendChild(hapLabel); } try { hapLabel.click(); } catch (_) {} }
+function haptic(p) { if (!isTouch || S.settings.vib === false) return; if (navigator.vibrate) { try { navigator.vibrate(p); } catch (_) {} return; } const pulses = Array.isArray(p) ? p.filter((_, i) => i % 2 === 0) : [p]; let t = 0; pulses.forEach((ms, i) => { setTimeout(hapTick, t); if (ms >= 60) setTimeout(hapTick, t + 45); t += ms + (Array.isArray(p) ? (p[i * 2 + 1] || 0) : 0); }); }
 function musicFor(t) { const n = +(/^c(\d+)$/.exec(t.cup || '') || [0, 0])[1]; if (n >= 10) { const ct = D.TRACKS.filter(x => x.cup === t.cup); return ct[ct.length - 1].id === t.id ? 'boss' : 'monsters'; } return t.music; }
 function startRace(track) { renderer.shadowMap.autoUpdate = true;
   const l = loading(`Cargando ${track.name}…`); audio.stopMusic();
@@ -592,7 +598,7 @@ function updateHud(dt) {
     else if (e.type === 'msg') center(e.text, 'big', 1400);
     else if (e.type === 'feed') feed(e.text);
     if (e.type === 'finish' && r.net) online.send({ t: 'fin', time: r.player.finishTime });
-    else if (e.type === 'vib') { if (isTouch && navigator.vibrate && S.settings.vib !== false) try { navigator.vibrate(e.p); } catch (_) {} }
+    else if (e.type === 'vib') haptic(e.p);
     else if (e.type === 'say') { let b = hudEls.say; if (!b) { b = hudEls.say = document.createElement('div'); b.style.cssText = 'position:absolute;left:50%;bottom:calc(96px + env(safe-area-inset-bottom));transform:translateX(-50%) scale(.6);opacity:0;transition:transform .18s,opacity .18s;pointer-events:none;background:#fff;color:#2a0a4a;border-radius:18px;padding:6px 14px;font:900 17px Barlow,sans-serif;box-shadow:0 4px 0 rgba(0,0,0,.25);white-space:nowrap'; hudEls.center.parentNode.appendChild(b); } b.textContent = `${D.CHARS[S.char].name}: ${e.text}`; b.style.opacity = 1; b.style.transform = 'translateX(-50%) scale(1)'; clearTimeout(b._t); b._t = setTimeout(() => { b.style.opacity = 0; b.style.transform = 'translateX(-50%) scale(.6)'; }, 1500); }
     else if (e.type === 'ink') { const f = document.createElement('div'); f.style.cssText = 'position:absolute;inset:0;pointer-events:none;transition:opacity 1.2s;opacity:1;background:' + [[22, 30], [68, 24], [40, 62], [80, 70], [15, 78], [55, 45]].map(([x, y], i) => `radial-gradient(circle at ${x}% ${y}%, rgba(28,8,44,.94) 0 ${9 + i % 3 * 4}%, transparent ${12 + i % 3 * 4}%)`).join(','); hudEls.center.parentNode.appendChild(f); center('¡TINTA!', 'pink', 900); setTimeout(() => { f.style.opacity = 0; }, 2600); setTimeout(() => f.remove(), 4000); }
     else if (e.type === 'flash') { const f = document.createElement('div'); f.style.cssText = 'position:absolute;inset:0;background:#fff;opacity:.85;transition:opacity .5s;pointer-events:none'; hudEls.center.parentNode.appendChild(f); requestAnimationFrame(() => { f.style.opacity = 0; }); setTimeout(() => f.remove(), 600); }
