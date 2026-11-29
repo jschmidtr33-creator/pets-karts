@@ -10,6 +10,7 @@ const V3 = THREE.Vector3; const tmpV = new V3(), tmpV2 = new V3();
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const wrapA = (a) => { while (a > Math.PI) a -= Math.PI * 2; while (a < -Math.PI) a += Math.PI * 2; return a; };
 const fwd = (h, out = new V3()) => out.set(Math.sin(h), 0, Math.cos(h));
+const MOBILE = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
 const LAPS = 3, HALF = ROAD_W / 2, OFF = HALF + 1.9, WALL = HALF + 10;
 
 export const ITEM_INFO = {
@@ -82,7 +83,7 @@ export class Race {
     this.look = look; this.trail = trail; this.tt = tt; this.ghostData = ghost; this.rec = []; this.recT = 0; this.lapTimes = [];
     this.renderer = renderer; this.scene = scene; this.trackDef = track; this.time = 0; this.state = 'intro'; this.countdown = 4.2; this.paused = false;
     const curve2 = new THREE.CatmullRomCurve3(track.pts.map(([x, z]) => new V3(x * 1.6, 0, z * 1.6)), true, 'centripetal');
-    this.world = buildWorld(scene, renderer, { nature, theme: track.theme, curve: curve2, ramps: track.ramps || [], gaps: track.gaps || [], treeCount: quality === 'baja' ? 380 : 700, grass: quality === 'baja' ? 5000 : 10000, shadowSize: quality === 'baja' ? 1024 : 2048, banners: [0.18, 0.38, 0.6, 0.8], ads: [0.045, 0.11, 0.2, 0.3, 0.42, 0.52, 0.66, 0.75, 0.88, 0.955] });
+    this.world = buildWorld(scene, renderer, { nature, theme: track.theme, curve: curve2, ramps: track.ramps || [], gaps: track.gaps || [], treeCount: quality === 'baja' ? 380 : (MOBILE ? 520 : 700), grass: quality === 'baja' ? 5000 : (MOBILE ? 7000 : 10000), shadowSize: quality === 'baja' || MOBILE ? 1024 : 2048, banners: [0.18, 0.38, 0.6, 0.8], ads: [0.045, 0.11, 0.2, 0.3, 0.42, 0.52, 0.66, 0.75, 0.88, 0.955] });
     this.curve = curve2; this.td = new TrackData(curve2); this.space = !!this.world.th.space; this.gaps = track.gaps || [];
     this.rampIdx = (this.world.ramps || []).map(rp => ({ ...rp, i0: Math.round(rp.u * this.td.N) % this.td.N, i1: Math.round(rp.uEnd * this.td.N) % this.td.N }));
     this.smoke = new SpriteParticles(scene, 1200); this.glowS = new SpriteParticles(scene, 1400, { additive: true }); this.starsP = new SpriteParticles(scene, 160, { additive: true, star: true });

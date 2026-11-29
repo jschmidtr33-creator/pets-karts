@@ -40,10 +40,11 @@ const lock = (s = 40) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fi
 const trophy = (s = 120) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10v4a5 5 0 0 1-10 0z" fill="#ffb81c" stroke="#0b0f17" stroke-width="1.3"/><path d="M7 5H4a3 3 0 0 0 3 4M17 5h3a3 3 0 0 1-3 4" fill="none" stroke="#ffb81c" stroke-width="1.6"/><path d="M10.5 12h3l.5 4h-4z" fill="#ff8a00"/><rect x="7.5" y="16" width="9" height="3" rx="1" fill="#ffb81c" stroke="#0b0f17" stroke-width="1.2"/><rect x="6" y="19" width="12" height="2.4" rx="1" fill="#8b5cf6" stroke="#0b0f17" stroke-width="1.2"/></svg>`;
 
 // ---------- render principal ----------
-const weakDevice = isTouch || (navigator.hardwareConcurrency || 8) <= 4 || (navigator.deviceMemory || 8) <= 4;
+const weakDevice = (navigator.hardwareConcurrency || 8) <= 2 || (navigator.deviceMemory || 8) <= 2; // solo equipos muy viejos arrancan en baja
 let quality = S.settings.qualityChosen ? S.settings.quality : (weakDevice ? 'baja' : 'alta');
-const maxPR = () => Math.min(devicePixelRatio || 1, quality === 'alta' ? 1.5 : 1);
-let curPR = Math.min(devicePixelRatio || 1, isTouch ? 1 : 1.25);
+const maxPR = () => Math.min(devicePixelRatio || 1, isTouch ? (quality === 'alta' ? 2 : 1.6) : (quality === 'alta' ? 1.5 : 1.25));
+const minPR = () => Math.min(devicePixelRatio || 1, isTouch ? 1.25 : 0.8); // nunca más borroso que esto
+let curPR = Math.min(devicePixelRatio || 1, isTouch ? 1.75 : 1.25);
 const pixelRatio = () => Math.min(curPR, maxPR());
 const renderer = makeRenderer(innerWidth, innerHeight, { exposure: 0.86 });
 renderer.setPixelRatio(pixelRatio());
@@ -683,10 +684,10 @@ function frame(now) {
   requestAnimationFrame(frame); renderer.info.autoReset = false; renderer.info.reset(); const last0 = last; const dt = Math.min(0.05, (now - last) / 1000); last = now; fpsN++; fpsT += dt; if (fpsT > 1) { fps = fpsN; fpsN = 0; fpsT = 0; }
   if (app.mode === 'race' && app.race) {
     const r = app.race; if (r.state === 'race' && !r.paused) { r._pf = (r._pf || 0) + (now - last0) / 1000; r._pn = (r._pn || 0) + 1; if (r._pf > 2) { const f = r._pn / r._pf; r._pf = 0; r._pn = 0;
-      if (f < 45 && curPR > 0.75) { curPR = Math.max(0.75, curPR - 0.15); applyPR(); } else if (f > 57 && curPR < maxPR()) { curPR = Math.min(maxPR(), curPR + 0.1); applyPR(); }
-      else if (f < 38 && curPR <= 1 && quality === 'alta' && !S.settings.qualityChosen) { setQuality('baja'); } } }
+      if (f < 45 && curPR > minPR()) { curPR = Math.max(minPR(), curPR - 0.15); applyPR(); } else if (f > 57 && curPR < maxPR()) { curPR = Math.min(maxPR(), curPR + 0.1); applyPR(); }
+      else if (f < 38 && curPR <= minPR() + 0.01 && quality === 'alta' && !S.settings.qualityChosen) { setQuality('baja'); } } }
     const steps = +params.get('sim') || 1; for (let s = 0; s < steps; s++) { const sdt = steps > 1 ? 1 / 30 : dt; const inp = params.has('auto') ? r._ai(r.player, sdt) : readInput(); r.update(sdt, inp); if (s < steps - 1) updateHud(sdt); } if (r.net && online.connected) { r._ns = (r._ns || 0) + dt; if (r._ns > 0.066 && r.state !== 'intro') { r._ns = 0; online.send({ t: 's', d: r.netState() }); } for (const e of r.netOut) online.send({ t: 'ev', e }); r.netOut.length = 0; } r.aspect = lastW / Math.max(1, lastH); updateHud(dt); r.camera.aspect = innerWidth / innerHeight; draw(r.scene, r.camera);
-  } else if (app.mode === 'arcade' && app.arc) { const a = app.arc; if (a.state === 'play' && !a.paused) { a._pf = (a._pf || 0) + (now - last0) / 1000; a._pn = (a._pn || 0) + 1; if (a._pf > 2) { const f = a._pn / a._pf; a._pf = 0; a._pn = 0; if (f < 45 && curPR > 0.75) { curPR = Math.max(0.75, curPR - 0.15); applyPR(); } else if (f > 57 && curPR < maxPR()) { curPR = Math.min(maxPR(), curPR + 0.1); applyPR(); } } } a.aspect = lastW / Math.max(1, lastH); const steps = +params.get('sim') || 1; for (let s = 0; s < steps; s++) a.update(steps > 1 ? 1 / 30 : dt, params.has('arcbot') ? arcBot(a) : readArcInput()); updateArcHud(); if (aoPass) aoPass.enabled = false; drawArc(a.scene, a.camera);
+  } else if (app.mode === 'arcade' && app.arc) { const a = app.arc; if (a.state === 'play' && !a.paused) { a._pf = (a._pf || 0) + (now - last0) / 1000; a._pn = (a._pn || 0) + 1; if (a._pf > 2) { const f = a._pn / a._pf; a._pf = 0; a._pn = 0; if (f < 45 && curPR > minPR()) { curPR = Math.max(minPR(), curPR - 0.15); applyPR(); } else if (f > 57 && curPR < maxPR()) { curPR = Math.min(maxPR(), curPR + 0.1); applyPR(); } } } a.aspect = lastW / Math.max(1, lastH); const steps = +params.get('sim') || 1; for (let s = 0; s < steps; s++) a.update(steps > 1 ? 1 / 30 : dt, params.has('arcbot') ? arcBot(a) : readArcInput()); updateArcHud(); if (aoPass) aoPass.enabled = false; drawArc(a.scene, a.camera);
   } else if (['select', 'garage'].includes(app.view) && studio) { studio.update(dt); draw(studio.scene, studio.cam); }
   else if (menuScene && (['title', 'boot'].includes(app.view) || (app._mt = (app._mt || 0) + dt) > 0.083)) { app._mt = 0; app.menuT += dt; menuWorld.update?.(dt); const f = menuWorld.focus; const a = Math.sin(app.menuT * 0.12) * 0.35; menuCam.fov = 44; menuCam.position.copy(f.p).addScaledVector(f.n, 4.5 + a * 6); menuCam.position.y = 2.4 + Math.sin(app.menuT * 0.2) * 0.4; const tg = menuWorld.curve.getPointAt(0.976); menuCam.lookAt(tg.x, 2.6, tg.z); draw(menuScene, menuCam); }
 }
