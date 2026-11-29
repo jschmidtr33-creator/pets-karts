@@ -19,6 +19,7 @@ import * as D from './game/data.js';
 import * as PR from './game/progress.js';
 import { cloud, Online } from './net/net.js';
 import { loadModelParts } from './engine/models.js';
+import { Platformer, WORLDS as ARC_WORLDS, LEVELS as ARC_LEVELS, ARC_HEROES, loadArcadeAssets } from './arcade/platformer.js';
 import { THEMES, NATURE_FOR } from './engine/world.js';
 const online = new Online();
 import { audio, SPECIES_VOICE } from './audio/audio.js';
@@ -62,6 +63,7 @@ function makeComposer() {
 makeComposer();
 function setQuality(q) { quality = q; applyPR(); }
 const fpsEl = params.has('fps') ? Object.assign(document.body.appendChild(document.createElement('div')), { style: 'position:fixed;left:50%;top:6px;transform:translateX(-50%);z-index:99;background:rgba(0,0,0,.6);color:#9ff2a0;font:800 13px monospace;padding:3px 8px;border-radius:8px;pointer-events:none' }) : null;
+function drawArc(scene, cam) { syncSize(); cam.aspect = lastW / lastH; cam.updateProjectionMatrix(); bloomPass.enabled = quality === 'alta'; renderPass.scene = scene; renderPass.camera = cam; if (aoPass) aoPass.enabled = false; composer.render(); }
 function draw(scene, cam) { syncSize(); cam.aspect = lastW / lastH; cam.updateProjectionMatrix(); bloomPass.enabled = quality === 'alta'; renderPass.scene = scene; renderPass.camera = cam; if (aoPass) { aoPass.enabled = quality === 'alta'; aoPass.scene = scene; aoPass.camera = cam; } composer.render(); }
 function applyPR() { syncSize(true); }
 let lastW = 0, lastH = 0;
@@ -181,6 +183,7 @@ const ICO = {
   play: '<svg viewBox="0 0 24 24"><path d="M7 4.5v15a1 1 0 0 0 1.5.9l12-7.5a1 1 0 0 0 0-1.8l-12-7.5A1 1 0 0 0 7 4.5z"/></svg>',
   music: '<svg viewBox="0 0 24 24"><path d="M9 4.5 20 2v13.5a3 3 0 1 1-2-2.8V6.6l-7 1.6v9.3a3 3 0 1 1-2-2.8z"/></svg>',
   mute: '<svg viewBox="0 0 24 24"><path d="M3 9h4l5-4.5v15L7 15H3zm12.6.2 1.4-1.4 2 2 2-2 1.4 1.4-2 2 2 2-1.4 1.4-2-2-2 2-1.4-1.4 2-2z"/></svg>',
+  run: '<svg viewBox="0 0 24 24"><path d="M14.5 2.5a2.2 2.2 0 1 1 0 4.4 2.2 2.2 0 0 1 0-4.4zM9.6 8.2l3.9-.9c.9-.2 1.7.2 2.1 1l1.6 3.2 3 1-.6 2-3.9-1.3-1-2-1.3 4 2.6 2.3V23h-2.2v-5.2l-3-2.5-1.2 3.7L4.3 20l-.5-2.1 4.4-.9 2.1-6.4-1.9.5-1.4 2.7-2-1 1.9-3.6z"/></svg>',
   chev: '<svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7-1.6-1.6L12.8 12 7.4 6.6z"/></svg>'
 };
 const musicBtn = () => `<button class="lb-ic" data-music="ic" aria-label="Activar o quitar la música">${musicIc()}</button>`;
@@ -259,6 +262,7 @@ function showTitle() { app.mission = null;
       <button class="lb-card c-onl" id="onl" data-sfx><span class="img" style="background-image:url(${th('nebulosa')})"></span><span class="ico">${ICO.globe}</span><span class="n">Online</span><span class="d">Juega con amigos</span></button>
       <button class="lb-card c-free" id="free" data-sfx><span class="img" style="background-image:url(${th('playa')})"></span><span class="ico">${ICO.trophy}</span><span class="n">Carrera libre</span><span class="d">Elige pista</span></button>
       <button class="lb-card c-tt" id="tt" data-sfx><span class="img" style="background-image:url(${th('neon')})"></span><span class="ico">${ICO.clock}</span><span class="n">Contrarreloj</span><span class="d">Ranking mundial</span></button>
+      <button class="lb-card c-plat" id="plat" data-sfx><span class="img" style="background-image:url(./arcade/thumbs/jungla.jpg)"></span><span class="ico">${ICO.run}</span><span class="n">Aventura a pie</span><span class="d">Corre, salta y gira · ${totalGems()} gemas</span></button>
     </div>
   </div>
   <nav class="lb-nav">
@@ -271,6 +275,7 @@ function showTitle() { app.mission = null;
   const pick = () => { audio.sfx('select'); app.tt = false; showSelect(() => showTitle()); }; on('#sel', pick); on('#sel2', pick);
   PR.checkAchievements(); if (PR.giftReady()) setTimeout(() => { if (app.view === 'title') showGift(); }, 500); on('#opt', () => { audio.sfx('select'); showOptions(); });
   on('#onl', () => { audio.sfx('select'); app.tt = false; showOnline(); });
+  on('#plat', () => { audio.sfx('select'); showPlat(); });
   ui.querySelector('#adv').focus();
 }
 function showGift() {
@@ -408,6 +413,117 @@ function showMissionResults() {
     <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap">${ok && next ? '<button class="btn primary" id="mn" data-sfx>SIGUIENTE MISIÓN</button>' : ''}<button class="btn ${ok && next ? '' : 'primary'}" id="mr" data-sfx>REINTENTAR</button><button class="btn" id="mw" data-sfx>MISIONES</button></div></div></div>`);
   if (next) on('#mn', () => { audio.sfx('select'); startMission(next); });
   on('#mr', () => { audio.sfx('select'); startMission(m); }); on('#mw', () => { audio.sfx('back'); if (app.race) { app.race.dispose(); app.race = null; } app.mode = 'menu'; showArcWorld(m.wi); });
+}
+// ---------- AVENTURA A PIE (plataformas estilo Crash) ----------
+const ARC_MISSIONS = [['done', '🏁', 'Llega a la meta'], ['crates', '📦', 'Rompe todas las cajas'], ['fast', '⏱', 'Gánale al reloj'], ['nodeath', '❤', 'Sin perder vidas']];
+const platSave = () => (S.arcade ||= { lv: {} });
+const lvState = (id) => platSave().lv[id] || {};
+const gemsOf = (id) => ARC_MISSIONS.filter(([k]) => lvState(id)[k]).length;
+const lvOpen = (lv) => lv.diff === 0 || !!lvState(ARC_LEVELS[lv.diff - 1].id).done;
+const worldOpen = (wi) => wi === 0 || ARC_LEVELS.filter(l => l.world === wi - 1).every(l => lvState(l.id).done);
+const totalGems = () => ARC_LEVELS.reduce((a, l) => a + gemsOf(l.id), 0);
+const akeys = {}; let arcJump = false, arcSpin = false;
+const ARC_KEYS = { ArrowUp: 'jump', KeyW: 'jump', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', Space: 'run', KeyK: 'jump', KeyX: 'spin', KeyJ: 'spin', ShiftLeft: 'spin', ShiftRight: 'spin', KeyE: 'spin' };
+addEventListener('keydown', (e) => { if (app.mode !== 'arcade') return; const k = ARC_KEYS[e.code]; if (k) { e.preventDefault(); if (!e.repeat) { if (k === 'jump') arcJump = true; if (k === 'spin') arcSpin = true; } akeys[k] = true; } if (e.code === 'Escape' || e.code === 'KeyP') arcPause(); });
+addEventListener('keyup', (e) => { const k = ARC_KEYS[e.code]; if (k) akeys[k] = false; });
+const astick = { id: null, x0: 0, y0: 0, x: 0, y: 0 }; const aright = { id: null, x0: 0, y0: 0, t0: 0 }; let apadPrev = {};
+function readArcInput() {
+  const inp = { run: !!akeys.run || astick.id !== null, down: !!akeys.down, left: !!akeys.left, right: !!akeys.right, jump: !!akeys.jump || astick.jumpHeld, jumpEdge: arcJump, spinEdge: arcSpin }; arcJump = arcSpin = false;
+  if (astick.id !== null) { const dx = astick.x - astick.x0; if (Math.abs(dx) > 6) inp.ax = Math.max(-1, Math.min(1, dx / 55)); }
+  const gp = navigator.getGamepads ? [...navigator.getGamepads()].find(Boolean) : null;
+  if (gp) { const ax = gp.axes[0] || 0, ay = gp.axes[1] || 0; if (Math.abs(ax) > 0.2) inp.ax = ax; if (ay > 0.5) inp.down = true; if (gp.buttons[7]?.pressed || gp.buttons[3]?.pressed || ay < -0.4) inp.run = true; const b = (i) => gp.buttons[i]?.pressed; const j = b(0), s = b(2) || b(1); inp.jump ||= j; if (j && !apadPrev.j) inp.jumpEdge = true; if (s && !apadPrev.s) inp.spinEdge = true; apadPrev = { j, s }; if (gp.buttons[12]?.pressed && !apadPrev.u) inp.jumpEdge = true; apadPrev.u = gp.buttons[12]?.pressed; if (gp.buttons[13]?.pressed) inp.down = true; if (gp.buttons[14]?.pressed) inp.left = true; if (gp.buttons[15]?.pressed) inp.right = true; }
+  return inp;
+}
+function arcTouch() {
+  const z = document.getElementById('arcZone'); if (!z) return;
+  z.addEventListener('pointerdown', (e) => { audio.init(); if (astick.id !== null) { arcJump = true; return; } Object.assign(astick, { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, t0: performance.now(), jumped: false, moved: false, jumpHeld: false }); z.setPointerCapture?.(e.pointerId); });
+  z.addEventListener('pointermove', (e) => { if (e.pointerId !== astick.id) return; astick.x = e.clientX; astick.y = e.clientY; if (Math.abs(e.clientX - astick.x0) > 14) astick.moved = true; if (!astick.jumped && astick.y0 - e.clientY > 38 && astick.y0 - e.clientY > Math.abs(e.clientX - astick.x0) * 0.8) { astick.jumped = true; astick.jumpHeld = true; arcJump = true; } });
+  const up = (e) => { if (e.pointerId !== astick.id) return; if (!astick.moved && !astick.jumped && performance.now() - astick.t0 < 250) arcSpin = true; astick.id = null; astick.jumpHeld = false; };
+  z.addEventListener('pointerup', up); z.addEventListener('pointercancel', up);
+}
+function showPlat() {
+  app.view = 'arcade'; audio.playMusic('menu');
+  screen(`<div style="position:absolute;inset:0;background:rgba(11,15,23,.7)"></div><div class="layout"><header><span class="bung outline title" style="color:#ff8a00">MODO ARCADE</span><div class="hrow">${musicBtn()}<div class="chip dark">💎<span>${totalGems()}/${ARC_LEVELS.length * 4}</span></div>${chipsHtml()}</div></header>
+  <div class="sub">Corre, salta y gira con tu personaje. Rompe cajas, esquiva enemigos y consigue las 4 gemas de cada nivel.</div>
+  <main><div class="cards" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px">${ARC_WORLDS.map((w, wi) => { const open = worldOpen(wi); const lvs = ARC_LEVELS.filter(l => l.world === wi); const g = lvs.reduce((a, l) => a + gemsOf(l.id), 0);
+    return `<button class="trk ${open ? '' : 'locked'}" data-w="${wi}" style="max-width:none;aspect-ratio:4/3" data-sfx><img src="./arcade/thumbs/${w.id}.jpg" alt=""><div class="cap" style="flex-direction:column;align-items:flex-start;gap:2px"><span style="font-weight:900;font-size:12px;color:#ffb81c">MUNDO ${wi + 1}</span><span class="bung" style="font-size:22px">${w.name}</span><span style="font-weight:800;font-size:13px">💎 ${g}/${lvs.length * 4}</span></div>${open ? '' : `<div class="lockov">${lock(34)}<div style="font-weight:900;font-size:13px;margin-top:6px">Termina el mundo ${wi}</div></div>`}</button>`; }).join('')}</div></main>
+  <footer><button class="btn" id="bk" data-sfx>← VOLVER</button><div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><span style="font-weight:900;font-size:13px;color:#aab4c8">HÉROE:</span>${ARC_HEROES.map(h => `<button class="btn ${(S.arcHero || 'knight') === h.id ? 'primary' : ''}" data-h="${h.id}" style="padding:8px 12px;font-size:13px" data-sfx><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${h.col};margin-right:6px"></span>${h.name}</button>`).join('')}</div></footer></div>`);
+  on('[data-h]', (el) => { S.arcHero = el.dataset.h; D.persist(); audio.sfx('click'); showPlat(); });
+  on('[data-w]', (el) => { const wi = +el.dataset.w; if (!worldOpen(wi)) { audio.sfx('wrong'); toast('Termina todos los niveles del mundo anterior'); return; } audio.sfx('select'); showPlatWorld(wi); });
+  on('#bk', () => { audio.sfx('back'); showTitle(); });
+}
+function showPlatWorld(wi) {
+  app.view = 'arcworld'; const w = ARC_WORLDS[wi]; const lvs = ARC_LEVELS.filter(l => l.world === wi);
+  screen(`<div style="position:absolute;inset:0;background:linear-gradient(180deg,rgba(11,15,23,.35),rgba(11,15,23,.8)),url(./arcade/thumbs/${w.id}.jpg) center/cover"></div><div class="layout"><header><span class="bung outline title" style="color:#ffb81c">MUNDO ${wi + 1} · ${w.name.toUpperCase()}</span><div class="hrow">${musicBtn()}${chipsHtml()}</div></header>
+  <main style="display:flex;align-items:center;justify-content:center"><div style="display:flex;gap:18px;flex-wrap:wrap;justify-content:center;align-items:center">${lvs.map((l, i) => { const open = lvOpen(l); const st = lvState(l.id);
+    return `${i ? '<div style="width:40px;height:6px;border-radius:3px;background:repeating-linear-gradient(90deg,#ffb81c 0 10px,transparent 10px 18px)"></div>' : ''}<button class="dark" data-l="${l.id}" style="width:min(250px,80vw);padding:16px;border-radius:18px;border:3px solid ${st.done ? '#2fbf71' : open ? '#ffb81c' : 'rgba(255,255,255,.15)'};color:#fff;text-align:left;opacity:${open ? 1 : 0.55}" data-sfx>
+      <div style="font-weight:900;font-size:12px;color:#ffb81c">NIVEL ${wi + 1}-${i + 1}</div><div class="bung" style="font-size:24px;line-height:1.1">${l.name}</div>
+      <div style="display:flex;gap:6px;margin-top:10px">${ARC_MISSIONS.map(([k, ic]) => `<span title="${k}" style="width:40px;height:40px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:20px;background:${st[k] ? 'rgba(57,208,255,.25)' : 'rgba(255,255,255,.07)'};filter:${st[k] ? 'none' : 'grayscale(1) opacity(.45)'}">${ic}</span>`).join('')}</div>
+      ${st.best ? `<div style="font-weight:800;font-size:12.5px;color:#9ff2e9;margin-top:8px">Mejor tiempo: ${fmtT(st.best)}</div>` : ''}${open ? '' : `<div style="font-weight:800;font-size:12.5px;margin-top:8px">${lock(14)} Termina el nivel anterior</div>`}</button>`; }).join('')}</div></main>
+  <footer><button class="btn" id="bk" data-sfx>← MUNDOS</button></footer></div>`);
+  on('[data-l]', (el) => { const lv = ARC_LEVELS.find(l => l.id === el.dataset.l); if (!lvOpen(lv)) { audio.sfx('wrong'); toast('Termina el nivel anterior primero'); return; } audio.sfx('select'); arcBrief(lv); });
+  on('#bk', () => { audio.sfx('back'); showPlat(); });
+}
+function arcBrief(lv) {
+  const st = lvState(lv.id); const d = document.createElement('div'); d.className = 'scr modal'; d.style.background = 'rgba(6,8,12,.7)';
+  const par = Math.round(0); d.innerHTML = `<div class="dark" style="width:min(480px,92vw);padding:22px 24px"><div style="font-weight:900;font-size:12px;color:#ffb81c">NIVEL ${lv.world + 1}-${lv.idx + 1}</div><div class="bung" style="font-size:30px">${lv.name}</div>
+    <div style="font-weight:800;color:#aab4c8;margin:6px 0 10px">MISIONES (cada una da una gema 💎 y 50 monedas)</div>
+    ${ARC_MISSIONS.map(([k, ic, txt]) => `<div style="display:flex;align-items:center;gap:10px;padding:7px 0;border-top:1px solid rgba(255,255,255,.08)"><span style="font-size:22px;width:30px;text-align:center">${ic}</span><span style="flex:1;font-weight:800">${txt}</span><span style="font-weight:900;color:${st[k] ? '#2fbf71' : '#aab4c8'}">${st[k] ? '✓ HECHA' : 'pendiente'}</span></div>`).join('')}
+    <div style="font-weight:700;font-size:13px;color:#c9d2e0;margin-top:10px">${isTouch ? 'Mantén el dedo en la pantalla para correr, desliza a los lados para moverte, desliza hacia arriba para saltar y toca rápido para dar la vuelta.' : 'Barra espaciadora: correr · Flecha ↑: saltar · Flechas ← →: moverte · Flecha ↓: retroceder · X o Shift: dar la vuelta (tornado)'}</div>
+    <div style="display:flex;gap:8px;margin-top:14px"><button class="btn" id="bx" style="flex:1">ATRÁS</button><button class="btn primary" id="bp" style="flex:2">¡JUGAR!</button></div></div>`;
+  ui.appendChild(d); d.querySelector('#bx').onclick = () => { audio.sfx('back'); d.remove(); }; d.querySelector('#bp').onclick = () => { audio.init(); audio.sfx('select'); d.remove(); startArcade(lv); };
+}
+function startArcade(lv) {
+  const l = loading('Preparando el nivel…'); app.mode = 'arcade'; app.view = 'arcplay';
+  const hero = ARC_HEROES.find(h => h.id === S.arcHero) ? S.arcHero : 'knight';
+  loadArcadeAssets(ARC_WORLDS[lv.world].id, hero).then(assets => { if (app.arc) app.arc.dispose(); if (app.race) { app.race.dispose(); app.race = null; }
+    app.arc = new Platformer({ renderer, level: lv, charId: S.char, quality, assets }); app.arcLv = lv; l.remove(); audio.playMusic(ARC_WORLDS[lv.world].song); buildArcHud(); })
+    .catch(() => { l.remove(); app.mode = 'menu'; toast('No se pudieron cargar los modelos del nivel. Revisa tu conexión.'); showPlat(); });
+}
+let arcHud = null;
+function buildArcHud() {
+  screen(`<div class="hud" style="position:absolute;inset:0;pointer-events:none">
+    <div style="position:absolute;left:max(12px,env(safe-area-inset-left));top:max(10px,env(safe-area-inset-top));display:flex;flex-direction:column;gap:6px">
+      <div class="chip dark"><span style="font-size:20px">❤</span><span id="aL">×4</span></div>
+      <div class="chip dark">${paw('#ffc93c', 22)}<span id="aC">0</span></div>
+      <div class="chip dark">📦<span id="aB">0/0</span></div></div>
+    <div style="position:absolute;right:max(12px,env(safe-area-inset-right));top:max(10px,env(safe-area-inset-top));display:flex;gap:8px;align-items:flex-start;pointer-events:auto"><div class="chip dark" style="flex-direction:column;align-items:flex-end;gap:0"><span class="bung" id="aT" style="font-size:24px">0:00.00</span><span id="aP" style="font-size:12px;font-weight:800;color:#aab4c8"></span></div><button class="btn" id="aPause" style="padding:8px 12px">II</button></div>
+    <div style="position:absolute;left:50%;transform:translateX(-50%);bottom:max(14px,env(safe-area-inset-bottom));width:min(420px,70vw);height:8px;border-radius:4px;background:rgba(0,0,0,.35)"><i id="aProg" style="display:block;height:100%;width:0;border-radius:4px;background:linear-gradient(90deg,#ffb81c,#ff3b30)"></i></div>
+    <div id="aCenter" style="position:absolute;left:0;right:0;top:32%;text-align:center"></div>
+    ${isTouch ? '<div id="arcZone" style="position:absolute;inset:0;pointer-events:auto;touch-action:none"></div>' : ''}</div>`);
+  arcHud = { L: ui.querySelector('#aL'), C: ui.querySelector('#aC'), B: ui.querySelector('#aB'), T: ui.querySelector('#aT'), P: ui.querySelector('#aP'), prog: ui.querySelector('#aProg'), center: ui.querySelector('#aCenter') };
+  on('#aPause', () => arcPause()); arcTouch(); arcCenter('¡A CORRER!', 1400);
+}
+function arcCenter(text, ms = 1100, col = '#ffb81c') { if (!arcHud) return; arcHud.center.innerHTML = `<div class="bung" style="font-size:clamp(34px,7vw,72px);color:${col};text-shadow:0 4px 0 rgba(0,0,0,.35)">${text}</div>`; clearTimeout(arcHud.ct); arcHud.ct = setTimeout(() => { if (arcHud) arcHud.center.innerHTML = ''; }, ms); }
+function updateArcHud() {
+  const a = app.arc; if (!a || !arcHud) return; const h = a.hud(); arcHud.L.textContent = '×' + h.lives; arcHud.C.textContent = h.coins; arcHud.B.textContent = h.crates + '/' + h.total; arcHud.T.textContent = fmtT(h.time); arcHud.T.style.color = h.time > h.par ? '#ff8a7a' : '#fff'; arcHud.P.textContent = '⏱ Meta en ' + fmtT(h.par); arcHud.prog.style.width = (h.prog * 100).toFixed(1) + '%';
+  for (const e of a.events) { if (e.type === 'msg') arcCenter(e.text, 1000, '#9ff2e9'); else if (e.type === 'die') arcCenter(e.why === 'fall' ? '¡CAÍSTE!' : '¡AY!', 1100, '#ff5a4a'); else if (e.type === 'win') arcCenter('¡NIVEL COMPLETADO!', 2200); else if (e.type === 'results') showArcResults(); else if (e.type === 'over') setTimeout(showArcOver, 600); }
+  a.events.length = 0;
+}
+function arcPause() {
+  const a = app.arc; if (!a || a.state === 'win' || a.state === 'over') return; const ex = document.getElementById('arcPauseM'); if (ex) { ex.remove(); a.paused = false; return; } a.paused = true;
+  const d = document.createElement('div'); d.className = 'scr modal'; d.id = 'arcPauseM'; d.innerHTML = `<div class="dark" style="padding:26px 30px;display:flex;flex-direction:column;gap:12px;min-width:280px;text-align:center"><div class="bung" style="font-size:30px;color:#ffb81c">PAUSA</div><button class="btn primary" id="pc">CONTINUAR</button><button class="btn" id="pr">REINICIAR NIVEL</button><button class="btn" id="pq">SALIR AL MUNDO</button></div>`; ui.appendChild(d);
+  d.querySelector('#pc').onclick = () => { d.remove(); a.paused = false; }; d.querySelector('#pr').onclick = () => { d.remove(); startArcade(app.arcLv); }; d.querySelector('#pq').onclick = () => { d.remove(); exitArcade(); };
+}
+function exitArcade(toWorld = true) { const lv = app.arcLv; if (app.arc) { app.arc.dispose(); app.arc = null; } arcHud = null; app.mode = 'menu'; if (toWorld && lv) showPlatWorld(lv.world); else showPlat(); }
+function showArcResults() {
+  app.view = 'arcres'; const a = app.arc; const lv = app.arcLv; const r = a.result(); arcHud = null; const st = (platSave().lv[lv.id] ||= {}); const got = { done: r.done, crates: r.done && r.allCrates, fast: r.fast, nodeath: r.noDeath }; const fresh = [];
+  for (const [k] of ARC_MISSIONS) if (got[k] && !st[k]) { st[k] = true; fresh.push(k); }
+  if (r.done && (!st.best || r.time < st.best)) st.best = r.time; const pay = r.coins + fresh.length * 50; S.paws += pay; D.persist(); audio.playMusic('menu');
+  const next = ARC_LEVELS[lv.diff + 1];
+  screen(`<div style="position:absolute;inset:0;background:rgba(11,15,23,.72)"></div><div class="layout" style="align-items:center"><header style="flex-direction:column;justify-content:center"><div class="bung big" style="font-size:clamp(38px,6vw,80px);line-height:1">¡NIVEL COMPLETADO!</div><div class="bung" style="font-size:28px">${lv.name} · ${fmtT(r.time)}</div></header>
+  <main style="width:min(520px,100%)"><div class="dark res" style="width:100%">${ARC_MISSIONS.map(([k, ic, txt]) => `<div class="r ${fresh.includes(k) ? 'me' : ''}"><span style="font-size:22px;width:30px">${ic}</span><span style="flex:1">${txt}${k === 'crates' ? ` (${r.crates}/${r.total})` : k === 'fast' ? ` (meta ${fmtT(r.par)})` : ''}</span><span>${st[k] ? (fresh.includes(k) ? '💎 ¡NUEVA!' : '💎') : '—'}</span></div>`).join('')}
+    <div class="r"><span style="flex:1">Monedas</span><span>+${pay}${fresh.length ? ` (gemas +${fresh.length * 50})` : ''}</span></div></div></main>
+  <footer style="justify-content:center">${next && next.world === lv.world ? '<button class="btn primary" id="nx">SIGUIENTE NIVEL</button>' : next ? '<button class="btn primary" id="nw">¡SIGUIENTE MUNDO!</button>' : ''}<button class="btn" id="rp">REPETIR</button><button class="btn" id="wm">MUNDO</button></footer></div>`);
+  if (fresh.length) audio.sfx('unlock'); notify(PR.checkAchievements());
+  on('#nx', () => { audio.sfx('select'); if (app.arc) { app.arc.dispose(); app.arc = null; } arcBrief(next); }); on('#nw', () => { audio.sfx('select'); exitArcade(false); showPlatWorld(next.world); });
+  on('#rp', () => { audio.sfx('select'); startArcade(lv); }); on('#wm', () => { audio.sfx('back'); exitArcade(); });
+  if (params.has('auto')) window.__results = true;
+}
+function showArcOver() {
+  const a = app.arc; if (!a) return; const lv = app.arcLv; arcHud = null; const coins = a.coins; S.paws += Math.floor(coins / 2); D.persist();
+  screen(`<div style="position:absolute;inset:0;background:rgba(11,15,23,.7)"></div><div class="modal"><div class="dark" style="padding:26px 30px;text-align:center;min-width:300px"><div class="bung pink" style="font-size:48px">SIN VIDAS</div><div style="font-weight:800;color:#c9d2e0;margin:6px 0 14px">Te quedas con la mitad de las monedas: +${Math.floor(coins / 2)}</div><div style="display:flex;gap:8px;justify-content:center"><button class="btn primary" id="rp">REINTENTAR</button><button class="btn" id="wm">MUNDO</button></div></div></div>`);
+  on('#rp', () => { audio.sfx('select'); startArcade(lv); }); on('#wm', () => { audio.sfx('back'); exitArcade(); });
 }
 function showMap() {
   app.view = 'map'; app.mission = null;
@@ -615,6 +731,7 @@ function togglePause() {
     d.querySelector('#pc').onclick = () => togglePause(); d.querySelector('#pr').onclick = () => { d.remove(); r.paused = false; startRace(app.track); }; d.querySelector('#pq').onclick = () => { d.remove(); exitRace(); }; d.querySelector('#pc').focus(); }
   else { audio.sfx('select'); document.getElementById('pauseM')?.remove(); }
 }
+function arcBot(a) { const p = a.p; const ahead = a._groundAt(p.pos.x, p.pos.z + 2.2, p.pos.y + 0.05); const higher = a.P.some(pl => pl.top > p.pos.y + 0.3 && pl.z0 > p.pos.z && pl.z0 < p.pos.z + 2.5); const tgt = a.P.find(pl => pl.z1 > p.pos.z + 1); const cx = tgt ? tgt.cx + a._platPos(tgt) : 0; return { run: true, right: p.pos.x > cx + 0.6, left: p.pos.x < cx - 0.6, jump: true, jumpEdge: p.onGround && (!ahead || higher || a.crates.some(c => c.alive && c.kind === 'tnt' && Math.abs(c.pos.x - p.pos.x) < 1.4 && c.pos.z - p.pos.z > 0 && c.pos.z - p.pos.z < 2.6)), spinEdge: a.enemies.some(e => e.alive && e.pos.distanceTo(p.pos) < 2.6) }; }
 function exitRace() { if (app.race) { app.race.dispose(); app.race = null; } app.mode = 'menu'; hudEls = null; app.gp = null; app.tt = false; app.fromMap = false; if (app.net) { app.net = null; online.leave(); } touchState.auto = false; showTitle(); }
 
 function showResults() {
@@ -685,6 +802,7 @@ function frame(now) {
       if (fpsEl) fpsEl.textContent = `${Math.round(f)} fps · ${renderer.getPixelRatio().toFixed(2)}x${r._slow ? ' · ahorro ' + Math.min(2, r._slow) : ''}`; } }
     if (r._shadowSkip) { r._sf = (r._sf || 0) + 1; renderer.shadowMap.needsUpdate = r._sf % 2 === 0; }
     const steps = +params.get('sim') || 1; for (let s = 0; s < steps; s++) { const sdt = steps > 1 ? 1 / 30 : dt; const inp = params.has('auto') ? r._ai(r.player, sdt) : readInput(); r.update(sdt, inp); if (s < steps - 1) updateHud(sdt); } if (r.net && online.connected) { r._ns = (r._ns || 0) + dt; if (r._ns > 0.066 && r.state !== 'intro') { r._ns = 0; online.send({ t: 's', d: r.netState() }); } for (const e of r.netOut) online.send({ t: 'ev', e }); r.netOut.length = 0; } r.aspect = lastW / Math.max(1, lastH); updateHud(dt); r.camera.aspect = innerWidth / innerHeight; draw(r.scene, r.camera);
+  } else if (app.mode === 'arcade' && app.arc) { const a = app.arc; if (a.state === 'play' && !a.paused) { a._pf = (a._pf || 0) + (now - last0) / 1000; a._pn = (a._pn || 0) + 1; if (a._pf > 2) { const f = a._pn / a._pf; a._pf = 0; a._pn = 0; if (f < 45 && curPR > minPR()) { curPR = Math.max(minPR(), curPR - 0.15); applyPR(); } else if (f > 57 && curPR < maxPR()) { curPR = Math.min(maxPR(), curPR + 0.1); applyPR(); } } } a.aspect = lastW / Math.max(1, lastH); const steps = +params.get('sim') || 1; for (let s = 0; s < steps; s++) a.update(steps > 1 ? 1 / 30 : dt, params.has('arcbot') ? arcBot(a) : readArcInput()); updateArcHud(); if (aoPass) aoPass.enabled = false; drawArc(a.scene, a.camera);
   } else if (['select', 'garage'].includes(app.view) && studio) { studio.update(dt); draw(studio.scene, studio.cam); }
   else if (menuScene && (['title', 'boot'].includes(app.view) || (app._mt = (app._mt || 0) + dt) > 0.083)) { app._mt = 0; app.menuT += dt; menuWorld.update?.(dt); const f = menuWorld.focus; if (app.kartShow) { const H = menuWorld.heroAt; menuCam.fov = 40; if (params.get('kartshow') === '2') { menuCam.position.copy(H.p).addScaledVector(H.t, 5.5).addScaledVector(H.n, 2.6).setY(2.6); menuCam.lookAt(H.p.clone().addScaledVector(H.n, 1.5).setY(1.6)); } else { menuCam.position.copy(H.p).addScaledVector(H.t, 13).addScaledVector(H.n, 4).setY(8); menuCam.lookAt(H.p.clone().addScaledVector(H.t, -3.5).setY(0.8)); } menuCam.updateProjectionMatrix(); } else if (app.view === 'title' && menuHero) { const H = menuHero.position, por = menuCam.aspect < 1; const ang = menuHero.rotation.y + 0.75 + Math.sin(app.menuT * 0.22) * 0.45; const R = por ? 15 : 12.5; menuCam.fov = por ? 48 : 36; menuCam.position.set(H.x + Math.sin(ang) * R, por ? 4.4 : 3.3, H.z + Math.cos(ang) * R); const rt = new V3(Math.cos(ang), 0, -Math.sin(ang)); const tgt = H.clone().setY(por ? 0.1 : 1.3).addScaledVector(rt, por ? 0 : 3.6); menuCam.lookAt(tgt); menuWorld.heroRing.rotation.z += dt * 0.6; { const c = menuHero.userData.char; if (c && c.userData.base) { c.rotation.y = Math.sin(app.menuT * 0.7) * 0.3; c.rotation.z = Math.sin(app.menuT * 1.3) * 0.04; c.position.y = c.userData.base.y + Math.abs(Math.sin(app.menuT * 2.2)) * 0.04; } } menuWorld.heroRing.material.opacity = 0.55 + Math.sin(app.menuT * 3) * 0.25; menuCam.updateProjectionMatrix(); } else { const a = Math.sin(app.menuT * 0.12) * 0.35; menuCam.fov = 44; menuCam.position.copy(f.p).addScaledVector(f.n, 4.5 + a * 6); menuCam.position.y = 2.4 + Math.sin(app.menuT * 0.2) * 0.4; const tg = menuWorld.curve.getPointAt(0.976); menuCam.lookAt(tg.x, 2.6, tg.z); menuCam.updateProjectionMatrix(); } draw(menuScene, menuCam); }
 }
@@ -696,6 +814,7 @@ async function boot() {
   if (params.has('thumb')) return renderThumb(params.get('thumb'));
   const l = loading('Preparando la pista…'); await new Promise(r => setTimeout(r, 30)); buildMenuScene(); l.remove();
   requestAnimationFrame(frame);
+  if (params.has('arcbot')) { if (!S.name) S.name = 'Prueba'; S.char = params.get('char') || 'kiara'; S.arcHero = params.get('hero') || 'knight'; startArcade(ARC_LEVELS.find(l => l.id === params.get('arcbot')) || ARC_LEVELS[0]); window.__arcReady = true; return; }
   if (params.has('auto')) { if (!S.name) S.name = 'Prueba'; app.tt = params.has('tt'); const t = D.TRACKS.find(x => x.id === params.get('auto')) || D.TRACKS[0]; S.char = params.get('char') || 'kiara'; const mi = params.get('mission') && AW.flatMap(w => w.ms).find(m => m.id === params.get('mission')); if (mi) { startMission(mi); return; } startRace(t); return; }
   showBoot();
 }
