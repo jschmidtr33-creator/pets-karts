@@ -11,16 +11,17 @@ export const CHAR_UNLOCK = { catrina: { cup: 'hueso', text: 'Gana la Copa Nitro'
 
 // Carrocerías: modifican las estadísticas base del piloto
 export const KARTS = [
-  { id: 'classic', name: 'Clásico', desc: 'Equilibrado para cualquier pista', mod: { vel: 0, acc: 0, man: 0, peso: 0, off: 0 }, unlock: null },
-  { id: 'buggy', name: 'Buggy Garra', desc: 'Llantas todo terreno, ideal para tierra y nieve', mod: { vel: -0.3, acc: 0.4, man: 0, peso: 0.5, off: 0.35 }, unlock: { cup: 'croqueta', text: 'Gana la Copa Turbo' } },
-  { id: 'bolido', name: 'Bólido', desc: 'Velocidad máxima altísima, cuesta arrancar', mod: { vel: 0.8, acc: -0.6, man: -0.2, peso: 0.2, off: -0.1 }, unlock: { cup: 'hueso', text: 'Gana la Copa Nitro' } },
-  { id: 'burbuja', name: 'Burbuja', desc: 'Acelera y gira como un rayo', mod: { vel: -0.2, acc: 0.7, man: 0.7, peso: -0.4, off: 0 }, unlock: { stars: 18, text: '18 estrellas' } },
-  { id: 'lowrider', name: 'Lowrider', desc: 'Pesado y estable, empuja a todos', mod: { vel: 0.4, acc: -0.2, man: -0.3, peso: 1.2, off: 0 }, unlock: { cup: 'estambre', text: 'Gana la Copa Rayo' } },
+  { id: 'classic', name: 'Go-Kart Pro', desc: 'Go-kart de competencia: equilibrado para cualquier pista', mod: { vel: 0, acc: 0, man: 0, peso: 0, off: 0 }, unlock: null },
+  { id: 'buggy', name: 'Buggy Garra', desc: 'Buggy de dunas con jaula y llantas de tacos: ideal para tierra y nieve', mod: { vel: -0.3, acc: 0.4, man: 0, peso: 0.5, off: 0.35 }, unlock: { cup: 'croqueta', text: 'Gana la Copa Turbo' } },
+  { id: 'bolido', name: 'Bólido GT', desc: 'Deportivo de lujo: velocidad máxima altísima, cuesta arrancar', mod: { vel: 0.8, acc: -0.6, man: -0.2, peso: 0.2, off: -0.1 }, unlock: { cup: 'hueso', text: 'Gana la Copa Nitro' } },
+  { id: 'burbuja', name: 'Burbuja', desc: 'Microcoche con cúpula de cristal: acelera y gira como un rayo', mod: { vel: -0.2, acc: 0.7, man: 0.7, peso: -0.4, off: 0 }, unlock: { stars: 18, text: '18 estrellas' } },
+  { id: 'lowrider', name: 'Lowrider', desc: 'Clásico cromado de los 60: pesado y estable, empuja a todos', mod: { vel: 0.4, acc: -0.2, man: -0.3, peso: 1.2, off: 0 }, unlock: { cup: 'estambre', text: 'Gana la Copa Rayo' } },
+  { id: 'jeep', name: 'Jeep Rugido', desc: '4x4 todoterreno: no pierde velocidad en tierra ni pasto', mod: { vel: 0.2, acc: 0.2, man: -0.1, peso: 0.9, off: 0.6 }, unlock: null },
   { id: 'cohete', name: 'Cohete', desc: 'Motor a reacción: la velocidad más alta del juego', mod: { vel: 1.2, acc: 0.1, man: 0.1, peso: 0.3, off: 0 }, unlock: null },
   { id: 'monstruo', name: 'Monstruo', desc: 'Llantas gigantes: aplasta todo y no le importa la tierra', mod: { vel: 0.6, acc: 0.5, man: 0, peso: 1.6, off: 0.5 }, unlock: null }
 ];
 // Precio en monedas de cada carro
-export const KART_PRICE = { classic: 0, buggy: 200, burbuja: 300, bolido: 450, lowrider: 600, cohete: 1300, monstruo: 1600 };
+export const KART_PRICE = { classic: 0, buggy: 200, burbuja: 300, bolido: 450, lowrider: 600, jeep: 900, cohete: 1300, monstruo: 1600 };
 
 export const UPGRADES = [
   { id: 'motor', name: 'Motor', col: '#ff4f9a', desc: 'Velocidad máxima' },

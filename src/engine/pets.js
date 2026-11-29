@@ -17,11 +17,13 @@ export const M = {
   pink: phys({ color: 0xff8fb1, roughness: 0.45, sheen: 0.6, sheenColor: new THREE.Color(0xffd6e4) })
 };
 const hiMat = glow(3, 3, 3);
-const fur = (hex, extra = {}) => phys({ color: hex, roughness: 0.62, sheen: 1, sheenColor: new THREE.Color(0xffffff).lerp(new THREE.Color(hex), 0.3), sheenRoughness: 0.45, ...extra });
+// Luz de borde suave (estilo película animada) para que los personajes se despeguen del fondo.
+function rimLight(m, str = 0.45) { m.onBeforeCompile = (sh) => { sh.uniforms.rimStr = { value: str }; sh.fragmentShader = 'uniform float rimStr;\n' + sh.fragmentShader.replace('#include <opaque_fragment>', 'float rimF = pow(1.0 - saturate(dot(normalize(normal), normalize(vViewPosition))), 2.6);\noutgoingLight += mix(vec3(1.0), diffuseColor.rgb, 0.35) * rimF * rimStr;\n#include <opaque_fragment>'); }; m.customProgramCacheKey = () => 'rim' + str; return m; }
+const fur = (hex, extra = {}) => rimLight(phys({ color: hex, roughness: 0.6, sheen: 1, sheenColor: new THREE.Color(0xffffff).lerp(new THREE.Color(hex), 0.3), sheenRoughness: 0.4, ...extra }));
 const skinMat = (hex, extra = {}) => fur(hex, { roughness: 0.5, clearcoat: 0.3, ...extra });
 const gloss = (hex, extra = {}) => phys({ color: hex, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.08, ...extra });
 
-function sph(r, mat, pos, scale, seg = 30) { const m = new THREE.Mesh(new THREE.SphereGeometry(r, seg, Math.round(seg * 0.7)), mat); if (pos) m.position.set(...pos); if (scale) m.scale.set(...scale); return m; }
+function sph(r, mat, pos, scale, seg = 36) { const m = new THREE.Mesh(new THREE.SphereGeometry(r, seg, Math.round(seg * 0.7)), mat); if (pos) m.position.set(...pos); if (scale) m.scale.set(...scale); return m; }
 function caps(r, len, mat) { return new THREE.Mesh(new THREE.CapsuleGeometry(r, len, 6, 12), mat); }
 function cone(r, h, mat, seg = 16) { return new THREE.Mesh(new THREE.ConeGeometry(r, h, seg), mat); }
 function torus(R, r, mat, arc = Math.PI * 2) { return new THREE.Mesh(new THREE.TorusGeometry(R, r, 8, 28, arc), mat); }
