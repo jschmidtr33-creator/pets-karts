@@ -182,6 +182,7 @@ const ICO = {
   music: '<svg viewBox="0 0 24 24"><path d="M9 4.5 20 2v13.5a3 3 0 1 1-2-2.8V6.6l-7 1.6v9.3a3 3 0 1 1-2-2.8z"/></svg>',
   mute: '<svg viewBox="0 0 24 24"><path d="M3 9h4l5-4.5v15L7 15H3zm12.6.2 1.4-1.4 2 2 2-2 1.4 1.4-2 2 2 2-1.4 1.4-2-2-2 2-1.4-1.4 2-2z"/></svg>',
   run: '<svg viewBox="0 0 24 24"><path d="M14.5 2.5a2.2 2.2 0 1 1 0 4.4 2.2 2.2 0 0 1 0-4.4zM9.6 8.2l3.9-.9c.9-.2 1.7.2 2.1 1l1.6 3.2 3 1-.6 2-3.9-1.3-1-2-1.3 4 2.6 2.3V23h-2.2v-5.2l-3-2.5-1.2 3.7L4.3 20l-.5-2.1 4.4-.9 2.1-6.4-1.9.5-1.4 2.7-2-1 1.9-3.6z"/></svg>',
+  ticket: '<svg viewBox="0 0 24 24"><path d="M3 6h18v4a2 2 0 0 0 0 4v4H3v-4a2 2 0 0 0 0-4zm9 2.2-1.1 2.3-2.5.3 1.9 1.7-.5 2.5 2.2-1.3 2.2 1.3-.5-2.5 1.9-1.7-2.5-.3z"/></svg>',
   chev: '<svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7-1.6-1.6L12.8 12 7.4 6.6z"/></svg>'
 };
 const musicBtn = () => `<button class="lb-ic" data-music="ic" aria-label="Activar o quitar la música">${musicIc()}</button>`;
@@ -243,15 +244,15 @@ function showTitle() { app.mission = null;
   setTimeout(checkMessages, 1200);
   app.view = 'title'; app.mode = 'menu'; audio.playMusic('menu'); setMenuHero(); if (params.has('kartshow') && !app.kartShow) { kartShow(); ui.innerHTML = ''; }
   const th = (id) => { const t = D.TRACKS.find(x => x.id === id); return `./thumbs/${t ? (t.thumb || t.id) : 'parque'}.jpg`; };
-  const st = D.totalStars(), pct = Math.round(st / D.MAX_STARS * 100); const lvl = 1 + Math.floor(Math.sqrt(st * 2)); const pend = PR.pendingCount();
+  const st = D.totalStars(); const pl = D.pilot(), lvl = pl.lv, pct = Math.round(pl.pct * 100); const pend = PR.pendingCount(); const passN = D.passClaimable();
   const ch = D.CHARS[S.char] || D.CHARS.kiara; const kt = D.KARTS.find(k => k.id === S.kart) || D.KARTS[0];
   const arcDone = AW.reduce((a, w) => a + wDone(w), 0), arcTot = AW.reduce((a, w) => a + w.ms.length, 0);
   screen(`<div class="lb-shade"></div>
   <div class="lb-top">
-    <button class="lb-prof" id="who" data-sfx><span class="av" style="background:${hex((ch.kart || [0x8b5cf6])[0])}"><img src="${portrait(S.char)}" alt=""><b class="lv">${lvl}</b></span><span class="pi"><span class="pn">${esc(S.name || 'Jugador')}</span><span class="pb"><i style="width:${Math.max(4, pct)}%"></i></span><span class="ps">Nivel ${lvl} · ${pct}% del juego</span></span></button>
+    <button class="lb-prof" id="who" data-sfx><span class="av" style="background:${hex((ch.kart || [0x8b5cf6])[0])}"><img src="${portrait(S.char)}" alt=""><b class="lv">${lvl}</b></span><span class="pi"><span class="pn">${esc(S.name || 'Jugador')}</span><span class="pb"><i style="width:${Math.max(4, pct)}%"></i></span><span class="ps">Piloto nivel ${lvl} · ${pl.cur}/${pl.need} XP</span></span></button>
     <div class="lb-cur"><div class="lb-pill">${star('#ffb81c', 22)}<span>${st}</span></div><div class="lb-pill">${paw('#ffc93c', 22)}<span>${S.paws.toLocaleString('es')}</span></div><button class="lb-ic" data-music="ic" aria-label="Música">${musicIc()}</button></div>
   </div>
-  <div class="lb-logo">${rrLogo()}</div>
+  <div class="lb-logo">${rrLogo()}</div>${installCard()}
   <div class="lb-hero"><button class="lb-tag" id="sel" data-sfx><span class="hn">${esc(ch.name)}</span><span class="hk">${esc(kt.name)}</span><span class="hc">CAMBIAR ${ICO.chev}</span></button></div>
   <div class="lb-modes">
     <button class="lb-play" id="adv" data-sfx><span class="img" style="background-image:url(${th('cumbre')})"></span><span class="gl"></span><span class="pc">${ICO.play}</span><span class="tx"><span class="k">MODO AVENTURA</span><span class="n">JUGAR</span><span class="d">${D.CUPS.length} copas · ${st}/${D.MAX_STARS} estrellas</span></span></button>
@@ -265,14 +266,26 @@ function showTitle() { app.mission = null;
   <nav class="lb-nav">
     <button id="gar" data-sfx>${ICO.wrench}<span>Garaje</span></button>
     <button id="sel2" data-sfx>${ICO.people}<span>Pilotos</span></button>
+    <button id="pase" data-sfx>${ICO.ticket}<span>Pase</span>${passN ? `<b class="bd">${passN}</b>` : ''}</button>
     <button id="ret" data-sfx>${ICO.target}<span>Retos</span>${pend ? `<b class="bd">${pend}</b>` : ''}</button>
     <button id="opt" data-sfx>${ICO.gear}<span>Opciones</span></button>
   </nav>`);
   on('#adv', () => { audio.sfx('select'); app.tt = false; showMap(); }); on('#arc', () => { audio.sfx('select'); showArcade(); }); on('#free', () => { audio.sfx('select'); app.tt = false; showSelect(() => showTrackPick()); }); on('#tt', () => { audio.sfx('select'); app.tt = true; showSelect(() => showTrackPick(true)); }); on('#gar', () => { audio.sfx('select'); showGarage(); }); on('#who', () => { audio.sfx('select'); showName(); }); on('#ret', () => { audio.sfx('select'); showChallenges('d'); });
   const pick = () => { audio.sfx('select'); app.tt = false; showSelect(() => showTitle()); }; on('#sel', pick); on('#sel2', pick);
   PR.checkAchievements(); if (PR.giftReady()) setTimeout(() => { if (app.view === 'title') showGift(); }, 500); on('#opt', () => { audio.sfx('select'); showOptions(); });
-  on('#onl', () => { audio.sfx('select'); app.tt = false; showOnline(); });
+  on('#onl', () => { audio.sfx('select'); app.tt = false; showOnline(); }); wireInstall(); on('#pase', () => { audio.sfx('select'); showPass(); });
   ui.querySelector('#adv').focus();
+}
+function showPass() {
+  app.view = 'pase'; const T = D.passTier(), claimedL = (S.season?.claimed || []); const days = Math.max(0, Math.ceil((new Date(D.SEASON.ends + 'T23:59:59') - Date.now()) / 864e5)); const pl = D.pilot();
+  const icon = (r) => r.kind === 'coins' ? paw('#ffc93c', 34) : r.kind === 'char' ? `<img src="${portrait(r.id)}" style="width:52px;height:52px;border-radius:50%;background:#8b5cf6">` : r.kind === 'paint' ? '<span style="font-size:32px">🎨</span>' : r.kind === 'rim' ? '<span style="font-size:32px">🛞</span>' : '<span style="font-size:32px">✨</span>';
+  screen(`<div style="position:absolute;inset:0;background:rgba(11,15,23,.72)"></div><div class="layout"><header><span class="bung outline title" style="color:#ff5fa8">PASE DE TEMPORADA</span><div class="hrow">${musicBtn()}${chipsHtml()}</div></header>
+  <div class="sub" style="display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center"><b style="font-family:'Lilita One';font-weight:400;font-size:18px;color:#fff">${D.SEASON.name}</b><span>Termina en ${days} días · Gana XP en cada carrera, copa, misión y contrarreloj.</span></div>
+  <div class="dark" style="padding:12px 16px;display:flex;align-items:center;gap:14px;flex-wrap:wrap"><div style="font-family:'Lilita One';font-size:26px;color:#ffd23f">NIVEL ${T}/${D.SEASON.tiers}</div><div style="flex:1;min-width:160px"><div style="height:12px;border-radius:9px;background:rgba(255,255,255,.12);overflow:hidden"><i style="display:block;height:100%;width:${Math.round(D.passPct() * 100)}%;background:linear-gradient(90deg,#ff3d7f,#ffd23f)"></i></div><div style="font:700 12px Barlow;color:#c9c0ef;margin-top:4px">${T >= D.SEASON.tiers ? '¡Pase completo!' : Math.round(D.passPct() * D.SEASON.perTier) + '/' + D.SEASON.perTier + ' XP para el siguiente nivel'} · Piloto nivel ${pl.lv}</div></div></div>
+  <main><div class="pass-row">${D.PASS.map(r => { const got = claimedL.includes(r.t), open = r.t <= T; return `<div class="pass-c ${got ? 'got' : open ? 'open' : ''} ${r.t % 5 === 0 ? 'big' : ''}"><div class="pt">${r.t}</div><div class="pi">${icon(r)}</div><div class="pn">${r.name}</div>${got ? '<div class="pb ok">✓ RECLAMADO</div>' : open ? `<button class="btn primary pb" data-claim="${r.t}">RECLAMAR</button>` : '<div class="pb">🔒</div>'}</div>`; }).join('')}</div></main>
+  <footer><button class="btn" id="bk" data-sfx>← VOLVER</button></footer></div>`);
+  on('[data-claim]', (el) => { const r = D.claimPass(+el.dataset.claim); if (!r) return; audio.sfx('buy'); haptic([40, 30, 60]); toast('¡' + r.name + '!', '#2fbf71'); showPass(); });
+  on('#bk', () => { audio.sfx('back'); showTitle(); }); const first = ui.querySelector('.pass-c.open, .pass-c:not(.got)'); first?.scrollIntoView({ inline: 'center', block: 'nearest' });
 }
 function showGift() {
   const { n, pay } = PR.giftPreview(); const d = document.createElement('div'); d.className = 'scr modal'; d.style.background = 'rgba(6,8,12,.7)';
@@ -345,7 +358,7 @@ function showLobby() {
 }
 function showOnlineResults() {
   const r = app.race; const res = r.results(); const me = res.player; hudEls = null; const paws = Math.round(D.pawsFor(me.place, res.coins) * (res.list.length > 1 ? 1 : 0.5)) + (res.bonus || 0); S.paws += paws; if (res.bossDown) D.winBoss(res.bossDown, app.track.cup); D.persist();
-  const news = PR.recordRace({ place: me.place, track: app.track.id, stats: res.stats || {} }); audio.playMusic('menu');
+  const news = PR.recordRace({ place: me.place, track: app.track.id, stats: res.stats || {} }); xpToast(D.addXP(D.xpForRace(me.place, res.list.length) + 20)); audio.playMusic('menu');
   const byPlace = {}; for (const k of r.karts) byPlace[k.place] = k;
   screen(`<div style="position:absolute;inset:0;background:rgba(11,15,23,.7)"></div><div class="layout" style="align-items:center">
   <header style="flex-direction:column;justify-content:center"><div class="bung ${me.place <= 3 ? 'big' : 'pink'}" style="font-size:clamp(40px,6vw,90px);line-height:1">FIN · ${me.place}º LUGAR</div><div class="chip dark">${paw('#ffc93c', 22)}<span>+${paws} monedas</span></div></header>
@@ -398,7 +411,7 @@ function showMissionResults() {
   const r = app.race; const m = app.mission; const res = r.results(); const me = res.player; hudEls = null; const w = AW[m.wi];
   const ok = mCheck(m, res, r); const stars = ok ? 1 + (me.place <= 3 ? 1 : 0) + (me.place === 1 ? 1 : 0) : 0; const prev = mStars(m);
   let pay = D.pawsFor(me.place, res.coins) + (res.bonus || 0); if (res.bossDown) D.winBoss(res.bossDown, app.track.cup);
-  { const ts = D.starsFor(me.place); if (ts > (S.stars[app.track.id] || 0)) S.stars[app.track.id] = ts; } // las misiones también cuentan para las estrellas de la pista
+  { const ts = D.starsFor(me.place); if (ts > (S.stars[app.track.id] || 0)) S.stars[app.track.id] = ts; } xpToast(D.addXP(D.xpForRace(me.place, res.list.length) + (ok ? 40 : 0))); // las misiones también cuentan para las estrellas de la pista
   if (params.has('auto')) window.__results = true; if (stars > prev) { pay += (stars - prev) * (30 + m.wi * 15); arcSave()[m.id] = stars; } S.paws += pay; D.persist(); audio.playMusic('menu'); audio.sfx(ok ? 'unlock' : 'wrong');
   const next = w.ms[m.i + 1] || (AW[m.wi + 1] && wOpen(m.wi + 1) ? AW[m.wi + 1].ms[0] : null);
   screen(`<div style="position:absolute;inset:0;background:rgba(11,15,23,.72)"></div><div class="modal"><div class="dark" style="padding:24px 28px;text-align:center;min-width:min(420px,92vw)">
@@ -464,8 +477,8 @@ function showGarage() {
   const preview = () => { const look = D.kartLook(); if (prev && prev.kind !== 'trail') { const it = LIST[prev.kind].find(x => x.id === prev.id); if (prev.kind === 'paint') look.paint = it.body != null ? it : null; else look.rim = it.color != null || it.neon ? it : null; } studio.set(S.char, body, true, look); };
   const customHtml = () => { const kind = tab; const cur = D.customSel(kind).id; const sel = prev && prev.kind === kind ? prev.id : cur; const it = LIST[kind].find(x => x.id === sel); const own = D.customOwned(kind, sel);
     return `<div style="font-weight:800;font-size:13.5px;color:#aab4c8;margin-bottom:8px">${kind === 'trail' ? 'El color del fuego y las chispas cuando usas turbo.' : kind === 'paint' ? 'Se aplica a todos tus carros.' : 'Los rines de tus llantas.'}</div>
-    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px;max-height:min(46vh,330px);overflow:auto;padding:2px">${LIST[kind].map(x => { const o = D.customOwned(kind, x.id); return `<button data-cu="${x.id}" style="display:flex;flex-direction:column;align-items:center;gap:5px;padding:8px 4px;border-radius:12px;background:${x.id === sel ? 'rgba(255,184,28,.22)' : 'rgba(255,255,255,.06)'};border:2px solid ${x.id === sel ? '#ffb81c' : 'transparent'};color:#fff" data-sfx>${swatch(kind, x)}<span style="font-weight:900;font-size:12px;line-height:1.1;text-align:center">${x.name}</span><span style="font-weight:900;font-size:11.5px;color:${x.id === cur ? '#2fbf71' : o ? '#9ff2e9' : '#ffc93c'};display:flex;align-items:center;gap:3px">${x.id === cur ? 'USANDO' : o ? 'TUYO' : x.boss ? '👑 JEFE' : paw('#ffc93c', 12) + x.price}</span></button>`; }).join('')}</div>
-    ${sel === cur ? '' : !own && it.boss ? `<div style="margin-top:12px;font-weight:900;color:#ffb81c;text-align:center">👑 ${it.how} en las copas lejanas</div>` : own ? `<button class="btn teal" id="cuEq" style="width:100%;margin-top:12px" data-sfx>USAR ${it.name.toUpperCase()}</button>` : `<button class="btn primary" id="cuBuy" style="width:100%;margin-top:12px;display:flex;align-items:center;justify-content:center;gap:6px${S.paws >= it.price ? '' : ';filter:grayscale(.7)'}" data-sfx>${paw('#fff3c4', 20)} COMPRAR ${it.name.toUpperCase()} · ${it.price}</button>`}`; };
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px;max-height:min(46vh,330px);overflow:auto;padding:2px">${LIST[kind].map(x => { const o = D.customOwned(kind, x.id); return `<button data-cu="${x.id}" style="display:flex;flex-direction:column;align-items:center;gap:5px;padding:8px 4px;border-radius:12px;background:${x.id === sel ? 'rgba(255,184,28,.22)' : 'rgba(255,255,255,.06)'};border:2px solid ${x.id === sel ? '#ffb81c' : 'transparent'};color:#fff" data-sfx>${swatch(kind, x)}<span style="font-weight:900;font-size:12px;line-height:1.1;text-align:center">${x.name}</span><span style="font-weight:900;font-size:11.5px;color:${x.id === cur ? '#2fbf71' : o ? '#9ff2e9' : '#ffc93c'};display:flex;align-items:center;gap:3px">${x.id === cur ? 'USANDO' : o ? 'TUYO' : x.boss ? '👑 JEFE' : x.pass ? '🎟️ PASE' : paw('#ffc93c', 12) + x.price}</span></button>`; }).join('')}</div>
+    ${sel === cur ? '' : !own && (it.boss || it.pass) ? `<div style="margin-top:12px;font-weight:900;color:#ffb81c;text-align:center">${it.boss ? '👑 ' + it.how + ' en las copas lejanas' : '🎟️ Premio del ' + it.how}</div>` : own ? `<button class="btn teal" id="cuEq" style="width:100%;margin-top:12px" data-sfx>USAR ${it.name.toUpperCase()}</button>` : `<button class="btn primary" id="cuBuy" style="width:100%;margin-top:12px;display:flex;align-items:center;justify-content:center;gap:6px${S.paws >= it.price ? '' : ';filter:grayscale(.7)'}" data-sfx>${paw('#fff3c4', 20)} COMPRAR ${it.name.toUpperCase()} · ${it.price}</button>`}`; };
   const render = () => {
     const tabsHtml = `<div style="display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap">${[['mej', 'MEJORAS'], ['paint', LABEL.paint], ['rim', LABEL.rim], ['trail', LABEL.trail]].map(([id, l]) => `<button class="btn ${tab === id ? 'primary' : ''}" data-tb="${id}" style="padding:7px 12px;font-size:13.5px" data-sfx>${l}</button>`).join('')}</div>`;
     const k = D.KARTS.find(x => x.id === body); const st = D.finalStats(S.char, body); const owned = D.kartUnlocked(k); const UP = D.upgradesFor(body); const price = D.KART_PRICE[body];
@@ -522,6 +535,7 @@ function saveGhost(id, race, time) { try { localStorage.setItem(ghostKey(id), JS
 let hapLabel = null;
 function hapTick() { if (!hapLabel) { hapLabel = document.createElement('label'); hapLabel.setAttribute('aria-hidden', 'true'); hapLabel.style.cssText = 'position:fixed;left:-9999px;top:0;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none'; const inp = document.createElement('input'); inp.type = 'checkbox'; inp.setAttribute('switch', ''); inp.tabIndex = -1; hapLabel.appendChild(inp); document.body.appendChild(hapLabel); } try { hapLabel.click(); } catch (_) {} }
 function haptic(p) { if (!isTouch || S.settings.vib === false) return; if (navigator.vibrate) { try { navigator.vibrate(p); } catch (_) {} return; } const pulses = Array.isArray(p) ? p.filter((_, i) => i % 2 === 0) : [p]; let t = 0; pulses.forEach((ms, i) => { setTimeout(hapTick, t); if (ms >= 60) setTimeout(hapTick, t + 45); t += ms + (Array.isArray(p) ? (p[i * 2 + 1] || 0) : 0); }); }
+function xpToast(x) { if (!x) return; setTimeout(() => { toast(`+${x.n} XP`, '#8b5cf6'); if (x.lvUp) setTimeout(() => toast(`¡Subiste a nivel ${x.lvUp} de piloto!`, '#ffb81c'), 700); if (x.tierUp) setTimeout(() => toast(`¡Pase de temporada: nivel ${x.tierUp}! Reclama tu premio`, '#ff3d7f'), 1400); }, 600); }
 function musicFor(t) { const n = +(/^c(\d+)$/.exec(t.cup || '') || [0, 0])[1]; if (n >= 10) { const ct = D.TRACKS.filter(x => x.cup === t.cup); return ct[ct.length - 1].id === t.id ? 'boss' : 'monsters'; } return t.music; }
 function startRace(track) { renderer.shadowMap.autoUpdate = true;
   const l = loading(`Cargando ${track.name}…`); audio.stopMusic();
@@ -626,12 +640,12 @@ function showResults() {
   const before = snapshotUnlocks();
   S.stars[t.id] = Math.max(prevStars, stars); S.paws += paws; D.persist();
   const gp = app.gp; if (gp) { res.list.forEach(x => gp.points[x.id] = (gp.points[x.id] || 0) + D.POINTS[x.place - 1]); gp.history.push(me.place); }
-  const news = PR.recordRace({ place: me.place, track: t.id, stats: res.stats || {} });
+  const news = PR.recordRace({ place: me.place, track: t.id, stats: res.stats || {} }); const xpR = D.addXP(D.xpForRace(me.place, res.list.length, stars)); xpToast(xpR);
   const after = snapshotUnlocks(); const newOnes = after.filter(x => !before.includes(x));
   audio.playMusic('menu'); r.showPodium(); const pod = !!r.podium;
   screen(`<div class="${pod ? 'res-shade' : ''}" style="position:absolute;inset:0;${pod ? '' : 'background:rgba(11,15,23,.7)'}"></div><div class="layout ${pod ? 'res-pod' : ''}" style="align-items:center">
   <header style="flex-direction:column;justify-content:center"><div class="bung ${me.place <= 3 ? 'big' : 'pink'}" style="font-size:clamp(40px,6vw,90px);line-height:1">${me.place === 1 ? 'FIN · ¡1º LUGAR!' : 'FIN · ' + me.place + 'º LUGAR'}</div>
-  <div class="hrow" style="justify-content:center"><div class="chip dark">${[0, 1, 2].map(i => star(i < stars ? '#ffb81c' : 'rgba(255,255,255,.25)', 24)).join('')}<span style="margin-left:4px">${stars > prevStars ? '¡NUEVO RÉCORD!' : t.name}</span></div><div class="chip dark" title="Monedas ganadas">${paw('#ffc93c', 22)}<span>+${paws} monedas (${res.coins} recogidas${res.bonus ? ' · premios +' + res.bonus : ''})</span></div></div></header>
+  <div class="hrow" style="justify-content:center"><div class="chip dark">${[0, 1, 2].map(i => star(i < stars ? '#ffb81c' : 'rgba(255,255,255,.25)', 24)).join('')}<span style="margin-left:4px">${stars > prevStars ? '¡NUEVO RÉCORD!' : t.name}</span></div><div class="chip dark" title="Monedas ganadas">${paw('#ffc93c', 22)}<span>+${paws} monedas (${res.coins} recogidas${res.bonus ? ' · premios +' + res.bonus : ''})</span></div><div class="lb-pill" style="color:#d8c8ff">✦ +${xpR.n} XP</div></div></header>
   <main style="width:min(720px,100%)"><div class="dark res" style="width:100%">${res.list.map(x => `<div class="r ${x.isPlayer ? 'me' : ''}"><span class="bung" style="width:30px">${x.place}</span><img src="${portrait(x.id)}" style="background:${hex(D.CHARS[x.id].kart[0])}" alt=""><span style="flex:1">${x.isPlayer && S.name ? S.name.replace(/</g, '&lt;') + ' · ' + D.CHARS[x.id].name : D.CHARS[x.id].name}</span><span style="opacity:.85">${x.time != null ? fmtT(x.time) : ''}</span>${gp ? `<span class="bung" style="width:64px;text-align:right">+${D.POINTS[x.place - 1]}</span>` : ''}</div>`).join('')}</div></main>
   <footer style="justify-content:center">${gp ? `<button class="btn primary" id="nx">${gp.i < gp.tracks.length - 1 ? 'SIGUIENTE PISTA' : 'VER RESULTADOS DE LA COPA'}</button>` : `<button class="btn primary" id="again">REVANCHA</button><button class="btn" id="menu">${app.fromMap ? 'COPAS' : 'MENÚ'}</button>`}</footer></div>`);
   notify(newOnes.map(n => '¡Desbloqueaste ' + n + '!'), '#ffb81c'); notify(news); if (res.bossDown) notify([bossFirst ? `👑 ¡Venciste al ${res.bossDown === 'dragon' ? 'Dragón Rey' : 'Gólem Rey'}! Pintura exclusiva desbloqueada en el Garaje` : '👑 ¡Jefe vencido otra vez!'], '#ffb81c');
@@ -642,7 +656,7 @@ function showResults() {
 }
 function showTTResults() {
   const r = app.race; const t = app.track; hudEls = null; const time = r.player.finishTime; S.records ||= {}; const prev = S.records[t.id];
-  const isRec = !prev || time < prev.time; let pay = 0;
+  const isRec = !prev || time < prev.time; let pay = 0; xpToast(D.addXP(isRec ? 60 : 35));
   if (isRec) { S.records[t.id] = { time, laps: r.lapTimes.slice(0, 3) }; saveGhost(t.id, r, time); pay = 40; S.paws += pay; }
   const best0 = S.records[t.id]; const loadWorld = () => cloud.top(t.id).then(list => { const el = document.getElementById('world'); if (!el) return; el.innerHTML = list.length ? list.slice(0, 10).map((x, i) => `<div class="r ${x.name.toLowerCase() === S.name.toLowerCase() ? 'me' : ''}"><span class="bung" style="width:28px">${i + 1}</span>${D.CHARS[x.ch] ? `<img src="${portrait(x.ch)}" style="background:${hex(D.CHARS[x.ch].kart[0])}" alt="">` : ''}<span style="flex:1">${esc(x.name)}</span><span>${fmtT(x.time)}</span></div>`).join('') : '<div class="r"><span>Aún no hay récords en esta pista</span></div>'; }).catch(() => { const el = document.getElementById('world'); if (el) el.innerHTML = '<div class="r"><span>Sin conexión con el ranking</span></div>'; });
   if (S.pin) cloud.record(S.name, S.pin, { track: t.id, time: best0.time, ch: S.char, kart: S.kart }).then(loadWorld, loadWorld); else setTimeout(loadWorld, 0);
@@ -662,7 +676,7 @@ function showTTResults() {
 function snapshotUnlocks() { const out = []; for (const c of D.CUPS) if (D.cupUnlocked(c.id)) out.push(c.name); for (const k of D.KARTS) if (D.kartUnlocked(k)) out.push('el kart ' + k.name); for (const id of D.CHAR_ORDER) if (D.charUnlocked(id)) out.push('a ' + D.CHARS[id].name); return out; }
 function showCupEnd() {
   const gp = app.gp; const cup = D.CUPS.find(c => c.id === gp.cup); if (app.race) { app.race.dispose(); app.race = null; } app.mode = 'menu';
-  const table = Object.entries(gp.points).sort((a, b) => b[1] - a[1]); const myRank = table.findIndex(([id]) => id === S.char) + 1;
+  const table = Object.entries(gp.points).sort((a, b) => b[1] - a[1]); const myRank = table.findIndex(([id]) => id === S.char) + 1; xpToast(D.addXP(myRank === 1 ? 120 : myRank <= 3 ? 80 : 40));
   const before = snapshotUnlocks(); const cupDef = D.CUPS.find(c => c.id === gp.cup); if (myRank <= 3 && cupDef?.coins && !S.cupsWon[gp.cup]) { S.paws += cupDef.coins; setTimeout(() => toast('¡Premio de la copa: +' + cupDef.coins + ' monedas!', '#2fbf71'), 900); } if (myRank <= 3) S.cupsWon[gp.cup] = true; const cupNews = myRank <= 3 ? PR.recordCup() : PR.checkAchievements(); S.paws += [300, 200, 120][myRank - 1] || 0; D.persist(); const newOnes = snapshotUnlocks().filter(x => !before.includes(x));
   audio.playMusic('menu'); audio.sfx(myRank <= 3 ? 'finish' : 'lap');
   const top = table.slice(0, 3); const pod = [1, 0, 2].map(i => top[i]).filter(Boolean);
@@ -692,6 +706,13 @@ function frame(now) {
 }
 
 // ---------- arranque ----------
+// ---------- app instalable ----------
+const standalone = matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches || navigator.standalone === true;
+let installEvt = null; addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEvt = e; if (app.view === 'title') showTitle(); });
+if ('serviceWorker' in navigator && location.protocol === 'https:') addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
+const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+function installCard() { if (standalone || S.settings.noInstall) return ''; if (installEvt) return `<div class="lb-inst"><img src="/icons/icon-192.png" alt=""><span><b>Instala Rush & Run</b><br>Pantalla completa y abre más rápido</span><button class="btn primary" id="instB" style="padding:8px 14px">INSTALAR</button><button class="x" id="instX" aria-label="Cerrar">✕</button></div>`; if (isIOS && isTouch) return `<div class="lb-inst"><img src="/icons/icon-192.png" alt=""><span><b>Instala Rush & Run como app</b><br>Toca <svg viewBox="0 0 24 24" width="16" height="16" style="vertical-align:-3px;fill:#ffd23f"><path d="M12 2l4 4-1.4 1.4L13 5.8V15h-2V5.8L9.4 7.4 8 6zM5 10h3v2H6v8h12v-8h-2v-2h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V11a1 1 0 0 1 1-1z"/></svg> Compartir y luego <b>"Agregar a inicio"</b></span><button class="x" id="instX" aria-label="Cerrar">✕</button></div>`; return ''; }
+function wireInstall() { on('#instB', async () => { if (!installEvt) return; installEvt.prompt(); await installEvt.userChoice.catch(() => {}); installEvt = null; showTitle(); }); on('#instX', () => { S.settings.noInstall = true; D.persist(); document.querySelector('.lb-inst')?.remove(); }); }
 async function boot() {
   await Promise.all([document.fonts.load('800 40px "Barlow Condensed"'), document.fonts.load('600 20px Barlow')]).catch(() => {});
   audio.setVolumes(S.settings.music, S.settings.sfx);

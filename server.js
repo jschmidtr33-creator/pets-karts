@@ -84,8 +84,8 @@ app.get('/api/msg', (req, res) => { const n = String(req.query.name || '').trim(
 app.get('/api/records/:track', wrap(async (req, res) => res.json(await db.top(String(req.params.track), 20))));
 app.get('/api/bests', wrap(async (_req, res) => res.json(await db.bests())));
 
-app.use(express.static(dist, { maxAge: '7d', index: false, setHeaders: (res, file) => { if (file.endsWith('.html')) res.setHeader('Cache-Control', 'no-cache'); } }));
-app.get('*', (_req, res) => res.sendFile(path.join(dist, 'index.html')));
+app.use(express.static(dist, { maxAge: '7d', index: false, setHeaders: (res, file) => { if (file.endsWith('.html') || file.endsWith('sw.js') || file.endsWith('.webmanifest')) res.setHeader('Cache-Control', 'no-cache'); if (file.endsWith('.webmanifest')) res.setHeader('Content-Type', 'application/manifest+json'); } }));
+app.get('*', (_req, res) => { res.setHeader('Cache-Control', 'no-cache'); res.sendFile(path.join(dist, 'index.html')); });
 
 // ---------- salas online ----------
 const server = http.createServer(app);

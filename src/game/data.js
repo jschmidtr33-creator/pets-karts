@@ -44,6 +44,8 @@ export const PAINTS = [
   { id: 'galaxia', name: 'Morado Galaxia', body: 0x5a2aa8, acc: 0x19d3c5, finish: 'metal', price: 200 },
   { id: 'cromo', name: 'Cromo', body: 0xe3e6ee, acc: 0x1f5bd6, finish: 'metal', price: 250 },
   { id: 'oro', name: 'Oro Puro', body: 0xffc94a, acc: 0x2a1a00, finish: 'metal', price: 300 },
+  { id: 'galaxia', name: 'Galaxia Neón', body: 0x1a0838, acc: 0xc45bff, neon: [1.6, 0.5, 3], finish: 'metal', price: 0, pass: 10, how: 'Nivel 10 del pase' },
+  { id: 'oroT', name: 'Oro de Campeón', body: 0xffc94a, acc: 0x15181f, finish: 'metal', price: 0, pass: 25, how: 'Nivel 25 del pase' },
   { id: 'escamas', name: 'Escamas de Dragón', body: 0x6a1fb8, acc: 0xffc94a, neon: [1.6, 0.4, 2.2], finish: 'metal', price: 0, boss: 'dragon', how: 'Vence al Dragón Rey' },
   { id: 'magma', name: 'Piel de Gólem', body: 0x3a3a40, acc: 0xff6a1a, neon: [2.2, 0.7, 0.1], finish: 'mate', price: 0, boss: 'golem', how: 'Vence al Gólem Rey' },
   { id: 'neoncian', name: 'Neón Cian', body: 0x10141c, acc: 0x00e5ff, neon: [0.15, 1.5, 1.9], finish: 'brillo', price: 300 },
@@ -52,6 +54,7 @@ export const PAINTS = [
 export const RIMS = [
   { id: 'cromo', name: 'Cromo', price: 0 },
   { id: 'negra', name: 'Negras', color: 0x15181f, price: 50 },
+  { id: 'cometaR', name: 'Cometa', neon: [0.6, 2.6, 4], price: 0, pass: 16, how: 'Nivel 16 del pase' },
   { id: 'roja', name: 'Rojas', color: 0xd7261e, price: 80 },
   { id: 'blanca', name: 'Blancas', color: 0xf4f6fb, price: 80 },
   { id: 'dorada', name: 'Doradas', color: 0xffc94a, metal: true, price: 150 },
@@ -60,6 +63,8 @@ export const RIMS = [
 ];
 export const TRAILS = [
   { id: 'fuego', name: 'Fuego', col: [6, 2.2, 0.4], price: 0 },
+  { id: 'estelar', name: 'Polvo Estelar', col: [4, 3, 6], price: 0, pass: 5, how: 'Nivel 5 del pase' },
+  { id: 'aurora', name: 'Aurora', rainbow: true, col: [2, 5, 4], price: 0, pass: 20, how: 'Nivel 20 del pase' },
   { id: 'hielo', name: 'Hielo', col: [1.2, 3.2, 6], price: 120 },
   { id: 'veneno', name: 'Veneno', col: [1.2, 6, 0.8], price: 120 },
   { id: 'plasma', name: 'Plasma', col: [3.6, 0.8, 6], price: 150 },
@@ -70,10 +75,10 @@ export const TRAILS = [
 const CUSTOM_LIST = { paint: PAINTS, rim: RIMS, trail: TRAILS };
 const CUSTOM_DEF = { paint: 'orig', rim: 'cromo', trail: 'fuego' };
 const cust = () => (save.custom ||= { owned: { paint: [], rim: [], trail: [] }, paint: 'orig', rim: 'cromo', trail: 'fuego' });
-export const customOwned = (kind, id) => { const it = CUSTOM_LIST[kind].find(x => x.id === id); if (it?.boss) return !!(save.bossWins || {})[it.boss]; return it?.price === 0 || cust().owned[kind].includes(id); };
+export const customOwned = (kind, id) => { const it = CUSTOM_LIST[kind].find(x => x.id === id); if (it?.boss) return !!(save.bossWins || {})[it.boss]; if (it?.pass) return (save.season?.claimed || []).includes(it.pass); return it?.price === 0 || cust().owned[kind].includes(id); };
 export function winBoss(type, cup) { const w = (save.bossWins ||= {}); const first = !w[type]; w[type] = (w[type] || 0) + 1; (save.bossCups ||= {})[cup] = true; persist(); return first; }
 export const customSel = (kind) => CUSTOM_LIST[kind].find(x => x.id === cust()[kind]) || CUSTOM_LIST[kind].find(x => x.id === CUSTOM_DEF[kind]);
-export function buyCustom(kind, id) { const it = CUSTOM_LIST[kind].find(x => x.id === id); if (!it || it.boss || customOwned(kind, id) || save.paws < it.price) return false; save.paws -= it.price; cust().owned[kind].push(id); cust()[kind] = id; persist(); return true; }
+export function buyCustom(kind, id) { const it = CUSTOM_LIST[kind].find(x => x.id === id); if (!it || it.boss || it.pass || customOwned(kind, id) || save.paws < it.price) return false; save.paws -= it.price; cust().owned[kind].push(id); cust()[kind] = id; persist(); return true; }
 export function equipCustom(kind, id) { if (!customOwned(kind, id)) return false; cust()[kind] = id; persist(); return true; }
 // lo que recibe makeKart para el carro del jugador
 export const kartLook = () => { const p = customSel('paint'), r = customSel('rim'); return { paint: p.body != null ? p : null, rim: r.color != null || r.neon ? r : null }; };
@@ -171,3 +176,19 @@ export function finalStats(charId, kartId, upgrades = upgradesFor(kartId)) {
   const c = CHARS[charId].st; const m = KARTS.find(k => k.id === kartId).mod;
   return { vel: c[0] + m.vel + upgrades.motor * 0.18, acc: c[1] + m.acc + upgrades.llantas * 0.12, man: c[2] + m.man, peso: c[3] + m.peso + upgrades.peso * 0.2, off: m.off + upgrades.llantas * 0.05, turbo: 1 + upgrades.turbo * 0.08, derrape: 1 + upgrades.derrape * 0.1 };
 }
+
+// ---------- nivel de piloto y pase de temporada ----------
+export const xpNeed = (lv) => 100 + (lv - 1) * 30;
+export function pilot() { let xp = save.xp || 0, lv = 1; while (xp >= xpNeed(lv)) { xp -= xpNeed(lv); lv++; } return { lv, cur: xp, need: xpNeed(lv), pct: xp / xpNeed(lv) }; }
+export const SEASON = { id: 'T1', name: 'Temporada 1 · Fiebre Galáctica', ends: '2027-01-31', tiers: 30, perTier: 160 };
+const ssn = () => { if (!save.season || save.season.id !== SEASON.id) save.season = { id: SEASON.id, xp: 0, claimed: [] }; return save.season; };
+export const passTier = () => Math.min(SEASON.tiers, Math.floor(ssn().xp / SEASON.perTier));
+export const passPct = () => passTier() >= SEASON.tiers ? 1 : (ssn().xp % SEASON.perTier) / SEASON.perTier;
+const COIN_T = { 1: 60, 2: 80, 3: 100, 4: 120, 6: 150, 7: 120, 8: 180, 9: 150, 11: 200, 12: 220, 13: 180, 14: 250, 15: 300, 17: 250, 18: 280, 19: 300, 21: 320, 22: 350, 23: 300, 24: 400, 26: 400, 27: 450, 28: 500, 29: 600 };
+export const PASS = Array.from({ length: SEASON.tiers }, (_, i) => { const t = i + 1; const paint = PAINTS.find(x => x.pass === t), rim = RIMS.find(x => x.pass === t), trail = TRAILS.find(x => x.pass === t);
+  if (paint) return { t, kind: 'paint', id: paint.id, name: paint.name }; if (rim) return { t, kind: 'rim', id: rim.id, name: 'Rines ' + rim.name }; if (trail) return { t, kind: 'trail', id: trail.id, name: 'Estela ' + trail.name };
+  if (t === 30) return { t, kind: 'char', id: 'lumi', name: 'Piloto Lumi' }; return { t, kind: 'coins', n: COIN_T[t] || 100, name: (COIN_T[t] || 100) + ' monedas' }; });
+export const passClaimable = () => PASS.filter(r => r.t <= passTier() && !ssn().claimed.includes(r.t)).length;
+export function claimPass(t) { const r = PASS[t - 1]; const S2 = ssn(); if (!r || t > passTier() || S2.claimed.includes(t)) return null; S2.claimed.push(t); if (r.kind === 'coins') save.paws += r.n; if (r.kind === 'char' && !save.ownedChars.includes(r.id)) save.ownedChars.push(r.id); persist(); return r; }
+export function addXP(n) { const b = pilot().lv, bt = passTier(); save.xp = (save.xp || 0) + n; ssn().xp += n; persist(); return { n, lvUp: pilot().lv > b ? pilot().lv : 0, tierUp: passTier() > bt ? passTier() : 0 }; }
+export const xpForRace = (place, n, stars = 0) => Math.round(40 + Math.max(0, n - place) * 10 + stars * 15);
