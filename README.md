@@ -92,4 +92,4 @@ src/main.js   menús, HUD, controles y flujo del juego
 - 4 mundos × 3 niveles: Jungla Esmeralda, Costa Dorada, Picos Nevados y Cráter de Fuego.
 - El personaje corre, salta y gira (tornado). Cajas de madera, de rebote, de vida, TNT y de punto de control; cangrejos y escarabajos; púas; plataformas móviles y abismos.
 - 4 misiones por nivel (gemas): llegar a la meta, romper todas las cajas, ganarle al reloj y no perder vidas. Cada gema da 50 monedas.
-- El personaje corre solo hacia adelante. Computador: flechas ← → moverse, flecha ↑ saltar, barra espaciadora dar la vuelta, flecha ↓ frenar. Celular: deslizar a los lados para moverse, deslizar arriba para saltar, tocar para dar la vuelta.
+- Computador: barra espaciadora correr, flecha ↑ saltar, flechas ← → moverse, flecha ↓ retroceder, X o Shift dar la vuelta. Celular: mantener el dedo para correr, deslizar a los lados para moverse, deslizar arriba para saltar, tocar rápido para dar la vuelta.
