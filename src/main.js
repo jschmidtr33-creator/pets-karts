@@ -601,7 +601,7 @@ function buildHud() {
   path(); g.strokeStyle = 'rgba(11,15,23,.55)'; g.lineWidth = 16; g.stroke(); path(); g.strokeStyle = '#fff'; g.lineWidth = 8; g.stroke(); miniBg.c = c;
 }
 function center(text, cls = 'big', dur = 1100) { if (!hudEls) return; hudEls.center.innerHTML = `<div class="center bung ${cls} pop">${text}</div>`; clearTimeout(msgTimer); msgTimer = setTimeout(() => { if (hudEls) hudEls.center.innerHTML = ''; }, dur); }
-// Sin frases escritas en carrera: cada aviso suena en vez de mostrarse.
+// Cada aviso de carrera también suena.
 const TXT_SFX = [[/LÁSER/, 'laser'], [/ASTEROIDE|METEORITO|Lluvia de fuego/, 'meteor'], [/GRAVEDAD/, 'grav'], [/A PLANEAR/, 'glide'], [/ATAJO|CAMINO ALTERNO/, 'path'], [/COFRE|Bolsa|\+150/, 'chest'], [/Aro/, 'ring'], [/SÚPER ESTRELLA|Arrollaste/, 'star'], [/JEFE/, 'boss'], [/MONSTRUOS/, 'monster'], [/VENCISTE|Derrotaste/, 'win'], [/Congelaste/, 'freeze'], [/te robó/, 'stolen'], [/robaste/, 'steal'], [/Le diste|Martillazo|cayó en tu/, 'gotcha'], [/usó el Rayo/, 'thunder'], [/: \d+\/\d+/, 'gotcha']];
 const _txtT = {}; function txtSfx(t) { const m = TXT_SFX.find(([re]) => re.test(t)); if (!m) return; const now = performance.now(); if (now - (_txtT[m[1]] || 0) < 350) return; _txtT[m[1]] = now; audio.sfx(m[1]); }
 function feed(text, col = '#ff3b30') { if (!hudEls) return; const d = document.createElement('div'); d.className = 'dark'; d.style.borderColor = col; d.textContent = text; hudEls.feed.appendChild(d); setTimeout(() => d.remove(), 2800); while (hudEls.feed.children.length > 3) hudEls.feed.firstChild.remove(); }
@@ -636,8 +636,8 @@ function updateHud(dt) {
   for (const e of r.events) {
     if (e.type === 'count') center(String(e.n), 'pink', 900);
     else if (e.type === 'go') { center('¡YA!', 'big', 900); if (app.mission) feed('🎯 Misión: ' + MTXT[app.mission.type](app.mission.n)); }
-    else if (e.type === 'msg') { if (/VUELTA/.test(e.text)) center(e.text, 'big', 1400); else txtSfx(e.text); }
-    else if (e.type === 'feed') txtSfx(e.text);
+    else if (e.type === 'msg') { center(e.text, 'big', 1400); if (!/VUELTA/.test(e.text)) txtSfx(e.text); }
+    else if (e.type === 'feed') { feed(e.text); txtSfx(e.text); }
     if (e.type === 'finish' && r.net) online.send({ t: 'fin', time: r.player.finishTime });
     else if (e.type === 'vib') haptic(e.p);
     else if (e.type === 'boostfx') { const f = document.createElement('div'); f.className = 'boostfx'; hudEls.center.parentNode.appendChild(f); setTimeout(() => f.remove(), 700); }
