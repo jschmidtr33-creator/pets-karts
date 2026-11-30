@@ -65,8 +65,10 @@ function eyes(g, o) {
     if (lashes) for (let k = 0; k < 3; k++) { const l = caps(0.012, 0.07, M.black); P(l, sx * (0.07 + k * 0.035), 0.17 - k * 0.025, 0.04, 0, 0, sx * (-0.6 - k * 0.35)); e.add(l); }
     if (lids) { const lid = sph(0.175, o.lidMat, [0, 0.03, 0.005], [0.95, 0.6 * lids, 0.6]); lid.position.y = 0.11; e.add(lid); }
     g.add(e);
+    if (!glowIris && o.blush !== false) { const b = sph(0.085 * s, BLUSH, [sx * (spread + 0.07 * s), y - 0.19 * s, z - 0.015], [1.3, 0.62, 0.4]); b.rotation.y = sx * 0.5; g.add(b); }
   }
 }
+const BLUSH = new THREE.MeshStandardMaterial({ color: 0xff8fa8, roughness: 0.7 });
 function brows(g, mat, y, z, spread, angle) {
   for (const sx of [-1, 1]) { const b = caps(0.035, 0.16, mat); P(b, sx * spread, y, z, 0, 0, Math.PI / 2 + sx * angle); g.add(b); }
 }
@@ -292,18 +294,20 @@ export function makeCharacter(id) {
   // traje de piloto: tela con brillo suave, cuello, cremallera, emblema, hombreras y guantes
   const shirtM = phys({ color: shirt, roughness: 0.5, clearcoat: 0.35, clearcoatRoughness: 0.4 });
   const sc = new THREE.Color(shirt); const lum = sc.r * 0.3 + sc.g * 0.55 + sc.b * 0.15; const trimHex = lum > 0.55 ? 0x1b1d24 : 0xf4f6fb;
-  const trim = phys({ color: trimHex, roughness: 0.45, clearcoat: 0.6 }); const glove = phys({ color: 0x1b1d24, roughness: 0.55, clearcoat: 0.5 });
+  const trim = phys({ color: trimHex, roughness: 0.45, clearcoat: 0.6 }); const glove = phys({ color: 0xf2f3f7, roughness: 0.5, clearcoat: 0.4 });
   g.add(sph(0.42, shirtM, [0, 0.2, 0], [1.05, 0.9, 0.85]));
   const suitCollar = torus(0.24, 0.055, trim); P(suitCollar, 0, 0.5, 0.02, Math.PI / 2 - 0.15, 0, 0); g.add(suitCollar);
   g.add(P(new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.36, 0.02), M.chrome), 0, 0.27, 0.36, -0.35, 0, 0));
   const band = torus(0.405, 0.03, trim); P(band, 0, 0.17, 0, Math.PI / 2, 0, 0); band.scale.set(1.05, 0.85, 1); g.add(band);
-  g.add(P(new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.02, 24), M.gold), 0.17, 0.33, 0.33, Math.PI / 2 - 0.45, 0, 0));
+  { const st = new THREE.Shape(); for (let i = 0; i <= 10; i++) { const a = i / 10 * Math.PI * 2 + Math.PI / 2, r = i % 2 ? 0.035 : 0.085; i ? st.lineTo(Math.cos(a) * r, Math.sin(a) * r) : st.moveTo(Math.cos(a) * r, Math.sin(a) * r); } const em = new THREE.Mesh(new THREE.ExtrudeGeometry(st, { depth: 0.02, bevelEnabled: true, bevelSize: 0.008, bevelThickness: 0.008, bevelSegments: 2 }), M.gold); P(em, 0.17, 0.33, 0.33, -0.45, 0, 0); g.add(em); }
   for (const sx of [-1, 1]) {
     g.add(sph(0.14, trim, [sx * 0.36, 0.38, 0.02], [1, 0.7, 1]));
     const arm = caps(0.1, 0.42, shirtM); P(arm, sx * 0.38, 0.22, 0.35, Math.PI / 2 - 0.2, 0, sx * 0.35); g.add(arm);
     const cuff = torus(0.105, 0.035, trim); P(cuff, sx * 0.32, 0.2, 0.62, 0.2, sx * -0.35, 0); g.add(cuff);
-    g.add(sph(0.14, glove, [sx * 0.3, 0.2, 0.72], [1, 0.95, 1.05]));
+    g.add(sph(0.14, glove, [sx * 0.3, 0.2, 0.72], [1, 0.9, 1.1]));
+    g.add(sph(0.06, glove, [sx * 0.2, 0.25, 0.74], [0.9, 1.2, 1]));
     g.add(sph(0.05, trim, [sx * 0.3, 0.3, 0.7], [1.6, 0.5, 1]));
+    const stripe = caps(0.028, 0.36, trim); P(stripe, sx * 0.47, 0.25, 0.33, Math.PI / 2 - 0.2, 0, sx * 0.35); g.add(stripe);
   }
   g.traverse(o => { if (o.isMesh) o.castShadow = true; });
   g.userData.head = head;
