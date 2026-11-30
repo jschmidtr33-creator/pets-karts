@@ -133,6 +133,26 @@ export function makeRamps(scene, curve, ramps) {
   return out;
 }
 
+// ---------- agua con olas animadas, reflejo del cielo y destellos del sol ----------
+export const WATER_T = { value: 0 };
+export function waterMaterial({ color = 0x1690b8, opacity = 0.92, sky = 0x9fd6f0, scale = 1 } = {}) {
+  const m = new THREE.MeshStandardMaterial({ color, roughness: 0.06, metalness: 0.15, transparent: true, opacity, depthWrite: false });
+  m.onBeforeCompile = (sh) => { sh.uniforms.uT = WATER_T; sh.uniforms.uSky = { value: new THREE.Color(sky) }; sh.uniforms.uSc = { value: scale };
+    sh.vertexShader = 'varying vec3 vWPos;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    sh.fragmentShader = 'uniform float uT; uniform vec3 uSky; uniform float uSc; varying vec3 vWPos;\n' + sh.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+      vec2 wp = vWPos.xz * uSc; float t = uT; vec2 gw = vec2(0.0);
+      gw += vec2(cos(wp.x * 0.08 + t * 1.1), cos(wp.y * 0.06 + t * 0.9)) * 0.32;
+      gw += vec2(cos(wp.x * 0.21 - wp.y * 0.13 + t * 1.7), cos(wp.y * 0.19 + wp.x * 0.11 + t * 1.4)) * 0.17;
+      gw += vec2(cos(wp.x * 0.57 + wp.y * 0.41 + t * 2.6), cos(wp.y * 0.49 - wp.x * 0.33 + t * 2.2)) * 0.08;
+      vec3 nW = normalize(vec3(-gw.x, 1.0, -gw.y)); normal = normalize((viewMatrix * vec4(nW, 0.0)).xyz);`).replace('#include <opaque_fragment>', `float fr = pow(1.0 - max(dot(normal, normalize(vViewPosition)), 0.0), 3.0); outgoingLight = mix(outgoingLight, uSky, fr * 0.65);
+      #include <opaque_fragment>`); };
+  m.customProgramCacheKey = () => 'agua' + scale; return m;
+}
+function shoreFoam(m) { m.onBeforeCompile = (sh) => { sh.uniforms.uT = WATER_T; sh.vertexShader = 'varying vec3 vWP2;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvWP2 = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+  sh.fragmentShader = 'uniform float uT; varying vec3 vWP2;\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+    float dy = vWP2.y + 2.5; diffuseColor.rgb *= mix(0.68, 1.0, smoothstep(-0.3, 1.4, dy));
+    float fl = 0.25 + 0.22 * sin(uT * 1.2 + vWP2.x * 0.05); float foam = smoothstep(0.45, 0.0, abs(dy - fl)); foam *= 0.55 + 0.45 * sin(vWP2.x * 0.35 + vWP2.z * 0.2 + uT * 2.3);
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0), clamp(foam, 0.0, 1.0) * 0.9);`); }; m.customProgramCacheKey = () => 'espuma'; }
 export function buildWorld(scene, renderer, opts = {}) {
   if ((THEMES[opts.theme] || {}).space) return buildSpace(scene, renderer, opts);
   const th = THEMES[opts.theme || 'park']; const curve = opts.curve || trackCurve();
@@ -192,8 +212,9 @@ export function buildWorld(scene, renderer, opts = {}) {
   tg.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
   const grassTex = canvasTex(512, 512, (g, w, h) => { g.fillStyle = '#bdbdbd'; g.fillRect(0, 0, w, h); for (let i = 0; i < 40000; i++) { const v = 140 + Math.random() * 115 | 0; g.fillStyle = `rgba(${v},${v},${v},0.55)`; g.fillRect(Math.random() * w, Math.random() * h, 1.2, 2 + Math.random() * 5); } }, [220, 220]);
   const terrN = roadN.clone(); terrN.repeat.set(160, 160); terrN.needsUpdate = true; const terrain = new THREE.Mesh(tg, new THREE.MeshStandardMaterial({ vertexColors: true, map: grassTex, roughness: th.snow ? 0.6 : 0.95, normalMap: terrN, normalScale: new THREE.Vector2(0.8, 0.8) })); terrain.receiveShadow = true; terrain.name = 'terrain'; scene.add(terrain);
+  if (th.ocean) shoreFoam(terrain.material);
   let waterN = null; if (th.ocean) { waterN = (() => { const S = 256, c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d'); const img = g.createImageData(S, S); for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const a = Math.sin(x / S * Math.PI * 8 + Math.sin(y / S * Math.PI * 4) * 2), b = Math.cos(y / S * Math.PI * 6 + Math.sin(x / S * Math.PI * 2) * 3); const i = (y * S + x) * 4; img.data[i] = (a * 0.35 + 0.5) * 255; img.data[i + 1] = (b * 0.35 + 0.5) * 255; img.data[i + 2] = 255; img.data[i + 3] = 255; } g.putImageData(img, 0, 0); const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(60, 60); return t; })();
-    const w = new THREE.Mesh(new THREE.PlaneGeometry(6000, 6000), new THREE.MeshPhysicalMaterial({ color: 0x1b8fb5, roughness: 0.08, metalness: 0.1, clearcoat: 1, transparent: true, opacity: 0.92, normalMap: waterN, normalScale: new THREE.Vector2(0.6, 0.6) })); w.rotation.x = -Math.PI / 2; w.position.y = -2.5; w.userData.keep = true; scene.add(w); }
+    const w = new THREE.Mesh(new THREE.PlaneGeometry(6000, 6000), waterMaterial({ color: 0x1690b8, opacity: 0.93, sky: 0x9fd6f0 })); w.rotation.x = -Math.PI / 2; w.position.y = -2.5; w.userData.keep = true; scene.add(w); }
 
   // ---- vegetación ----
   const geos = { autumn: broadleaf(C(0xc2571a), C(0xffb340), 2), autumnRed: broadleaf(C(0x9a2a1a), C(0xff6a3d), 6), candy: broadleaf(C(0xff7ac8), C(0xffd6f0), 3), candy2: broadleaf(C(0x7ab8ff), C(0xd6ecff), 5), candy3: broadleaf(C(0xb38aff), C(0xffe08a), 7), dead: deadTree(), leaf: broadleaf(C(0x2f8a3a), C(0x7fd34e), 0), leafLight: broadleaf(C(0x4aa53a), C(0xb7e35a), 4), cherry: broadleaf(C(0xd9669a), C(0xffc2dc), 8), pine: pine(false), pineSnow: pine(true), palm: palm(), bush: bush(C(0x2f7f35), C(0x6cc24a)) };
@@ -221,7 +242,7 @@ export function buildWorld(scene, renderer, opts = {}) {
     for (let i = 0; i < nBand && kinds.length; i++) { const u = rnd(); const side = rnd() < 0.5 ? -1 : 1; const off = ROAD_W / 2 + 9 + Math.pow(rnd(), 1.4) * 55; const { p, n } = placeOnTrack(new THREE.Object3D(), curve, u, 0); const pos = p.clone().addScaledVector(n, side * off); const d = dist(pos.x, pos.z); if (d < ROAD_W / 2 + 7) continue; const h = hAt(pos.x, pos.z, d); if (th.ocean && h < -0.5) continue;
       const kind = kinds[(rnd() * kinds.length) | 0]; const nm = natPick(kind); if (!opts.nature[nm]) continue; (modelLists[nm] ||= []).push({ x: pos.x, y: h - 0.2, z: pos.z, s: 1.3 + rnd() * 0.8 }); } }
   for (const k in lists) if (lists[k].length) scatter(scene, geos[k], k === 'palm' ? vmatPalm : vmat, lists[k]);
-  for (const nm in modelLists) for (const part of opts.nature[nm]) { const mt = part.m.clone(); if (mt.color && !th.lava) { const hsl = {}; mt.color.getHSL(hsl); mt.color.setHSL(hsl.h, Math.min(1, hsl.s * 1.05), Math.min(0.6, hsl.l * 1.5 + 0.04)); } scatter(scene, part.g, mt, modelLists[nm], { cell: 600 }); }
+  for (const nm in modelLists) for (const part of opts.nature[nm]) { const mt = th.lava ? part.m.clone() : sway(part.m.clone(), '0.0045'); if (mt.color && !th.lava) { const hsl = {}; mt.color.getHSL(hsl); mt.color.setHSL(hsl.h, Math.min(1, hsl.s * 1.05), Math.min(0.6, hsl.l * 1.5 + 0.04)); } scatter(scene, part.g, mt, modelLists[nm], { cell: 600 }); }
   // pasto, flores, rocas al borde
   const tuftG = th.snow ? null : tuft(th.ocean ? C(0x6f8f3a) : C(0x2f7f2a), th.ocean ? C(0xc9d47a) : C(0x9be05a));
   const tufts = [], flowers = [], rocks = [], bushes = [];
@@ -231,14 +252,17 @@ export function buildWorld(scene, renderer, opts = {}) {
   if (tuftG && !th.lavaPools) scatter(scene, tuftG, vmatDS, tufts, { cast: false, lite: true });
   if (flowers.length && !th.lavaPools) scatter(scene, flower(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6 }), flowers, { cast: false, lite: true });
   scatter(scene, rock(th.snow ? 0x8a93a3 : 0x9a948a), rockMat, rocks);
-  if (th.lavaPools) {} else if (!th.snow && opts.nature && opts.nature.bush_1) { const bl = {}; for (const b of bushes) { const nm = natPick('bush'); (bl[nm] ||= []).push({ ...b, s: b.s * 0.8 }); } for (const nm in bl) for (const part of opts.nature[nm] || []) { const mt = part.m.clone(); if (mt.color) { const hsl = {}; mt.color.getHSL(hsl); mt.color.setHSL(hsl.h, hsl.s, Math.min(0.55, hsl.l * 1.5 + 0.04)); } scatter(scene, part.g, mt, bl[nm], { cell: 600 }); } }
+  if (th.lavaPools) {} else if (!th.snow && opts.nature && opts.nature.bush_1) { const bl = {}; for (const b of bushes) { const nm = natPick('bush'); (bl[nm] ||= []).push({ ...b, s: b.s * 0.8 }); } for (const nm in bl) for (const part of opts.nature[nm] || []) { const mt = sway(part.m.clone(), '0.008'); if (mt.color) { const hsl = {}; mt.color.getHSL(hsl); mt.color.setHSL(hsl.h, hsl.s, Math.min(0.55, hsl.l * 1.5 + 0.04)); } scatter(scene, part.g, mt, bl[nm], { cell: 600 }); } }
   else if (!th.snow) scatter(scene, geos.bush, vmat, bushes);
   else scatter(scene, rock(0xf4f8ff), rockMat, bushes.map(b => ({ ...b, s: b.s * 1.4, sy: 0.5 })));
 
   // ---- nubes pintadas ----
+  let cloudG = null;
   if (!th.night) { const tint = th.ocean ? [255, 214, 186] : th.lava ? [200, 150, 140] : [255, 255, 255]; const shade = th.ocean ? [236, 186, 170] : th.lava ? [170, 120, 110] : [222, 230, 244];
     const cloudTex = [0, 1, 2].map(v => canvasTex(512, 256, (g, W, H) => { const R = (a, b) => a + Math.random() * (b - a); for (let k = 0; k < 26; k++) { const x = R(70, W - 70), y = R(H * 0.35, H * 0.72), r = R(30, 85) * (1 - Math.abs(x - W / 2) / W); const gr = g.createRadialGradient(x, y - r * 0.35, r * 0.1, x, y, r); gr.addColorStop(0, `rgba(${tint},1)`); gr.addColorStop(0.62, `rgba(${tint},0.97)`); gr.addColorStop(0.86, `rgba(${shade},0.85)`); gr.addColorStop(1, `rgba(${shade},0)`); g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); } }));
-    for (let i = 0; i < 46; i++) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: cloudTex[i % 3], transparent: true, depthWrite: false, fog: false, opacity: 0.92 })); const a = rnd() * Math.PI * 2, R = 1000 + rnd() * 1200; sp.position.set(Math.cos(a) * R, 520 + rnd() * 380, Math.sin(a) * R); const s = 360 + rnd() * 380; sp.scale.set(s, s * 0.45, 1); scene.add(sp); } }
+    cloudG = new THREE.Group(); scene.add(cloudG); for (let i = 0; i < 46; i++) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: cloudTex[i % 3], transparent: true, depthWrite: false, fog: false, opacity: 0.92 })); const a = rnd() * Math.PI * 2, R = 1000 + rnd() * 1200; sp.position.set(Math.cos(a) * R, 520 + rnd() * 380, Math.sin(a) * R); const s = 360 + rnd() * 380; sp.scale.set(s, s * 0.45, 1); cloudG.add(sp); }
+    // capa baja de nubes cerca del horizonte para dar profundidad
+    for (let i = 0; i < 18; i++) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: cloudTex[i % 3], transparent: true, depthWrite: false, fog: false, opacity: 0.7 })); const a = rnd() * Math.PI * 2, R = 2100 + rnd() * 500; sp.position.set(Math.cos(a) * R, 170 + rnd() * 120, Math.sin(a) * R); const s = 700 + rnd() * 500; sp.scale.set(s, s * 0.3, 1); cloudG.add(sp); } }
 
   // ---- barreras, llantas y vallas ----
   const tireG = new THREE.TorusGeometry(0.55, 0.26, 12, 24); tireG.rotateX(Math.PI / 2);
@@ -327,7 +351,7 @@ export function buildWorld(scene, renderer, opts = {}) {
     // (el Lensflare de three.js dibujaba un cuadro negro con el postproceso: se usa un halo simple)
     const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: flareT(0.25, 1), color: new THREE.Color(1.2, 1.1, 0.95), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, toneMapped: false })); halo.position.copy(sun).multiplyScalar(2500); halo.scale.setScalar(900); halo.renderOrder = -1; scene.add(halo); }
   mergeStatic(scene);
-  let tt = 0; const update = (dt) => { tt += dt; wind.value = tt; if (waterN) { waterN.offset.x += dt * 0.012; waterN.offset.y += dt * 0.007; } };
+  let tt = 0; const update = (dt) => { tt += dt; wind.value = tt; WATER_T.value = tt; if (cloudG) cloudG.rotation.y += dt * 0.006; if (waterN) { waterN.offset.x += dt * 0.012; waterN.offset.y += dt * 0.007; } };
   return { curve, aimSun, sun, hAt, dist, th, light: sl, startLights, ramps, update };
 }
 
