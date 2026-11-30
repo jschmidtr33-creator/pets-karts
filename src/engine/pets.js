@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { HERO_CHARS, makeHero } from './heroes.js';
 const V3 = THREE.Vector3;
 const phys = (o) => new THREE.MeshPhysicalMaterial(o);
 const std = (o) => new THREE.MeshStandardMaterial(o);
@@ -49,6 +50,7 @@ export const CHARS = {
   fenix:   { name: 'Fénix', breed: 'Ave de fuego', vibe: 'Legendario', kart: [0xff5a1f, 0xffe066], num: 77, st: [5, 5, 4, 3] },
   lumi:    { name: 'Lumi', breed: 'Unicornio', vibe: 'Mágica', kart: [0xff8fd8, 0x8fd3ff], num: 33, st: [5, 5, 5, 3] }
 };
+Object.assign(CHARS, HERO_CHARS);
 
 function eyes(g, o) {
   const { y = 0.08, z = 0.5, spread = 0.26, s = 1, iris = 0x3b2a1e, lashes = false, cat = false, glowIris = false, lids = 0 } = o;
@@ -117,6 +119,7 @@ function collar(g, mat, y, R = 0.36, spikes = false, tag = null) {
 function scarf(g, mat, y, R = 0.36) { const c = torus(R, 0.08, mat); P(c, 0, y, 0, Math.PI / 2, 0, 0); g.add(c); const knot = sph(0.1, mat, [0.18, y - 0.05, R * 0.85]); g.add(knot); const tail = caps(0.06, 0.25, mat); P(tail, 0.24, y - 0.22, R * 0.8, 0.2, 0, 0.35); tail.scale.z = 0.5; g.add(tail); }
 
 export function makeCharacter(id) {
+  if (HERO_CHARS[id]) return makeHero(id);
   const g = new THREE.Group(); const head = new THREE.Group(); head.position.y = 0.98; g.add(head);
   let furMain = fur(0xffffff), shirt = 0xffffff, bodyFur = null;
   const add = (m) => { head.add(m); return m; };

@@ -3,9 +3,10 @@ import EXTRA from './tracks-extra.json';
 import { CHARS } from '../engine/pets.js';
 export { CHARS };
 
-export const CHAR_ORDER = ['kiara', 'michi', 'volt', 'nova', 'bao', 'zorg', 'ronin', 'tibu', 'draco', 'catrina', 'yeti', 'tito', 'bruno', 'octavia', 'fenix', 'lumi'];
+import { HERO_ORDER, HERO_PRICE } from '../engine/heroes.js';
+export const CHAR_ORDER = [...HERO_ORDER, 'kiara', 'michi', 'volt', 'nova', 'bao', 'zorg', 'ronin', 'tibu', 'draco', 'catrina', 'yeti', 'tito', 'bruno', 'octavia', 'fenix', 'lumi'];
 // Precio en monedas de cada piloto (0 = gratis desde el inicio)
-export const CHAR_PRICE = { kiara: 0, michi: 0, volt: 0, nova: 0, bao: 0, zorg: 150, ronin: 200, tibu: 300, draco: 400, catrina: 500, yeti: 600, tito: 800, bruno: 1000, octavia: 1200, fenix: 1500, lumi: 1800 };
+export const CHAR_PRICE = { ...HERO_PRICE, kiara: 0, michi: 0, volt: 0, nova: 0, bao: 0, zorg: 150, ronin: 200, tibu: 300, draco: 400, catrina: 500, yeti: 600, tito: 800, bruno: 1000, octavia: 1200, fenix: 1500, lumi: 1800 };
 // Pilotos que se desbloquean ganando copas
 export const CHAR_UNLOCK = { catrina: { cup: 'hueso', text: 'Gana la Copa Nitro' }, yeti: { cup: 'estambre', text: 'Gana la Copa Rayo' } };
 
@@ -144,7 +145,7 @@ export const pawsFor = (pos, coins) => coins * 10 + [150, 110, 80, 60, 45, 35, 2
 // ---------- progreso guardado (un perfil por nombre de jugador) ----------
 const OLD_KEY = 'racekarts.save.v1', PKEY = 'racekarts.profiles.v1', LAST = 'racekarts.last';
 const ZERO_UP = () => ({ motor: 0, llantas: 0, turbo: 0, derrape: 0, peso: 0 });
-const fresh = () => ({ name: '', stars: {}, cupsWon: {}, paws: 0, kartUps: {}, ownedChars: [], ownedKarts: ['classic'], kart: 'classic', char: 'kiara', settings: { music: 0.6, sfx: 0.8, quality: 'alta' }, seenNew: {} });
+const fresh = () => ({ name: '', stars: {}, cupsWon: {}, paws: 0, kartUps: {}, ownedChars: [], ownedKarts: ['classic'], kart: 'classic', char: 'voltio', settings: { music: 0.6, sfx: 0.8, quality: 'alta' }, seenNew: {} });
 function readProfiles() { try { return JSON.parse(localStorage.getItem(PKEY) || '{}'); } catch { return {}; } }
 function fix(s) {
   s = { ...fresh(), ...s };
