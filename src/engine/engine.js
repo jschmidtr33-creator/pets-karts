@@ -128,6 +128,19 @@ export function bakeGroup(group, opts = {}) {
 }
 const _rim = (m, col = 0xffffff, k = 0.35) => { m.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n  { float fr = pow(1.0 - clamp(dot(normalize(vNormal), normalize(vViewPosition)), 0.0, 1.0), 3.0); totalEmissiveRadiance += mix(vec3(${new THREE.Color(col).r.toFixed(3)}, ${new THREE.Color(col).g.toFixed(3)}, ${new THREE.Color(col).b.toFixed(3)}), diffuseColor.rgb * 1.4, 0.55) * fr * ${k.toFixed(2)}; }`); }; m.customProgramCacheKey = () => 'rim' + k; return m; };
 const _bakeMats = { paint: _rim(new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.32, metalness: 0.2, clearcoat: 1, clearcoatRoughness: 0.06 }), 0xfff2d8, 0.26), matte: _rim(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, metalness: 0.02 }), 0xfff2d8, 0.2), metal: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.18, metalness: 1 }), gloss: new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.06, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.02 }), fur: _rim(new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.58, metalness: 0, sheen: 1, sheenRoughness: 0.42, sheenColor: new THREE.Color(0xffffff), clearcoat: 0.12, clearcoatRoughness: 0.5 }), 0xfff4e6, 0.3), glow: new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }) };
+// Ojos vivos: parpadeo aleatorio, mirada hacia la curva y gestos (1 = feliz, 2 = golpeado, 3 = triste).
+export function animFace(ch, dt, mood = 0, look = 0) {
+  const E = ch && ch.userData.eyes; if (!E || !E.length) return; const u = ch.userData;
+  if (u.bt === undefined) u.bt = 0.8 + Math.random() * 2.5; u.bt -= dt; let sy = 1;
+  if (u.bt < 0) { const p = -u.bt / 0.16; if (p >= 1) u.bt = Math.random() < 0.2 ? 0.25 : 1.8 + Math.random() * 3.2; else sy = 0.08 + Math.abs(1 - 2 * p) * 0.92; }
+  u.mood = (u.mood || 0) + ((mood === 1 ? 1 : 0) - (u.mood || 0)) * Math.min(1, dt * 10);
+  u.hurt = (u.hurt || 0) + ((mood === 2 || mood === 3 ? 1 : 0) - (u.hurt || 0)) * Math.min(1, dt * 10);
+  u.lk = (u.lk || 0) + (look - (u.lk || 0)) * Math.min(1, dt * 6);
+  for (const e of E) { const d = e.userData.eye, sx = Math.sign(e.position.x) || 1;
+    e.scale.set(d.s * (1 + u.mood * 0.06), d.s * Math.min(sy, 1 - u.mood * 0.55 - u.hurt * 0.35), d.s);
+    e.rotation.z = u.hurt * sx * (mood === 3 ? 0.3 : -0.32) + u.mood * sx * -0.08;
+    e.rotation.y = d.ry + u.lk * 0.22; }
+}
 // Kart listo para jugar: ruedas delanteras separadas (para girar) y el resto fusionado.
 export function bakeKart(k, opts = {}) {
   // ruedas (giran), piloto (se anima) y carrocería se fusionan por separado
@@ -137,6 +150,7 @@ export function bakeKart(k, opts = {}) {
   if (rear.length === 2 && Math.abs(rear[0].position.z - rear[1].position.z) < 0.01 && Math.abs(rear[0].position.y - rear[1].position.y) < 0.01) { // un solo eje trasero = menos mallas
     const ax = new THREE.Group(); ax.position.set(0, rear[0].position.y, rear[0].position.z); ax.userData.r = rear[0].userData.r; k.add(ax); for (const w of rear) { w.position.y = 0; w.position.z = 0; ax.add(w); } wheels.splice(0, wheels.length, ...front, ax); rear = [ax]; }
   const sep = [...wheels]; if (k.userData.char && !opts.lite) sep.push(k.userData.char); if (opts.lite) k.userData.char = null;
+  if (k.userData.char && !opts.lite) { const E = []; k.userData.char.traverse(o => { if (o.userData.eye) E.push(o); }); for (const e of E) bakeGroup(e, { shadow: false }); k.userData.char.userData.eyes = E; }
   for (const g of sep) bakeGroup(g);
   for (const w of wheels) w.rotation.order = 'YXZ';
   bakeGroup(k, { skip: (o) => sep.some(w => { let p = o.parent; while (p) { if (p === w) return true; p = p.parent; } return false; }) });

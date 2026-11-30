@@ -1,5 +1,5 @@
 // Lógica de carrera: física arcade, IA, premios, trampas, vueltas y efectos.
-import { THREE, makeKart, bakeKart, mergeStatic, ROAD_W, glow, rnd } from '../engine/engine.js';
+import { THREE, makeKart, bakeKart, mergeStatic, animFace, ROAD_W, glow, rnd } from '../engine/engine.js';
 import { buildWorld } from '../engine/world.js';
 import * as IT from '../engine/items.js';
 import * as MON from '../engine/monsters.js';
@@ -504,7 +504,7 @@ export class Race {
       const k = top[i]; if (!k) return; const km = bakeKart(makeKart(k.id, { body: k.body, ...(k.isPlayer ? this.look : k.info?.look || {}) })); km.position.set(x, 0.4 + h, 0); km.rotation.y = 0.35 * Math.sign(-x || 0.0001) * (x ? 1 : 0); g.add(km); P.karts.push({ m: km, n, ph: i }); });
     this.podium = P;
   }
-  _podiumFx(dt) { const P = this.podium; for (const pk of P.karts) { const ch = pk.m.userData.char; if (!ch || !ch.userData.base) continue; const t = P.t * (pk.n === 1 ? 7 : 5) + pk.ph; ch.position.y = ch.userData.base.y + Math.abs(Math.sin(t)) * (pk.n === 1 ? 0.6 : 0.35); ch.rotation.y = Math.sin(P.t * 2 + pk.ph) * 0.6; ch.rotation.z = Math.sin(t * 0.5) * 0.12; }
+  _podiumFx(dt) { const P = this.podium; for (const pk of P.karts) { const ch = pk.m.userData.char; if (!ch || !ch.userData.base) continue; const t = P.t * (pk.n === 1 ? 7 : 5) + pk.ph; ch.position.y = ch.userData.base.y + Math.abs(Math.sin(t)) * (pk.n === 1 ? 0.6 : 0.35); ch.rotation.y = Math.sin(P.t * 2 + pk.ph) * 0.6; ch.rotation.z = Math.sin(t * 0.5) * 0.12; animFace(ch, dt, pk.n <= 3 ? 1 : 0); }
     for (let i = 0; i < 3; i++) { const a = rnd() * Math.PI * 2, r = rnd() * 6; this.solidP.emit(new V3(P.c.x + Math.cos(a) * r, P.c.y + 9 + rnd() * 2, P.c.z + Math.sin(a) * r), new V3((rnd() - 0.5) * 2, -2 - rnd() * 2, (rnd() - 0.5) * 2), 3.2, new THREE.Color().setHSL(rnd(), 1, 0.55), 0.1, 3); }
     if (rnd() < dt * 1.5) { const p = new V3(P.c.x + (rnd() - 0.5) * 30, P.c.y + 18 + rnd() * 8, P.c.z + (rnd() - 0.5) * 30); const col = new THREE.Color().setHSL(rnd(), 1, 0.6).multiplyScalar(4); for (let i = 0; i < 40; i++) { const v = new V3(rnd() - 0.5, rnd() - 0.5, rnd() - 0.5).normalize().multiplyScalar(9 + rnd() * 3); this.glowS.emit(p, v, 1.2, col, 0.5, { grav: 4, drag: 1.2 }); } audio.sfx('boom'); } }
   // ---------- terreno: utilidades ----------
@@ -843,6 +843,7 @@ export class Race {
       const ch = ud.char; if (ch && ch.userData.base) { const B = ch.userData.base, sp = clamp(Math.abs(k.speed) / 40, 0, 1); const ht = (k.hitT || 0) > 0 ? (k.hitT -= dt) : 0; let rz = k.steer * 0.2 * sp + k.drift * 0.16, rx = (k.boost > 0 ? 0.14 : 0) - (k.acc || 0) * 0.04, ry = 0, y = B.y + Math.abs(Math.sin(this.time * 18 + k.pos.x)) * (k.offroad ? 0.06 : 0.012) * sp + k.squash * 0.6;
         if (ht > 0) { rz += Math.sin(ht * 30) * 0.35 * ht; ry = Math.sin(ht * 20) * 0.5 * ht; y += ht * 0.3; }
         if (k.finished) { const t = this.time - (k.finT || this.time); if (k.place <= 3) { y += Math.abs(Math.sin(t * 7)) * 0.35; ry = Math.sin(t * 3) * 0.6; } else { rz = 0.1; rx = 0.15; } }
+        animFace(ch, dt, ht > 0 || k.spin > 0 ? 2 : k.finished ? (k.place <= 3 ? 1 : 3) : (k.boost > 0 || k.trick > 0 || (k.air && k.gliding)) ? 1 : 0, -k.steer);
         if (k.air && !k.gliding) { rx -= 0.25; y += 0.08; } if (k.trick > 0) ry += (1 - k.trick) * Math.PI * 2;
         ch.rotation.x += (rx - ch.rotation.x) * Math.min(1, dt * 10); ch.rotation.z += (rz - ch.rotation.z) * Math.min(1, dt * 10); ch.rotation.y = ry; ch.position.y = y; }
       const fl = k.boost > 0; for (const f of k.flames) { f.visible = fl; if (fl) f.scale.set(1, 0.8 + Math.random() * 0.5, 1); }

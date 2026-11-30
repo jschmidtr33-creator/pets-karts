@@ -54,7 +54,7 @@ function eyes(g, o) {
   const { y = 0.08, z = 0.5, spread = 0.26, s = 1, iris = 0x3b2a1e, lashes = false, cat = false, glowIris = false, lids = 0 } = o;
   const irisM = glowIris ? glow(2.6, 2.0, 0.2) : gloss(iris, { roughness: 0.15 });
   for (const sx of [-1, 1]) {
-    const e = new THREE.Group(); e.position.set(sx * spread, y, z); e.scale.setScalar(s); e.rotation.y = sx * 0.28;
+    const e = new THREE.Group(); e.position.set(sx * spread, y, z); e.scale.setScalar(s); e.rotation.y = sx * 0.28; e.userData.eye = { s, ry: sx * 0.28 };
     e.add(sph(0.17, M.white, [0, 0, 0], [0.92, 1.18, 0.55]));
     e.add(sph(0.12, irisM, [0, -0.01, 0.066], [0.92, 1.12, 0.5]));
     if (!glowIris) e.add(sph(0.085, gloss(new THREE.Color(iris).lerp(new THREE.Color(0xffffff), 0.35).getHex(), { roughness: 0.15 }), [0, -0.035, 0.085], [0.92, 0.8, 0.4]));
