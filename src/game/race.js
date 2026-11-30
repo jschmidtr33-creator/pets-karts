@@ -740,7 +740,7 @@ export class Race {
     else if (kind === 'freeze') { k.frozen = 1.7; k.speed *= 0.1; k.drift = 0; k.boost = 0; }
     else if (kind === 'lift') { k.spin = 1.2; k.vy = 9; k.air = true; k.speed *= 0.4; k.drift = 0; k.coins = Math.max(0, k.coins - 2); }
     this._burst(k.pos.clone().setY(2.5 + k.y), 'hit');
-    if (k.isPlayer) { this.st.hits++; this.shake = 0.45; audio.sfx(kind === 'mud' ? 'splash' : kind === 'slip' ? 'slip' : 'hit'); this.events.push({ type: 'hit' }); }
+    if (k.isPlayer) { this.st.hits++; this.shake = 0.45; audio.sfx(kind === 'mud' ? 'splash' : kind === 'slip' ? 'slip' : kind === 'glue' ? 'glue' : kind === 'lift' ? 'tornado' : kind === 'freeze' ? 'freeze' : 'hit'); this.events.push({ type: 'hit' }); }
     return true;
   }
   _updateHazards(dt) {

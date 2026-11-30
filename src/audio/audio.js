@@ -167,6 +167,23 @@ export class GameAudio {
       case 'finish': [[72, 0], [76, 0.12], [79, 0.24], [84, 0.36], [79, 0.56], [84, 0.68]].forEach(([n, o]) => { this._tone('square', mtof(n), t + o, 0.2, 0.14, d, { verb: true }); this._tone('triangle', mtof(n - 12), t + o, 0.2, 0.2, d); }); break;
       case 'buy': [76, 79, 84, 88].forEach((n, k) => this._tone('triangle', mtof(n), t + k * 0.06, 0.2, 0.18, d)); break;
       case 'unlock': [60, 64, 67, 72, 76, 79, 84].forEach((n, k) => this._tone('square', mtof(n), t + k * 0.06, 0.25, 0.1, d, { verb: true })); break;
+      case 'warn': [0, 0.22].forEach(o => { this._tone('square', 880, t + o, 0.1, 0.1, d, { lp: 2500 }); this._tone('square', 660, t + o + 0.1, 0.1, 0.1, d, { lp: 2500 }); }); break;
+      case 'laser': this._tone('sawtooth', 1800, t, 0.35, 0.1, d, { slide: 300, lp: 3500 }); this._tone('square', 2400, t + 0.05, 0.2, 0.05, d, { slide: 600 }); break;
+      case 'meteor': this._tone('sine', 1400, t, 0.9, 0.12, d, { slide: 250 }); this._noise(t + 0.5, 0.6, 0.3, d, 'lowpass', 1200, 1, { sweep: 150 }); break;
+      case 'chest': [72, 76, 79, 84, 88, 91].forEach((n, k) => this._tone('triangle', mtof(n), t + k * 0.05, 0.3, 0.14, d, { verb: true })); this._noise(t, 0.4, 0.12, d, 'highpass', 6000); break;
+      case 'ring': [84, 91].forEach((n, k) => this._tone('sine', mtof(n), t + k * 0.06, 0.35, 0.16, d, { verb: true })); break;
+      case 'gotcha': this._tone('square', 220, t, 0.12, 0.14, d, { slide: 660, lp: 2500 }); [76, 81].forEach((n, k) => this._tone('triangle', mtof(n), t + 0.12 + k * 0.07, 0.12, 0.14, d)); break;
+      case 'steal': this._noise(t, 0.18, 0.25, d, 'bandpass', 3000, 2, { sweep: 6000 }); this._tone('triangle', 900, t + 0.08, 0.15, 0.14, d, { slide: 1500 }); break;
+      case 'stolen': this._tone('square', 500, t, 0.35, 0.12, d, { slide: 180, lp: 1500 }); break;
+      case 'freeze': for (let k = 0; k < 10; k++) this._tone('sine', 2000 + Math.random() * 2500, t + k * 0.03, 0.15, 0.05, d); this._noise(t, 0.5, 0.15, d, 'highpass', 5000); break;
+      case 'glue': this._tone('sine', 160, t, 0.4, 0.25, d, { slide: 70, vib: true }); this._noise(t, 0.3, 0.2, d, 'lowpass', 500); break;
+      case 'tornado': this._noise(t, 1, 0.35, d, 'bandpass', 300, 2, { sweep: 2000 }); break;
+      case 'monster': this._tone('sawtooth', 95, t, 0.6, 0.25, d, { slide: 60, lp: 700, vib: true }); this._noise(t, 0.5, 0.2, d, 'lowpass', 400); break;
+      case 'boss': [43, 43, 46].forEach((n, k) => this._tone('sawtooth', mtof(n), t + k * 0.25, 0.4, 0.2, d, { lp: 900 })); break;
+      case 'star': for (let k = 0; k < 8; k++) this._tone('triangle', mtof(79 + k * 2), t + k * 0.04, 0.12, 0.12, d); break;
+      case 'win': [72, 76, 79, 84].forEach((n, k) => this._tone('square', mtof(n), t + k * 0.09, 0.18, 0.12, d, { lp: 4000 })); break;
+      case 'path': [79, 83, 86].forEach((n, k) => this._tone('triangle', mtof(n), t + k * 0.05, 0.2, 0.14, d)); break;
+      case 'grav': this._tone('sine', 120, t, 0.8, 0.2, d, { slide: 480, vib: true }); break;
       case 'wrong': this._tone('square', 200, t, 0.2, 0.12, d, { lp: 1200 }); break;
     }
   }
