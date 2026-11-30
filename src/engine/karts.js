@@ -19,6 +19,7 @@ function numberMat(n, bg) { const key = n + bg; if (!numCache.has(key)) numCache
 // ---------- ruedas ----------
 function makeWheel(kind, r, w, hub, rimM, accM) {
   const g = new THREE.Group(); const rot = (m) => { m.rotation.z = Math.PI / 2; return m; };
+  if (kind === 'hover') { const pad = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 1.1, w * 0.5, 24), M.darkMetal); pad.position.y = -r * 0.55; g.add(pad); const glw = new THREE.Mesh(new THREE.CircleGeometry(r * 0.95, 24), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.6, 2.4, 4), toneMapped: false })); glw.rotation.x = Math.PI / 2; glw.position.y = -r * 0.8; g.add(glw); const ring = new THREE.Mesh(new THREE.TorusGeometry(r * 0.75, 0.05, 6, 24), new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 3, 5), toneMapped: false })); ring.rotation.x = Math.PI / 2; ring.position.y = -r * 0.82; g.add(ring); return g; }
   const knob = kind === 'knobby' || kind === 'monster' || kind === 'offroad';
   g.add(rot(new THREE.Mesh(new THREE.CylinderGeometry(r * (knob ? 0.93 : 1), r * (knob ? 0.93 : 1), w, 30, 1), M.rubber)));
   for (const s of [-1, 1]) { const sw = new THREE.Mesh(new THREE.TorusGeometry(r * (knob ? 0.9 : 0.97) - 0.03, Math.min(0.09, w * 0.16), 8, 30), M.rubber); sw.rotation.y = Math.PI / 2; sw.position.x = s * w * 0.44; g.add(sw); }
@@ -158,6 +159,70 @@ const BODIES = {
     return { wheels: { kind: 'monster', rear: [1.05, 0.9, 1.5, -1.5], front: [1.05, 0.9, 1.5, 1.5] }, driver: [0, Y + 0.55, -0.15], plates: [[-1.16, Y + 0.35, 0.3, 0, -Math.PI / 2], [1.16, Y + 0.35, 0.3, 0, Math.PI / 2]], exhaust: [] };
   }
 };
+Object.assign(BODIES, {
+  formula(b, P) { // monoplaza tipo Fórmula
+    const { box, sym, add, tube } = b;
+    add(new THREE.CapsuleGeometry(0.42, 3.4, 8, 20), P.paint, [0, 0.5, 0.1], [Math.PI / 2, 0, 0], [1.25, 1, 0.75]);
+    add(new THREE.ConeGeometry(0.42, 1.2, 20), P.paint, [0, 0.45, 2.4], [Math.PI / 2, 0, 0], [1.25, 1, 0.65]);
+    box(2.5, 0.06, 0.55, 0.03, P.acc, [0, 0.25, 2.55]); sym(s => box(0.06, 0.32, 0.55, 0.02, P.acc, [s * 1.25, 0.36, 2.55]));
+    sym(s => box(0.55, 0.38, 1.6, 0.15, P.paint, [s * 0.62, 0.5, -0.45]));
+    box(0.95, 0.5, 0.9, 0.2, M.seat, [0, 0.72, -0.25]);
+    tube([0, 1.0, 0.35], [0, 1.45, -0.35], 0.05, M.darkMetal); sym(s => tube([s * 0.35, 0.8, -0.6], [0, 1.45, -0.35], 0.05, M.darkMetal));
+    add(new THREE.CylinderGeometry(0.22, 0.28, 0.5, 14), P.acc, [0, 1.15, -0.85], [0.2, 0, 0]);
+    box(2.2, 0.08, 0.6, 0.04, P.acc, [0, 1.25, -2.05], [0.15, 0, 0]); sym(s => box(0.05, 0.6, 0.75, 0.02, P.paint, [s * 1.1, 1.05, -2.05])); box(0.1, 0.55, 0.3, 0.03, M.darkMetal, [0, 0.9, -1.95]);
+    sym(s => { tube([s * 0.4, 0.5, 1.3], [s * 0.95, 0.42, 1.55], 0.035, M.darkMetal); tube([s * 0.5, 0.5, -1.0], [s * 1.0, 0.45, -1.4], 0.035, M.darkMetal); });
+    box(0.3, 0.06, 0.05, 0.02, TAIL, [0, 0.62, -2.08]);
+    return { wheels: { kind: 'slick', rear: [0.52, 0.66, 1.15, -1.4], front: [0.44, 0.5, 1.1, 1.55] }, driver: [0, 0.58, -0.2], plates: [[0, 0.62, 2.0, -1.0, 0], [-0.9, 0.55, -0.45, 0, -Math.PI / 2], [0.9, 0.55, -0.45, 0, Math.PI / 2]], exhaust: [[0, 0.7, -1.75]] };
+  },
+  rally(b, P) { // hatchback de rally
+    const { box, sym, add } = b;
+    box(2.2, 0.62, 3.8, 0.22, P.paint, [0, 0.78, 0]);
+    box(1.9, 0.5, 1.8, 0.2, P.paint, [0, 1.3, -0.5]); box(1.6, 0.12, 1.4, 0.05, M.seat, [0, 1.58, -0.5]);
+    add(new RBG(1.75, 0.5, 0.05, 3, 0.02), GLASS, [0, 1.3, 0.45], [-0.6, 0, 0]);
+    box(0.5, 0.14, 0.55, 0.05, M.black, [0, 1.62, -0.2]);
+    box(2.0, 0.07, 0.45, 0.03, P.acc, [0, 1.6, -1.45]);
+    box(2.25, 0.1, 1.2, 0.04, P.acc, [0, 0.9, 1.2]);
+    for (let i = 0; i < 4; i++) b.lamp(0.14, HEAD, [-0.66 + i * 0.44, 1.05, 1.92]);
+    sym(s => { box(0.5, 0.45, 0.05, 0.02, M.black, [s * 0.95, 0.4, -1.75]); box(0.2, 0.12, 0.05, 0.03, TAIL, [s * 0.85, 0.98, -1.92]); for (const z of [-1.3, 1.3]) add(new THREE.TorusGeometry(0.58, 0.07, 8, 30, Math.PI), M.black, [s * 1.1, 0.5, z], [0, Math.PI / 2, 0]); });
+    box(2.3, 0.18, 0.22, 0.06, M.darkMetal, [0, 0.45, 1.95]);
+    return { wheels: { kind: 'offroad', rear: [0.52, 0.5, 1.1, -1.3], front: [0.52, 0.5, 1.1, 1.3] }, driver: [0, 1.0, -0.55], plates: [[-1.11, 0.85, 0.2, 0, -Math.PI / 2], [1.11, 0.85, 0.2, 0, Math.PI / 2]], exhaust: [[0.6, 0.45, -1.95]] };
+  },
+  muscle(b, P) { // muscle car americano
+    const { box, sym, add, tube } = b;
+    box(2.3, 0.55, 4.6, 0.18, P.paint, [0, 0.66, 0]);
+    box(0.9, 0.18, 1.2, 0.08, M.darkMetal, [0, 1.0, 1.3]); add(new THREE.CylinderGeometry(0.18, 0.22, 0.25, 14), M.chrome, [0, 1.15, 1.3]);
+    sym(s => box(0.28, 0.02, 4.4, 0.01, P.acc, [s * 0.3, 0.945, 0]));
+    box(1.95, 0.22, 1.5, 0.08, M.seat, [0, 0.95, -0.55]); add(new RBG(1.9, 0.42, 0.05, 3, 0.02), GLASS, [0, 1.15, 0.35], [-0.55, 0, 0]);
+    box(2.1, 0.25, 0.08, 0.04, M.black, [0, 0.72, 2.3]); for (let i = 0; i < 6; i++) box(0.05, 0.18, 0.05, 0.02, M.chrome, [-0.5 + i * 0.2, 0.72, 2.34]);
+    sym(s => { b.lamp(0.15, HEAD, [s * 0.8, 0.72, 2.34]); box(0.5, 0.12, 0.05, 0.03, TAIL, [s * 0.65, 0.78, -2.31]); });
+    box(2.0, 0.07, 0.4, 0.03, P.acc, [0, 1.05, -2.15]); sym(s => box(0.06, 0.14, 0.3, 0.02, P.acc, [s * 0.9, 0.98, -2.15]));
+    tube([-1.1, 0.42, 2.32], [1.1, 0.42, 2.32], 0.07, M.chrome); tube([-1.1, 0.42, -2.32], [1.1, 0.42, -2.32], 0.07, M.chrome);
+    sym(s => { for (const z of [-1.5, 1.5]) add(new THREE.TorusGeometry(0.6, 0.06, 8, 30, Math.PI), M.black, [s * 1.14, 0.52, z], [0, Math.PI / 2, 0]); tube([s * 1.05, 0.35, 0.6], [s * 1.05, 0.35, -1.0], 0.07, M.chrome); });
+    return { wheels: { kind: 'sport', rear: [0.56, 0.62, 1.12, -1.5], front: [0.5, 0.52, 1.08, 1.5] }, driver: [0, 0.66, -0.55], plates: [[-1.16, 0.65, 0.4, 0, -Math.PI / 2], [1.16, 0.65, 0.4, 0, Math.PI / 2]], exhaust: [[-0.6, 0.35, -2.35], [0.6, 0.35, -2.35]] };
+  },
+  bomberos(b, P) { // camión de bomberos
+    const { box, sym, add, tube } = b; const red = std({ color: 0xd7261e, roughness: 0.35, metalness: 0.2 }); const C = M.chrome;
+    box(2.3, 1.1, 4.6, 0.15, red, [0, 1.25, -0.1]);
+    box(2.2, 0.9, 1.5, 0.15, red, [0, 1.95, 1.4]); box(1.7, 0.2, 1.1, 0.06, M.seat, [0, 2.42, 1.15]); add(new RBG(1.9, 0.5, 0.05, 3, 0.02), GLASS, [0, 2.15, 2.15]);
+    for (let i = 0; i < 3; i++) box(2.32, 0.06, 4.4, 0.02, i === 1 ? std({ color: 0xffffff, roughness: 0.5 }) : C, [0, 0.95 + i * 0.25, -0.1]);
+    sym(s => { for (let i = 0; i < 3; i++) box(0.05, 0.6, 0.9, 0.04, C, [s * 1.16, 1.35, -1.6 + i * 1.0]); });
+    sym(s => { box(0.4, 0.18, 0.2, 0.06, glow(4, 0.3, 0.2), [s * 0.55, 2.5, 1.85]); box(0.4, 0.18, 0.2, 0.06, glow(0.4, 1, 5), [s * 0.15 - 0.0, 2.5, 1.85]); });
+    const lad = [[-0.45, 2.05, -2.2], [0.45, 2.05, -2.2]]; sym(s => tube([s * 0.45, 2.0, -2.3], [s * 0.45, 2.3, 0.6], 0.05, C)); for (let i = 0; i < 8; i++) { const z = -2.2 + i * 0.38; tube([-0.45, 2.02 + i * 0.037, z], [0.45, 2.02 + i * 0.037, z], 0.03, C); }
+    add(new THREE.CylinderGeometry(0.35, 0.35, 1.6, 18), C, [0, 1.95, -1.2], [0, 0, Math.PI / 2]);
+    box(2.4, 0.3, 0.3, 0.1, C, [0, 0.62, 2.25]); sym(s => b.lamp(0.17, HEAD, [s * 0.78, 1.05, 2.16]));
+    return { wheels: { kind: 'offroad', rear: [0.62, 0.62, 1.2, -1.5], front: [0.62, 0.56, 1.2, 1.5] }, driver: [0, 1.8, 1.25], plates: [[-1.16, 1.3, 0.3, 0, -Math.PI / 2], [1.16, 1.3, 0.3, 0, Math.PI / 2]], exhaust: [[0.85, 0.5, -2.45]] };
+  },
+  hover(b, P) { // aerodeslizador futurista
+    const { box, sym, add } = b;
+    add(new THREE.SphereGeometry(1, 36, 20), P.paint, [0, 0.95, 0], null, [1.25, 0.42, 2.2]);
+    add(new THREE.TorusGeometry(1, 0.06, 8, 60), glow(0.6, 2.6, 4), [0, 0.92, 0], [Math.PI / 2, 0, 0], [1.27, 2.22, 1]);
+    add(new THREE.SphereGeometry(0.8, 28, 16, 0, Math.PI * 2, 0, Math.PI / 2), GLASS, [0, 1.15, -0.1], null, [0.9, 0.8, 1.4]);
+    sym(s => { box(1.2, 0.06, 0.9, 0.03, P.acc, [s * 1.3, 1.0, -1.2], [0, s * -0.3, s * -0.15]); box(0.06, 0.7, 0.8, 0.03, P.acc, [s * 0.5, 1.45, -1.8], [0, 0, s * -0.3]); });
+    sym(s => { add(new THREE.CylinderGeometry(0.3, 0.38, 0.8, 18, 1, true), M.chrome, [s * 0.55, 1.0, -2.0], [Math.PI / 2, 0, 0]); add(new THREE.CircleGeometry(0.28, 18), glow(1, 3, 5), [s * 0.55, 1.0, -2.41], [0, Math.PI, 0]); });
+    sym(s => box(0.5, 0.06, 0.05, 0.02, glow(1.5, 3.5, 5), [s * 0.45, 0.98, 2.15], [0, s * 0.35, 0]));
+    return { wheels: { kind: 'hover', rear: [0.5, 0.5, 1.0, -1.2], front: [0.5, 0.5, 1.0, 1.2] }, driver: [0, 0.82, -0.2], plates: [[-1.24, 0.95, 0.4, 0, -Math.PI / 2], [1.24, 0.95, 0.4, 0, Math.PI / 2]], exhaust: [] };
+  }
+});
 export const KART_BODIES = Object.keys(BODIES);
 
 export function makeKart(id, opts = {}) {

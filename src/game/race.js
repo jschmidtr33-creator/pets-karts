@@ -109,7 +109,7 @@ export class Race {
       const gi = net ? net.grid.indexOf(slots[i0_]) : i0_; const i = gi;
       const isP = i0_ === 0; const last = ids.length - 1; const row = Math.floor((last - i) / 2); const lane = ((last - i) % 2 ? 1 : -1) * 4.8;
       const info = net && !isP ? net.players[slots[i0_]] : null;
-      const body = isP ? playerKart : info ? info.kart : ['classic', 'buggy', 'bolido', 'jeep', 'burbuja', 'lowrider', 'cohete', 'monstruo'][(i * 5) % 8];
+      const body = isP ? playerKart : info ? info.kart : ['classic', 'buggy', 'bolido', 'jeep', 'burbuja', 'lowrider', 'cohete', 'monstruo', 'formula', 'rally', 'muscle', 'bomberos', 'hover'][(i * 5) % 13];
       const k = this._makeKart(id, body, isP, isP ? finalStats(id, playerKart, upgrades) : finalStats(id, body, { motor: 1, llantas: 1, turbo: 1, derrape: 1, peso: 1 }), info);
       const u = 1 - (row * 8 + 6) / this.td.L; const i0 = this.td.at(Math.round(u * this.td.N));
       k.pos.copy(this.td.p[i0]).addScaledVector(this.td.n[i0], lane); k.heading = this.td.heading(i0); k.idx = i0;

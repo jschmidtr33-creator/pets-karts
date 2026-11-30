@@ -18,10 +18,15 @@ export const KARTS = [
   { id: 'lowrider', name: 'Lowrider', desc: 'Clásico cromado de los 60: pesado y estable, empuja a todos', mod: { vel: 0.4, acc: -0.2, man: -0.3, peso: 1.2, off: 0 }, unlock: { cup: 'estambre', text: 'Gana la Copa Rayo' } },
   { id: 'jeep', name: 'Jeep Rugido', desc: '4x4 todoterreno: no pierde velocidad en tierra ni pasto', mod: { vel: 0.2, acc: 0.2, man: -0.1, peso: 0.9, off: 0.6 }, unlock: null },
   { id: 'cohete', name: 'Cohete', desc: 'Motor a reacción: la velocidad más alta del juego', mod: { vel: 1.2, acc: 0.1, man: 0.1, peso: 0.3, off: 0 }, unlock: null },
-  { id: 'monstruo', name: 'Monstruo', desc: 'Llantas gigantes: aplasta todo y no le importa la tierra', mod: { vel: 0.6, acc: 0.5, man: 0, peso: 1.6, off: 0.5 }, unlock: null }
+  { id: 'monstruo', name: 'Monstruo', desc: 'Llantas gigantes: aplasta todo y no le importa la tierra', mod: { vel: 0.6, acc: 0.5, man: 0, peso: 1.6, off: 0.5 }, unlock: null },
+  { id: 'formula', name: 'Fórmula Veloz', desc: 'Monoplaza de carreras: gira como en rieles y vuela en las rectas', mod: { vel: 0.9, acc: 0.6, man: 0.9, peso: -0.4, off: -0.3 }, unlock: null },
+  { id: 'rally', name: 'Rally Tormenta', desc: 'Auto de rally: derrapa largo y no le teme a la tierra', mod: { vel: 0.5, acc: 0.6, man: 0.5, peso: 0.2, off: 0.5 }, unlock: null },
+  { id: 'muscle', name: 'Muscle Trueno', desc: 'Clásico americano V8: arranque brutal y mucho peso', mod: { vel: 0.8, acc: 1.0, man: -0.3, peso: 1.0, off: -0.1 }, unlock: null },
+  { id: 'bomberos', name: 'Bomberos 911', desc: 'Camión con escalera y sirena: empuja a todos fuera del camino', mod: { vel: 0.3, acc: 0.3, man: -0.2, peso: 1.9, off: 0.3 }, unlock: null },
+  { id: 'hover', name: 'Hover X', desc: 'Flota sobre cojines de energía: manejo perfecto en cualquier terreno', mod: { vel: 1.0, acc: 0.8, man: 1.0, peso: 0.1, off: 0.8 }, unlock: null }
 ];
 // Precio en monedas de cada carro
-export const KART_PRICE = { classic: 0, buggy: 200, burbuja: 300, bolido: 450, lowrider: 600, jeep: 900, cohete: 1300, monstruo: 1600 };
+export const KART_PRICE = { classic: 0, buggy: 200, burbuja: 300, bolido: 450, lowrider: 600, jeep: 900, cohete: 1300, monstruo: 1600, formula: 1100, rally: 750, muscle: 1000, bomberos: 1400, hover: 2200 };
 
 export const UPGRADES = [
   { id: 'motor', name: 'Motor', col: '#ff4f9a', desc: 'Velocidad máxima' },
