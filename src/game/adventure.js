@@ -168,7 +168,7 @@ export class Adventure {
     const P = this.pl, K = this.keys;
     // dirección relativa a la cámara
     let ix = (K.d || K.arrowright ? 1 : 0) - (K.a || K.arrowleft ? 1 : 0) + this.joy.x, iz = (K.w || K.arrowup ? 1 : 0) - (K.s || K.arrowdown ? 1 : 0) + this.joy.y; const il = Math.hypot(ix, iz); if (il > 1) { ix /= il; iz /= il; }
-    const fwd = new V3(Math.sin(this.camYaw), 0, Math.cos(this.camYaw)), right = new V3(-fwd.z, 0, fwd.x); const want = new V3().addScaledVector(fwd, iz).addScaledVector(right, -ix);
+    const fwd = new V3(Math.sin(this.camYaw), 0, Math.cos(this.camYaw)), right = new V3(-fwd.z, 0, fwd.x); const want = new V3().addScaledVector(fwd, iz).addScaledVector(right, ix);
     const acc = P.onGround ? 12 : 5; P.vel.x += (want.x * SPEED - P.vel.x) * Math.min(1, dt * acc); P.vel.z += (want.z * SPEED - P.vel.z) * Math.min(1, dt * acc);
     if (want.lengthSq() > 0.01) { const tf = Math.atan2(want.x, want.z); let d = tf - P.face; d = Math.atan2(Math.sin(d), Math.cos(d)); P.face += d * Math.min(1, dt * 12); }
     P.g.rotation.y = P.face;
