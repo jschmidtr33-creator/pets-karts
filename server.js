@@ -6,6 +6,7 @@ import crypto from 'node:crypto';
 import http from 'node:http';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
+import { setupTele } from './tele-server.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
@@ -86,6 +87,7 @@ app.get('/api/bests', wrap(async (_req, res) => res.json(await db.bests())));
 
 app.use(express.static(dist, { maxAge: '7d', index: false, setHeaders: (res, file) => { if (file.endsWith('.html') || file.endsWith('sw.js') || file.endsWith('.webmanifest')) res.setHeader('Cache-Control', 'no-cache'); if (file.endsWith('.webmanifest')) res.setHeader('Content-Type', 'application/manifest+json'); } }));
 app.get('/api/estado', (_req, res) => res.json({ guardado: process.env.DATABASE_URL ? 'base de datos Postgres (permanente)' : fs.existsSync('/data') ? 'volumen /data (permanente)' : 'archivo dentro del servidor (se borra en cada actualización)' }));
+setupTele(app);
 app.get('*', (_req, res) => { res.setHeader('Cache-Control', 'no-cache'); res.sendFile(path.join(dist, 'index.html')); });
 
 // ---------- salas online ----------

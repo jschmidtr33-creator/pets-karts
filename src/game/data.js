@@ -3,6 +3,7 @@ import EXTRA from './tracks-extra.json';
 import { CHARS } from '../engine/pets.js';
 export { CHARS };
 
+import { track as teleTrack } from './tele.js';
 import { HERO_ORDER, HERO_PRICE, HERO_CHARS, OUTFITS, HATS, FACES, NECKS, BACKS, setLookProvider } from '../engine/heroes.js';
 export { OUTFITS, HATS, FACES, NECKS, BACKS, HERO_CHARS };
 export const CHAR_ORDER = [...HERO_ORDER];
@@ -87,7 +88,7 @@ const cust = () => (save.custom ||= { owned: { paint: [], rim: [], trail: [] }, 
 export const customOwned = (kind, id) => { const it = CUSTOM_LIST[kind].find(x => x.id === id); if (it?.boss) return !!(save.bossWins || {})[it.boss]; if (it?.pass) return (save.season?.claimed || []).includes(it.pass); return it?.price === 0 || (cust().owned[kind] ||= []).includes(id); };
 export function winBoss(type, cup) { const w = (save.bossWins ||= {}); const first = !w[type]; w[type] = (w[type] || 0) + 1; (save.bossCups ||= {})[cup] = true; persist(); return first; }
 export const customSel = (kind) => CUSTOM_LIST[kind].find(x => x.id === cust()[kind]) || CUSTOM_LIST[kind].find(x => x.id === CUSTOM_DEF[kind]);
-export function buyCustom(kind, id) { const it = CUSTOM_LIST[kind].find(x => x.id === id); if (!it || it.boss || it.pass || customOwned(kind, id) || save.paws < it.price) return false; save.paws -= it.price; (cust().owned[kind] ||= []).push(id); cust()[kind] = id; persist(); return true; }
+export function buyCustom(kind, id) { const it = CUSTOM_LIST[kind].find(x => x.id === id); if (!it || it.boss || it.pass || customOwned(kind, id) || save.paws < it.price) return false; save.paws -= it.price; (cust().owned[kind] ||= []).push(id); cust()[kind] = id; persist(); teleTrack('buy', { kind, id, price: it.price }); return true; }
 export function equipCustom(kind, id) { if (!customOwned(kind, id)) return false; cust()[kind] = id; persist(); return true; }
 // lo que recibe makeKart para el carro del jugador
 // ropa y accesorios del piloto (solo pilotos humanoides; se guardan por piloto)
@@ -180,8 +181,8 @@ export function isUnlocked(u) { if (!u) return false; if (u.cup) return !!save.c
 // un piloto o carro es tuyo si es gratis, si lo compraste, o si lo ganaste en una copa
 export const charUnlocked = (id) => CHAR_PRICE[id] === 0 || save.ownedChars.includes(id) || isUnlocked(CHAR_UNLOCK[id]);
 export const kartUnlocked = (k) => KART_PRICE[k.id] === 0 || save.ownedKarts.includes(k.id) || isUnlocked(k.unlock);
-export function buyChar(id) { const c = CHAR_PRICE[id]; if (charUnlocked(id) || save.paws < c) return false; save.paws -= c; save.ownedChars.push(id); persist(); return true; }
-export function buyKart(id) { const c = KART_PRICE[id]; const k = KARTS.find(x => x.id === id); if (kartUnlocked(k) || save.paws < c) return false; save.paws -= c; save.ownedKarts.push(id); persist(); return true; }
+export function buyChar(id) { const c = CHAR_PRICE[id]; if (charUnlocked(id) || save.paws < c) return false; save.paws -= c; save.ownedChars.push(id); persist(); teleTrack('buy', { kind: 'piloto', id, price: c }); return true; }
+export function buyKart(id) { const c = KART_PRICE[id]; const k = KARTS.find(x => x.id === id); if (kartUnlocked(k) || save.paws < c) return false; save.paws -= c; save.ownedKarts.push(id); persist(); teleTrack('buy', { kind: 'kart', id, price: c }); return true; }
 export const upgradesFor = (kartId) => (save.kartUps[kartId] ||= ZERO_UP());
 
 // Estadísticas finales (escala 1–5 aprox) de piloto + kart + mejoras

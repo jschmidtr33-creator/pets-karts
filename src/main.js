@@ -7,6 +7,7 @@ import '@fontsource/barlow/600.css';
 import '@fontsource/barlow/700.css';
 import './ui/style.css';
 import { previewLook, lookKey, setLookProvider } from './engine/heroes.js';
+import { track as tele, sendReport } from './game/tele.js';
 import { THREE, makeRenderer, studioEnv, makeKart, bakeKart, bakeGroup, animFace, animPilot, makeCharacter, glow, canvasTex, placeOnTrack } from './engine/engine.js';
 import { buildWorld } from './engine/world.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
@@ -379,6 +380,7 @@ function showLobby() {
 }
 function showOnlineResults() {
   const r = app.race; const res = r.results(); const me = res.player; hudEls = null; const paws = Math.round(D.pawsFor(me.place, res.coins) * (res.list.length > 1 ? 1 : 0.5)) + (res.bonus || 0); S.paws += paws; if (res.bossDown) D.winBoss(res.bossDown, app.track.cup); D.persist();
+  tele('race', raceTele(r, me, app.track, 'online'));
   const news = PR.recordRace({ place: me.place, track: app.track.id, stats: res.stats || {} }); xpToast(D.addXP(D.xpForRace(me.place, res.list.length) + 20)); audio.playMusic('menu');
   const byPlace = {}; for (const k of r.karts) byPlace[k.place] = k;
   screen(`<div style="position:absolute;inset:0;background:rgba(11,15,23,.7)"></div><div class="layout" style="align-items:center">
@@ -433,6 +435,7 @@ function showMissionResults() {
   const ok = mCheck(m, res, r); const stars = ok ? 1 + (me.place <= 3 ? 1 : 0) + (me.place === 1 ? 1 : 0) : 0; const prev = mStars(m);
   let pay = D.pawsFor(me.place, res.coins) + (res.bonus || 0); if (res.bossDown) D.winBoss(res.bossDown, app.track.cup);
   { const ts = D.starsFor(me.place); if (ts > (S.stars[app.track.id] || 0)) S.stars[app.track.id] = ts; } xpToast(D.addXP(D.xpForRace(me.place, res.list.length) + (ok ? 40 : 0))); // las misiones también cuentan para las estrellas de la pista
+  tele('mission', { id: m.id, stars, place: app.race?.player?.place, secs: Math.round(app.race?.time || 0) });
   if (params.has('auto')) window.__results = true; if (stars > prev) { pay += (stars - prev) * (30 + m.wi * 15); arcSave()[m.id] = stars; } S.paws += pay; D.persist(); audio.playMusic('menu'); audio.sfx(ok ? 'unlock' : 'wrong');
   const next = w.ms[m.i + 1] || (AW[m.wi + 1] && wOpen(m.wi + 1) ? AW[m.wi + 1].ms[0] : null);
   screen(`<div style="position:absolute;inset:0;background:rgba(11,15,23,.72)"></div><div class="modal"><div class="dark" style="padding:24px 28px;text-align:center;min-width:min(420px,92vw)">
@@ -529,6 +532,7 @@ function showOptions() {
   app.view = 'options';
   screen(`<div class="modal"><div class="dark" style="width:min(560px,92vw);padding:24px 28px"><div class="bung" style="font-size:32px;color:#ffb81c;margin-bottom:10px">OPCIONES</div>
     <div class="stat"><b>Música</b>${musicBtn()}</div>
+    <div class="stat"><b>¿Algo falla o tienes una idea?</b><button class="btn" id="repB" style="padding:8px 16px" data-sfx>🐞 REPORTAR</button></div>
     ${isTouch ? `<div class="stat"><b>Vibración</b><button class="btn ${S.settings.vib === false ? '' : 'primary'}" id="vibB" style="padding:8px 16px">${S.settings.vib === false ? 'NO' : 'SÍ'}</button></div>` : ''}
     <label class="stat"><b>Volumen música</b><input class="slider" type="range" min="0" max="1" step="0.05" value="${S.settings.music}" id="mu"></label>
     <label class="stat"><b>Efectos</b><input class="slider" type="range" min="0" max="1" step="0.05" value="${S.settings.sfx}" id="fx"></label>
@@ -541,9 +545,10 @@ function showOptions() {
   on('[data-q]', (el) => { quality = S.settings.quality = el.dataset.q; S.settings.qualityChosen = true; D.persist(); setQuality(quality); showOptions(); });
   on('#ok', () => { audio.sfx('back'); showTitle(); });
   on('#reset', () => { if (confirmReset()) { D.deleteProfile(); location.reload(); } });
+  on('#repB', () => openReport());
+  on('#vibB', () => { S.settings.vib = S.settings.vib === false; D.persist(); if (S.settings.vib) haptic([60, 40, 60]); showOptions(); });
 }
-let resetArmed = 0; function confirmReset() { if (Date.now() - resetArmed < 3000) return true; resetArmed = Date.now(); toast('Toca otra vez para borrar todo el progreso', '#d7263d'); return false;   on('#vibB', () => { S.settings.vib = S.settings.vib === false; D.persist(); if (S.settings.vib) haptic([60, 40, 60]); showOptions(); });
-}
+let resetArmed = 0; function confirmReset() { if (Date.now() - resetArmed < 3000) return true; resetArmed = Date.now(); toast('Toca otra vez para borrar todo el progreso', '#d7263d'); return false; }
 
 // ---------- carreras ----------
 function startCup(cupId) {
@@ -657,14 +662,27 @@ function updateHud(dt) {
 function togglePause() {
   const r = app.race; if (!r || r.state === 'finished') return;
   if (r.net) { const ex = document.getElementById('pauseM'); if (ex) { ex.remove(); return; } const d = document.createElement('div'); d.className = 'scr modal'; d.id = 'pauseM'; d.innerHTML = `<div class="dark" style="padding:26px 30px;display:flex;flex-direction:column;gap:12px;min-width:280px;text-align:center"><div class="bung" style="font-size:30px;color:#ffb81c">CARRERA ONLINE</div><div style="font-weight:700;color:#c9d2e0">La carrera sigue mientras ves este menú.</div><button class="btn primary" id="pc">CONTINUAR</button><button class="btn" id="pq">SALIR DE LA SALA</button></div>`; ui.appendChild(d); d.querySelector('#pc').onclick = () => d.remove(); d.querySelector('#pq').onclick = () => { d.remove(); exitRace(); }; return; } r.paused = !r.paused;
-  if (r.paused) { audio.sfx('back'); audio.updateEngine(0, false, false, false); const d = document.createElement('div'); d.className = 'scr modal'; d.id = 'pauseM'; d.innerHTML = `<div class="dark" style="padding:26px 30px;display:flex;flex-direction:column;gap:12px;min-width:280px;text-align:center"><div class="bung" style="font-size:36px;color:#ffb81c">PAUSA</div><button class="btn primary" id="pc">CONTINUAR</button><button class="btn" id="pr">REINICIAR</button><button class="btn" id="pq">SALIR AL MENÚ</button></div>`; ui.appendChild(d);
+  if (r.paused) { audio.sfx('back'); audio.updateEngine(0, false, false, false); const d = document.createElement('div'); d.className = 'scr modal'; d.id = 'pauseM'; d.innerHTML = `<div class="dark" style="padding:26px 30px;display:flex;flex-direction:column;gap:12px;min-width:280px;text-align:center"><div class="bung" style="font-size:36px;color:#ffb81c">PAUSA</div><button class="btn primary" id="pc">CONTINUAR</button><button class="btn" id="pr">REINICIAR</button><button class="btn" id="pq">SALIR AL MENÚ</button><button class="btn" id="prep" style="font-size:14px">🐞 REPORTAR UN PROBLEMA</button></div>`; ui.appendChild(d); d.querySelector('#prep').onclick = () => openReport();
     d.querySelector('#pc').onclick = () => togglePause(); d.querySelector('#pr').onclick = () => { d.remove(); r.paused = false; startRace(app.track); }; d.querySelector('#pq').onclick = () => { d.remove(); exitRace(); }; d.querySelector('#pc').focus(); }
   else { audio.sfx('select'); document.getElementById('pauseM')?.remove(); }
 }
-function exitRace() { if (app.race) { app.race.dispose(); app.race = null; } app.mode = 'menu'; hudEls = null; app.gp = null; app.tt = false; app.fromMap = false; if (app.net) { app.net = null; online.leave(); } touchState.auto = false; showTitle(); }
+function exitRace() { if (app.race && app.race.state !== 'done' && !app.race.player?.finished) tele('quit', { track: app.track?.id, tname: app.track?.name, cup: app.track?.cup, at: Math.round(app.race.time || 0), place: app.race.player?.place, mission: app.mission?.id }); if (app.race) { app.race.dispose(); app.race = null; } app.mode = 'menu'; hudEls = null; app.gp = null; app.tt = false; app.fromMap = false; if (app.net) { app.net = null; online.leave(); } touchState.auto = false; showTitle(); }
 
+function raceTele(r, me, t, mode) { return { track: t.id, tname: t.name, cup: t.cup, mode, place: me.place, n: r.karts.length, secs: Math.round(r.time || 0), char: S.char, kart: S.kart, fps: r._fc ? Math.round(r._fs / r._fc) : null, slow: r._slow || 0, quality }; }
+function openReport() {
+  const d = document.createElement('div'); d.className = 'scr modal'; d.style.zIndex = 60; const chips = ['Va lento o se traba', 'Un botón no funciona', 'Está muy difícil', 'No entendí qué hacer', 'Algo se ve mal', '¡Me encanta!'];
+  d.innerHTML = `<div class="dark" style="padding:22px;display:flex;flex-direction:column;gap:12px;width:min(460px,92vw);text-align:left"><div class="bung" style="font-size:28px;color:#ffb81c">🐞 REPORTAR</div><div style="font-weight:700;color:#cfd6e6;font-size:14px">Cuéntanos qué pasó o qué mejorarías. Se envía con tu tipo de celular y la pista donde estás.</div>
+    <div style="display:flex;flex-wrap:wrap;gap:6px">${chips.map(c => `<button class="btn" data-ch style="padding:6px 10px;font-size:12.5px">${c}</button>`).join('')}</div>
+    <textarea id="rtx" maxlength="1500" rows="4" placeholder="Escribe aquí…" style="width:100%;border-radius:12px;border:2px solid #5a4a9a;background:#140c30;color:#fff;padding:10px;font:600 15px system-ui;resize:vertical"></textarea>
+    <div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn" id="rcan">CANCELAR</button><button class="btn primary" id="rsend">ENVIAR</button></div></div>`;
+  ui.appendChild(d); const tx = d.querySelector('#rtx'); d.querySelectorAll('[data-ch]').forEach(b => b.onclick = () => { tx.value = (tx.value ? tx.value + '. ' : '') + b.textContent; tx.focus(); });
+  d.querySelector('#rcan').onclick = () => d.remove();
+  d.querySelector('#rsend').onclick = async () => { const text = tx.value.trim(); if (text.length < 3) { toast('Escribe un poquito más', '#d7263d'); return; } const b = d.querySelector('#rsend'); b.disabled = true; b.textContent = 'ENVIANDO…';
+    try { await sendReport(text, { name: S.name || '', view: app.view, track: app.track?.id || '', trackName: app.track?.name || '', char: S.char, kart: S.kart, fps, quality }); d.remove(); toast('¡Gracias! Tu reporte llegó 💛', '#1fa35a'); } catch { b.disabled = false; b.textContent = 'ENVIAR'; toast('Sin conexión, intenta de nuevo', '#d7263d'); } };
+}
 function showResults() {
   const r = app.race; const res = r.results(); const me = res.player; const t = app.track; hudEls = null;
+  tele('race', raceTele(r, me, t, app.gp ? 'copa' : 'libre'));
   const stars = D.starsFor(me.place); const prevStars = S.stars[t.id] || 0; const paws = D.pawsFor(me.place, res.coins) + (res.bonus || 0);
   const bossFirst = res.bossDown ? D.winBoss(res.bossDown, t.cup) : false;
   const before = snapshotUnlocks();
@@ -724,7 +742,7 @@ window.__app = app; window.__audio = audio; window.__raceInfo = () => { const r 
 function frame(now) {
   requestAnimationFrame(frame); renderer.info.autoReset = false; renderer.info.reset(); const last0 = last; const dt = Math.min(0.05, (now - last) / 1000); last = now; fpsN++; fpsT += dt; if (fpsT > 1) { fps = fpsN; fpsN = 0; fpsT = 0; }
   if (app.mode === 'race' && app.race) {
-    const r = app.race; if (r.state === 'race' && !r.paused) { r._pf = (r._pf || 0) + (now - last0) / 1000; r._pn = (r._pn || 0) + 1; if (r._pf > 2) { const f = r._pn / r._pf; r._pf = 0; r._pn = 0;
+    const r = app.race; if (r.state === 'race' && !r.paused) { r._pf = (r._pf || 0) + (now - last0) / 1000; r._pn = (r._pn || 0) + 1; if (r._pf > 2) { const f = r._pn / r._pf; r._pf = 0; r._pn = 0; r._fs = (r._fs || 0) + f; r._fc = (r._fc || 0) + 1;
       if (f < 45 && curPR > minPR()) { curPR = Math.max(minPR(), curPR - 0.15); applyPR(); } else if (f > 57 && curPR < maxPR()) { curPR = Math.min(maxPR(), curPR + 0.1); applyPR(); }
       else if (f < 38 && curPR <= minPR() + 0.01 && quality === 'alta' && !S.settings.qualityChosen && !isTouch) { setQuality('baja'); }
       // iPhone en Modo de bajo consumo limita a 30 cuadros fijos: no es lentitud del juego, así que no se baja la calidad
