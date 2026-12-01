@@ -25,12 +25,12 @@ export const WORLDS = [
 const X0 = -900, Z0 = -420;
 function makeLevel(w) {
   const L = w.len, R = (k) => { const x = Math.sin(k * 127.1 + w.n * 31.7) * 43758.5453; return x - Math.floor(x); };
-  const gems = []; for (let s = 22; s < L - 30; s += 6) gems.push([s, Math.sin(s * 0.05 + w.n) * 3.6, 1.2]);
-  const crates = []; for (let s = 45, k = 0; s < L - 40; s += 64, k++) { const lat = (k % 2 ? 1 : -1) * (3 + R(k) * 2); crates.push([s, lat, 0]); if (k % 3 === 0) { crates.push([s + 1.5, lat, 0]); crates.push([s + 0.75, lat, 1.3]); } }
-  const enemies = []; for (let s = 40, k = 0; s < L - 40; s += w.every, k++) { if (Math.abs(s - L * 0.42) < 25) continue; enemies.push([s, k % 3 === 2 ? 'goblin' : 'slime', (R(k + 9) - 0.5) * 8, w.slime[k % 3]]); }
+  const gems = []; for (let s = 22; s < L - 30; s += 6) gems.push([s, Math.sin(s * 0.05 + w.n) * 1.6, 1.2]);
+  const crates = []; for (let s = 45, k = 0; s < L - 40; s += 64, k++) { const lat = (k % 2 ? 1 : -1) * (1.6 + R(k) * 0.8); crates.push([s, lat, 0]); if (k % 3 === 0) { crates.push([s + 1.5, lat, 0]); crates.push([s + 0.75, lat, 1.3]); } }
+  const enemies = []; for (let s = 40, k = 0; s < L - 40; s += w.every, k++) { if (Math.abs(s - L * 0.42) < 25) continue; enemies.push([s, k % 3 === 2 ? 'goblin' : 'slime', (R(k + 9) - 0.5) * 3, w.slime[k % 3]]); }
   enemies.push([L * 0.42, 'golem', 0, w.golem, 1]);
-  return { name: w.name, world: 'MUNDO ' + w.n, gems, crates, enemies, hearts: [[L * 0.33, 0], [L * 0.66, 0], [L * 0.9, -3]], checkpoints: [6, L * 0.25, L * 0.5, L * 0.75],
-    towers: [{ s: L * 0.56, lat: 18, steps: 5 + (w.n > 1 ? 1 : 0), chest: 1 }, { s: L * 0.8, lat: -18, steps: 6 + w.n, crystal: 1, mover: 1 }], npc: [10, 6], portal: [L - 10, 0] };
+  return { name: w.name, world: 'MUNDO ' + w.n, gems, crates, enemies, hearts: [[L * 0.33, 0], [L * 0.66, 0], [L * 0.9, -1.5]], checkpoints: [6, L * 0.25, L * 0.5, L * 0.75],
+    towers: [{ s: L * 0.56, lat: 12, steps: 5 + (w.n > 1 ? 1 : 0), chest: 1 }, { s: L * 0.8, lat: -12, steps: 6 + w.n, crystal: 1, mover: 1 }], npc: [10, 4.5], portal: [L - 10, 0] };
 }
 // sendero recto: el tramo jugable va en línea recta; la curva solo cierra el circuito lejos, detrás de las montañas
 function pathCurve() { return new THREE.CatmullRomCurve3([[-900, -700], [-900, -380], [-900, -60], [-900, 260], [-900, 540], [-700, 1150], [500, 1350], [1350, 600], [1350, -600], [500, -1350], [-700, -1250]].map(([x, z]) => new V3(x, 0, z)), true, 'centripetal'); }
@@ -48,7 +48,8 @@ export class Adventure {
   _env() {
     this.curve = pathCurve();
     const low = this.quality === 'baja' || this.isTouch;
-    this.world = buildWorld(this.scene, this.renderer, { nature: this.nature, theme: this.W.theme, curve: this.curve, path: true, ramps: [], gaps: [], treeCount: low ? 320 : 750, grass: low ? 1800 : 11000, shadowSize: low ? 1024 : 2048, sunElev: 34 });
+    let u0 = 1, u1 = 0; for (let i = 0; i <= 400; i++) { const q = this.curve.getPointAt(i / 400); if (Math.abs(q.x - X0) < 3 && q.z > Z0 - 60 && q.z < Z0 + this.W.len + 60) { u0 = Math.min(u0, i / 400); u1 = Math.max(u1, i / 400); } }
+    this.world = buildWorld(this.scene, this.renderer, { nature: this.nature, theme: this.W.theme, curve: this.curve, path: true, bandU: [u0, u1], treeArea: [X0, Z0 + this.W.len / 2, 360, this.W.len + 300], ramps: [], gaps: [], treeCount: low ? 320 : 750, grass: low ? 1800 : 11000, shadowSize: low ? 1024 : 2048, sunElev: 34 });
     this.sun = this.world.light;
   }
   _T(s, lat = 0) { const p = new V3(X0 - lat, 0, Z0 + s); p.y = this._terrain(p.x, p.z); return { p, yaw: 0 }; }
@@ -63,7 +64,7 @@ export class Adventure {
       for (let i = 0; i < tw.steps; i++) { const a = i * 1.15; const x = base.x + Math.cos(a) * 5 * side.x + Math.sin(a) * 5 * dir.x, z = base.z + Math.cos(a) * 5 * side.z + Math.sin(a) * 5 * dir.z; addPlat(x, z, base.y + 1.3 * (i + 1), 2.1, i, tw.mover && i === tw.steps - 2 ? { ax: 'y', a: 1.1, sp: 0.9 } : null); }
       const topY = base.y + 1.3 * (tw.steps + 1) + 0.4; addPlat(base.x, base.z, topY, 3.6, 2); const col = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.6, topY - base.y, 14), std(0xd8d0e8, 0.5)); col.position.set(base.x, base.y + (topY - base.y) / 2 - 0.7, base.z); col.castShadow = true; s.add(col); this._towerTops.push({ ...tw, x: base.x, y: topY, z: base.z }); }
     // banderas de control
-    this.cps = L.checkpoints.map(u => { const q = this._T(u, 5); return [q.p.x, q.p.y, q.p.z]; });
+    this.cps = L.checkpoints.map(u => { const q = this._T(u, 4); return [q.p.x, q.p.y, q.p.z]; });
     this.flags = this.cps.map(([x, y, z], i) => { const f = new THREE.Group(); f.add(at(new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 3.6, 8), std(0xe8e8f0, 0.3, 0.6)), 0, 1.8, 0)); const cl = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1), new THREE.MeshStandardMaterial({ color: i === 0 ? 0x19d3c5 : 0x8a8aa0, side: THREE.DoubleSide })); cl.position.set(0.75, 3.05, 0); f.add(cl); f.position.set(x, y, z); s.add(f); return { f, cl, x, y, z }; });
     const P3 = (arr) => arr.map(([u, lat, up = 0]) => { const q = this._T(u, lat).p; return [q.x, q.y + up, q.z]; });
     L.gemsW = P3(L.gems); L.cratesW = P3(L.crates); L.heartsW = P3(L.hearts.map(([u, l]) => [u, l, 1.4]));
@@ -184,7 +185,7 @@ export class Adventure {
     for (const t of this.trees) { const dx = P.pos.x - t.x, dz = P.pos.z - t.z, d = Math.hypot(dx, dz); if (d < t.r + 0.45 && d > 0) { P.pos.x = t.x + dx / d * (t.r + 0.45); P.pos.z = t.z + dz / d * (t.r + 0.45); } }
     for (const c of this.crates) if (c.hp > 0) { const dx = P.pos.x - c.m.position.x, dz = P.pos.z - c.m.position.z; if (Math.abs(dx) < 1.05 && Math.abs(dz) < 1.05 && P.pos.y < c.m.position.y + 0.4 && P.pos.y > c.m.position.y - 1.2) { if (Math.abs(dx) > Math.abs(dz)) P.pos.x = c.m.position.x + Math.sign(dx) * 1.1; else P.pos.z = c.m.position.z + Math.sign(dz) * 1.1; } }
     // límites del valle
-    P.pos.x = Math.max(X0 - 42, Math.min(X0 + 42, P.pos.x)); P.pos.z = Math.max(Z0 - 25, Math.min(Z0 + this.W.len + 8, P.pos.z));
+    P.pos.x = Math.max(X0 - 22, Math.min(X0 + 22, P.pos.x)); P.pos.z = Math.max(Z0 - 25, Math.min(Z0 + this.W.len + 8, P.pos.z));
     // gravedad y piso
     P.vy -= GRAV * dt; const prevY = P.pos.y; P.pos.y += P.vy * dt; const gy = this._groundAt(P.pos.x, P.pos.z, prevY); const wasAir = !P.onGround;
     if (gy !== null && P.pos.y <= gy && prevY >= gy - 0.65) { P.pos.y = gy; if (wasAir && P.vy < -6) { this._dust(P.pos, 6); audio.sfx('tick'); } P.vy = 0; P.onGround = true; P.jumps = 0; P.coyote = 0.12; }
