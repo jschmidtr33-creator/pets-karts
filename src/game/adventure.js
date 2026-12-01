@@ -14,51 +14,56 @@ const glowM = (c, k = 2.2) => new THREE.MeshBasicMaterial({ color: new THREE.Col
 const at = (m, x, y, z) => { m.position.set(x, y, z); return m; };
 const GRAV = 26, JUMP = 10.5, SPEED = 10;
 
-// ---------- nivel ----------
-// El mundo es una pista real de karts (mismo terreno, árboles, cielo y luz). El camino es la carretera;
-// a los lados hay torres de plataformas, cofres y monstruos. u = posición en la vuelta (0..1), lat = metros a un lado.
-const LEVEL = {
-  name: 'Valle Verde', world: 'MUNDO 1', track: 'parque',
-  gems: Array.from({ length: 120 }, (_, i) => { const u = 0.03 + i * 0.0078; return [u, Math.sin(u * 70) * 5, 1.2]; }),
-  crates: [[0.06, 7], [0.065, 8.6], [0.15, -7], [0.3, 7], [0.45, -8], [0.6, 7], [0.75, -7], [0.9, 7]],
-  hearts: [[0.33, 0], [0.66, 0], [0.88, -4]],
-  checkpoints: [0.012, 0.25, 0.5, 0.75],
-  enemies: [[0.08, 'slime', 3], [0.12, 'slime', -4, 0xff5fd2], [0.18, 'goblin', 2], [0.22, 'slime', -2, 0x5fb8ff], [0.35, 'golem', 0, 0, 1], [0.32, 'goblin', -5], [0.4, 'slime', 4], [0.47, 'goblin', 3],
-    [0.55, 'slime', -3, 0xff5fd2], [0.58, 'goblin', 4], [0.62, 'slime', 2], [0.7, 'goblin', -3], [0.78, 'slime', 4, 0x5fb8ff], [0.84, 'goblin', 0], [0.92, 'slime', -3], [0.95, 'goblin', 3]],
-  // torre con el cofre (cristal 2) y torre alta con el cristal 3
-  towers: [{ u: 0.5, lat: 17, steps: 5, chest: 1 }, { u: 0.8, lat: -17, steps: 7, crystal: 1, mover: 1 }],
-  npc: [0.018, 7], portal: [0.982, 0]
-};
+// ---------- mundos ----------
+// Cada mundo es un valle nuevo con un sendero recto (no es una pista de karts), construido con el mismo motor
+// gráfico de las pistas: terreno, árboles 3D, pasto, cielo, luz y sombras. s = metros por el sendero, lat = metros a un lado.
+export const WORLDS = [
+  { id: 'w1', n: 1, name: 'Valle Verde', theme: 'park', music: 'park', len: 640, every: 34, slime: [0x5fe36a, 0xff5fd2, 0x5fb8ff], golem: 0x7a7f8a, npc: 'rubi', boss: 'Gólem de Piedra' },
+  { id: 'w2', n: 2, name: 'Picos Nevados', theme: 'snow', music: 'snow', len: 720, every: 28, slime: [0x9fe3ff, 0xffffff, 0x7f9fff], golem: 0x9ab8e8, npc: 'freya', boss: 'Gólem de Hielo' },
+  { id: 'w3', n: 3, name: 'Bosque de Otoño', theme: 'autumn', music: 'park', len: 800, every: 24, slime: [0xff9f3a, 0xd7261e, 0xffd23f], golem: 0x8a6a4a, npc: 'jade', boss: 'Gólem de Raíces' }
+];
+const X0 = -900, Z0 = -420;
+function makeLevel(w) {
+  const L = w.len, R = (k) => { const x = Math.sin(k * 127.1 + w.n * 31.7) * 43758.5453; return x - Math.floor(x); };
+  const gems = []; for (let s = 22; s < L - 30; s += 6) gems.push([s, Math.sin(s * 0.05 + w.n) * 3.6, 1.2]);
+  const crates = []; for (let s = 45, k = 0; s < L - 40; s += 64, k++) { const lat = (k % 2 ? 1 : -1) * (3 + R(k) * 2); crates.push([s, lat, 0]); if (k % 3 === 0) { crates.push([s + 1.5, lat, 0]); crates.push([s + 0.75, lat, 1.3]); } }
+  const enemies = []; for (let s = 40, k = 0; s < L - 40; s += w.every, k++) { if (Math.abs(s - L * 0.42) < 25) continue; enemies.push([s, k % 3 === 2 ? 'goblin' : 'slime', (R(k + 9) - 0.5) * 8, w.slime[k % 3]]); }
+  enemies.push([L * 0.42, 'golem', 0, w.golem, 1]);
+  return { name: w.name, world: 'MUNDO ' + w.n, gems, crates, enemies, hearts: [[L * 0.33, 0], [L * 0.66, 0], [L * 0.9, -3]], checkpoints: [6, L * 0.25, L * 0.5, L * 0.75],
+    towers: [{ s: L * 0.56, lat: 18, steps: 5 + (w.n > 1 ? 1 : 0), chest: 1 }, { s: L * 0.8, lat: -18, steps: 6 + w.n, crystal: 1, mover: 1 }], npc: [10, 6], portal: [L - 10, 0] };
+}
+// sendero recto: el tramo jugable va en línea recta; la curva solo cierra el circuito lejos, detrás de las montañas
+function pathCurve() { return new THREE.CatmullRomCurve3([[-900, -700], [-900, -380], [-900, -60], [-900, 260], [-900, 540], [-700, 1150], [500, 1350], [1350, 600], [1350, -600], [500, -1350], [-700, -1250]].map(([x, z]) => new V3(x, 0, z)), true, 'centripetal'); }
 
 export class Adventure {
-  constructor(renderer, { charId, ui, onExit, onWin, isTouch, track, nature, quality = 'alta' }) {
+  constructor(renderer, { charId, ui, onExit, onWin, isTouch, world, nature, quality = 'alta' }) {
     this.renderer = renderer; this.ui = ui; this.onExit = onExit; this.onWin = onWin; this.isTouch = isTouch;
     this.scene = new THREE.Scene(); this.cam = new THREE.PerspectiveCamera(55, 1, 0.1, 900);
     this.t = 0; this.hearts = 3; this.maxHearts = 3; this.gems = 0; this.crystals = 0; this.lost = 0; this.state = 'intro'; this.cp = 0; this.keys = {}; this.joy = { x: 0, y: 0 }; this.camYaw = 0; this.fx = [];
-    this.track = track; this.nature = nature; this.quality = quality;
+    this.W = world; this.LV = makeLevel(world); this.nature = nature; this.quality = quality;
     this._env(); this._level(); this._player(charId); this._hud(); this._input();
-    audio.playMusic(track.music || 'park');
+    audio.playMusic(world.music || 'park');
   }
   // ---------- ambiente: el mismo mundo de las pistas de karts ----------
   _env() {
-    const t = this.track; this.curve = new THREE.CatmullRomCurve3(t.pts.map(([x, z]) => new V3(x * 1.6, 0, z * 1.6)), true, 'centripetal');
+    this.curve = pathCurve();
     const low = this.quality === 'baja' || this.isTouch;
-    this.world = buildWorld(this.scene, this.renderer, { nature: this.nature, theme: t.theme, curve: this.curve, ramps: [], gaps: [], treeCount: low ? 300 : 700, grass: low ? 1500 : 10000, shadowSize: low ? 1024 : 2048, banners: [0.18, 0.38, 0.6, 0.8], ads: [0.11, 0.3, 0.52, 0.75] });
+    this.world = buildWorld(this.scene, this.renderer, { nature: this.nature, theme: this.W.theme, curve: this.curve, path: true, ramps: [], gaps: [], treeCount: low ? 320 : 750, grass: low ? 1800 : 11000, shadowSize: low ? 1024 : 2048, sunElev: 34 });
     this.sun = this.world.light;
   }
-  _T(u, lat = 0) { const o = new THREE.Object3D(); placeOnTrack(o, this.curve, u, lat); const p = o.position.clone(); p.y = this._terrain(p.x, p.z); return { p, yaw: o.rotation.y }; }
+  _T(s, lat = 0) { const p = new V3(X0 - lat, 0, Z0 + s); p.y = this._terrain(p.x, p.z); return { p, yaw: 0 }; }
   _terrain(x, z) { const w = this.world; return w.hAt ? Math.max(0, w.hAt(x, z, w.dist(x, z))) : 0; }
   // ---------- nivel ----------
   _level() {
-    const s = this.scene, L = LEVEL; this.plats = []; this.trees = [];
+    const s = this.scene, L = this.LV; this.plats = []; this.trees = [];
     const platMat = [std(0xffb21f, 0.35), std(0x4fb8ff, 0.35), std(0xb98cff, 0.35)], stone = std(0x9a8a7a, 0.85);
     const addPlat = (x, z, top, r, k, mv) => { const g = new THREE.Group(); g.position.set(x, top, z); const tp = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 0.94, 0.7, 28), platMat[k % 3]); tp.position.y = -0.35; g.add(tp); const rim = new THREE.Mesh(new THREE.TorusGeometry(r * 0.97, 0.08, 6, 28), glowM(0xffffff, 1.2)); rim.rotation.x = Math.PI / 2; rim.position.y = 0.02; g.add(rim); const st = new THREE.Mesh(new THREE.ConeGeometry(r * 0.85, 1.8, 10), stone); st.material.flatShading = true; st.rotation.x = Math.PI; st.position.y = -1.6; g.add(st); g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); s.add(g); this.plats.push({ c: 1, r, g, bx: x, by: top, bz: z, dx: 0, dy: 0, dz: 0, mv }); return g; };
     this._towerTops = [];
-    for (const tw of L.towers) { const base = this._T(tw.u, tw.lat).p; const dir = this._T(tw.u + 0.004, tw.lat).p.sub(base).setY(0).normalize(); const side = new V3(-dir.z, 0, dir.x);
+    for (const tw of L.towers) { const base = this._T(tw.s, tw.lat).p; const dir = new V3(0, 0, 1); const side = new V3(-dir.z, 0, dir.x);
       for (let i = 0; i < tw.steps; i++) { const a = i * 1.15; const x = base.x + Math.cos(a) * 5 * side.x + Math.sin(a) * 5 * dir.x, z = base.z + Math.cos(a) * 5 * side.z + Math.sin(a) * 5 * dir.z; addPlat(x, z, base.y + 1.3 * (i + 1), 2.1, i, tw.mover && i === tw.steps - 2 ? { ax: 'y', a: 1.1, sp: 0.9 } : null); }
       const topY = base.y + 1.3 * (tw.steps + 1) + 0.4; addPlat(base.x, base.z, topY, 3.6, 2); const col = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.6, topY - base.y, 14), std(0xd8d0e8, 0.5)); col.position.set(base.x, base.y + (topY - base.y) / 2 - 0.7, base.z); col.castShadow = true; s.add(col); this._towerTops.push({ ...tw, x: base.x, y: topY, z: base.z }); }
     // banderas de control
-    this.cps = L.checkpoints.map(u => { const q = this._T(u, 9); return [q.p.x, q.p.y, q.p.z]; });
+    this.cps = L.checkpoints.map(u => { const q = this._T(u, 5); return [q.p.x, q.p.y, q.p.z]; });
     this.flags = this.cps.map(([x, y, z], i) => { const f = new THREE.Group(); f.add(at(new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 3.6, 8), std(0xe8e8f0, 0.3, 0.6)), 0, 1.8, 0)); const cl = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1), new THREE.MeshStandardMaterial({ color: i === 0 ? 0x19d3c5 : 0x8a8aa0, side: THREE.DoubleSide })); cl.position.set(0.75, 3.05, 0); f.add(cl); f.position.set(x, y, z); s.add(f); return { f, cl, x, y, z }; });
     const P3 = (arr) => arr.map(([u, lat, up = 0]) => { const q = this._T(u, lat).p; return [q.x, q.y + up, q.z]; });
     L.gemsW = P3(L.gems); L.cratesW = P3(L.crates); L.heartsW = P3(L.hearts.map(([u, l]) => [u, l, 1.4]));
@@ -85,10 +90,10 @@ export class Adventure {
     // portal
     const [px, py, pz] = L.portalW; const portal = new THREE.Group(); portal.add(new THREE.Mesh(new THREE.TorusGeometry(3, 0.45, 16, 48), std(0x2a2e38, 0.3, 0.8))); this.portalRing = new THREE.Mesh(new THREE.TorusGeometry(2.6, 0.12, 8, 48), glowM(0x6a6a80, 1)); portal.add(this.portalRing); this.portalDisc = new THREE.Mesh(new THREE.CircleGeometry(2.55, 40), new THREE.MeshBasicMaterial({ color: 0x2a2a3a, transparent: true, opacity: 0.55, toneMapped: false })); portal.add(this.portalDisc); portal.position.set(px, py + 3.3, pz); portal.rotation.y = L.portalYaw; s.add(portal); this.portal = { m: portal, x: px, y: py, z: pz, open: false };
     // princesa con la misión
-    const npc = makeCharacter('rubi', { pose: 'stand' }); for (const a of npc.userData.arms || []) a.rotation.x = a.userData.arm > 0 ? -0.5 : 1.0; bakeGroup(npc); const nw = new THREE.Group(); nw.add(npc); npc.position.y = 0.93; nw.position.set(...L.npcW); nw.rotation.y = this._T(0.018, 0).yaw + Math.PI * 0.6; s.add(nw); this.npc = nw;
+    const npc = makeCharacter(this.W.npc, { pose: 'stand' }); for (const a of npc.userData.arms || []) a.rotation.x = a.userData.arm > 0 ? -0.5 : 1.0; bakeGroup(npc); const nw = new THREE.Group(); nw.add(npc); npc.position.y = 0.93; nw.position.set(...L.npcW); nw.rotation.y = Math.PI * 0.75; s.add(nw); this.npc = nw;
     const ex = new THREE.Group(); ex.add(at(new THREE.Mesh(new RoundedBoxGeometry(0.34, 0.9, 0.22, 2, 0.08), glowM(0xffd23f, 2)), 0, 0.55, 0)); ex.add(new THREE.Mesh(new THREE.SphereGeometry(0.19, 12, 10), glowM(0xffd23f, 2))); ex.position.set(L.npcW[0], L.npcW[1] + 3.3, L.npcW[2]); this.npcY = L.npcW[1]; s.add(ex); this.npcEx = ex;
     // monstruos
-    this.enemies = L.enemiesW.map((e) => { const m = e.t === 'golem' ? MON.golem(0x7a7f8a) : e.t === 'goblin' ? MON.goblin() : MON.slime(e.col || 0x5fe36a); const sc = e.t === 'golem' ? 0.62 : e.t === 'goblin' ? 0.6 : 0.62; m.scale.setScalar(sc * (e.boss ? 1.25 : 1)); const y = this._groundAt(e.x, e.z, 200); m.position.set(e.x, y, e.z); m.traverse(o => { if (o.isMesh) o.castShadow = true; }); s.add(m);
+    this.enemies = L.enemiesW.map((e) => { const m = e.t === 'golem' ? MON.golem(e.col || 0x7a7f8a) : e.t === 'goblin' ? MON.goblin() : MON.slime(e.col || 0x5fe36a); const sc = e.t === 'golem' ? 0.62 : e.t === 'goblin' ? 0.6 : 0.62; m.scale.setScalar(sc * (e.boss ? 1.25 : 1)); const y = this._groundAt(e.x, e.z, 200); m.position.set(e.x, y, e.z); m.traverse(o => { if (o.isMesh) o.castShadow = true; }); s.add(m);
       const hp = e.t === 'golem' ? 6 : e.t === 'goblin' ? 2 : 1; return { ...e, m, hx: e.x, hz: e.z, y, hp, max: hp, r: e.t === 'golem' ? 1.6 : 0.95, vy: 0, cd: 1 + rnd() * 2, hitT: 0, dead: false, ph: rnd() * 6, slam: 0 }; });
     const bar = document.createElement('div'); this.bossBar = bar;
   }
@@ -97,7 +102,7 @@ export class Adventure {
   // ---------- jugador ----------
   _player(charId) {
     const c = makeCharacter(charId, { pose: 'rig' }); this.rigBake(c); const g = new THREE.Group(); g.add(c); c.position.y = 0.93; this.scene.add(g);
-    const st = this._T(0.012, 0); this.camYaw = st.yaw; this.pl = { g, c, pos: st.p.clone(), vel: new V3(), vy: 0, onGround: true, jumps: 0, face: 0, punch: 0, inv: 0, run: 0, walkT: 0 }; this.pl.face = st.yaw; g.position.copy(this.pl.pos);
+    const st = this._T(2, 0); this.camYaw = st.yaw; this.pl = { g, c, pos: st.p.clone(), vel: new V3(), vy: 0, onGround: true, jumps: 0, face: 0, punch: 0, inv: 0, run: 0, walkT: 0 }; this.pl.face = st.yaw; g.position.copy(this.pl.pos);
     const sh = new THREE.Mesh(new THREE.CircleGeometry(0.6, 20), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.25, depthWrite: false })); sh.rotation.x = -Math.PI / 2; this.scene.add(sh); this.blob = sh;
   }
   rigBake(c) { const u = c.userData; const E = []; c.traverse(o => { if (o.userData.eye) E.push(o); }); for (const e of E) bakeGroup(e, { shadow: false }); u.eyes = E; if (u.headPivot) bakeGroup(u.headPivot); for (const a of u.arms || []) bakeGroup(a); for (const l of u.legs || []) { bakeGroup(l.knee); bakeGroup(l.hip); } bakeGroup(c); }
@@ -141,7 +146,7 @@ export class Adventure {
   _hurtEnemy(e, dmg, dir) { if (e.hitT > 0) return; e.hp -= dmg; e.hitT = 0.35; e.kb = dir.clone().multiplyScalar(e.t === 'golem' ? 3 : 9); this._burst(e.m.position.clone().setY(e.m.position.y + 1.2), 0xfff3a0, 8); audio.sfx('gotcha');
     if (e.hp <= 0) { e.dead = true; this._burst(e.m.position.clone().setY(e.m.position.y + 1), 0xffffff, 16, 0.25); audio.sfx(e.boss ? 'win' : 'boom'); this._pop(e.boss ? '¡DERROTADO!' : '¡POW!', e.m.position.clone().setY(e.m.position.y + 2.5)); this.scene.remove(e.m);
       for (let i = 0; i < (e.boss ? 6 : 2); i++) this._dropGem(e.m.position.clone().add(new V3((rnd() - 0.5) * 3, 1.2, (rnd() - 0.5) * 3)));
-      if (e.boss) { const m = this._crystal(); m.position.copy(e.m.position).setY(e.y + 1.6); this.scene.add(m); this.crystalL.push({ m, x: m.position.x, y: m.position.y, z: m.position.z, free: true }); this._toast('¡El Gólem soltó un cristal!'); if (this.bossUI) this.bossUI.remove(); } } }
+      if (e.boss) { const m = this._crystal(); m.position.copy(e.m.position).setY(e.y + 1.6); this.scene.add(m); this.crystalL.push({ m, x: m.position.x, y: m.position.y, z: m.position.z, free: true }); this._toast(`¡El ${this.W.boss.split(' ')[0]} soltó un cristal!`); if (this.bossUI) this.bossUI.remove(); } } }
   _dropGem(p) { const m = new THREE.Mesh(new THREE.OctahedronGeometry(0.38, 0), new THREE.MeshPhysicalMaterial({ color: 0xffd23f, roughness: 0.05, clearcoat: 1, emissive: 0xffd23f, emissiveIntensity: 0.6, flatShading: true })); m.scale.y = 1.35; m.position.copy(p); this.scene.add(m); this.gemL.push({ m, x: p.x, y: p.y, z: p.z, ph: rnd() * 6, bonus: true }); }
   _breakCrate(c) { c.hp = 0; this.scene.remove(c.m); audio.sfx('bump'); this._burst(c.m.position.clone(), 0xc8843e, 10, 0.22); for (let i = 0; i < 3; i++) this._dropGem(c.m.position.clone().add(new V3((rnd() - 0.5) * 2, 0.4, (rnd() - 0.5) * 2))); }
   _openChest() { const ch = this.chest; ch.open = true; audio.sfx('chest'); ch.lid.rotation.x = -1.6; this._burst(ch.m.position.clone().setY(ch.y + 1.6), 0xffd23f, 18); const m = this._crystal(); m.position.set(ch.x, ch.y + 2.6, ch.z); this.scene.add(m); this.crystalL.push({ m, x: ch.x, y: ch.y + 2.6, z: ch.z, free: true }); this._toast('¡Abriste el cofre!'); }
@@ -177,13 +182,15 @@ export class Adventure {
     // colisión con troncos de árboles
     const nx = P.pos.x + P.vel.x * dt, nz = P.pos.z + P.vel.z * dt; P.pos.x = nx; P.pos.z = nz;
     for (const t of this.trees) { const dx = P.pos.x - t.x, dz = P.pos.z - t.z, d = Math.hypot(dx, dz); if (d < t.r + 0.45 && d > 0) { P.pos.x = t.x + dx / d * (t.r + 0.45); P.pos.z = t.z + dz / d * (t.r + 0.45); } }
-    for (const c of this.crates) if (c.hp > 0) { const dx = P.pos.x - c.m.position.x, dz = P.pos.z - c.m.position.z; if (Math.abs(dx) < 1.1 && Math.abs(dz) < 1.1 && P.pos.y < c.m.position.y + 0.6 && P.pos.y > c.m.position.y - 1.2) { if (Math.abs(dx) > Math.abs(dz)) P.pos.x = c.m.position.x + Math.sign(dx) * 1.1; else P.pos.z = c.m.position.z + Math.sign(dz) * 1.1; } }
+    for (const c of this.crates) if (c.hp > 0) { const dx = P.pos.x - c.m.position.x, dz = P.pos.z - c.m.position.z; if (Math.abs(dx) < 1.05 && Math.abs(dz) < 1.05 && P.pos.y < c.m.position.y + 0.4 && P.pos.y > c.m.position.y - 1.2) { if (Math.abs(dx) > Math.abs(dz)) P.pos.x = c.m.position.x + Math.sign(dx) * 1.1; else P.pos.z = c.m.position.z + Math.sign(dz) * 1.1; } }
+    // límites del valle
+    P.pos.x = Math.max(X0 - 42, Math.min(X0 + 42, P.pos.x)); P.pos.z = Math.max(Z0 - 25, Math.min(Z0 + this.W.len + 8, P.pos.z));
     // gravedad y piso
     P.vy -= GRAV * dt; const prevY = P.pos.y; P.pos.y += P.vy * dt; const gy = this._groundAt(P.pos.x, P.pos.z, prevY); const wasAir = !P.onGround;
     if (gy !== null && P.pos.y <= gy && prevY >= gy - 0.65) { P.pos.y = gy; if (wasAir && P.vy < -6) { this._dust(P.pos, 6); audio.sfx('tick'); } P.vy = 0; P.onGround = true; P.jumps = 0; P.coyote = 0.12; }
     else { if (P.onGround) P.coyote = 0.12; P.onGround = false; P.coyote = Math.max(0, (P.coyote || 0) - dt); }
     // aterrizar sobre cajas
-    for (const c of this.crates) if (c.hp > 0) { const top = c.m.position.y + 0.65; if (Math.abs(P.pos.x - c.m.position.x) < 0.8 && Math.abs(P.pos.z - c.m.position.z) < 0.8 && prevY >= top - 0.1 && P.pos.y <= top) { if (P.vy < -4) { this._breakCrate(c); P.vy = JUMP * 0.7; } else { P.pos.y = top; P.vy = 0; P.onGround = true; P.jumps = 0; } } }
+    for (const c of this.crates) if (c.hp > 0) { const top = c.m.position.y + 0.65; if (Math.abs(P.pos.x - c.m.position.x) < 1.0 && Math.abs(P.pos.z - c.m.position.z) < 1.0 && prevY >= top - 0.4 && P.pos.y <= top && P.vy <= 0) { if (P.vy < -4) { this._breakCrate(c); P.vy = JUMP * 0.7; } else { P.pos.y = top; P.vy = 0; P.onGround = true; P.jumps = 0; } } }
     if (P.pos.y < -25) this._fall();
     P.inv = Math.max(0, P.inv - dt); P.punch = Math.max(0, P.punch - dt);
     P.g.position.copy(P.pos); const sg = this._groundAt(P.pos.x, P.pos.z, P.pos.y + 0.1); this.blob.visible = sg !== null; if (sg !== null) { this.blob.position.set(P.pos.x, sg + 0.03, P.pos.z); this.blob.scale.setScalar(Math.max(0.4, 1 - (P.pos.y - sg) * 0.08)); }
@@ -237,8 +244,8 @@ export class Adventure {
     const h = document.createElement('div'); h.className = 'adv-hud'; h.style.cssText = 'position:absolute;inset:0;pointer-events:none;font-family:"Lilita One",sans-serif;color:#fff;text-shadow:0 3px 0 rgba(0,0,0,.45);z-index:20;user-select:none;-webkit-user-select:none'; this.ui.appendChild(h); this.hud = h;
     const pill = 'background:rgba(20,12,48,.78);border:3px solid rgba(255,255,255,.18);border-radius:18px;padding:6px 14px;display:inline-flex;align-items:center;gap:6px;font-size:22px';
     h.innerHTML = `<div style="position:absolute;left:14px;top:max(12px,env(safe-area-inset-top));display:flex;gap:${this.isTouch ? 5 : 8}px;flex-wrap:nowrap;${this.isTouch ? "transform:scale(.82);transform-origin:left top" : ""}"><span id="aH" style="${pill};color:#ff3b6b;font-size:${this.isTouch ? 20 : 26}px"></span><span style="${pill}">💎 <b id="aG">0</b></span><span style="${pill}">🔮 <b id="aC">0</b>/3</span></div>
-      <div style="position:absolute;right:14px;top:max(12px,env(safe-area-inset-top));display:flex;gap:8px;align-items:flex-start"><div style="${pill};flex-direction:column;align-items:flex-start;gap:0;font-size:15px;max-width:260px;${this.isTouch ? 'position:fixed;left:14px;right:auto;top:calc(max(12px,env(safe-area-inset-top)) + 54px);max-width:72vw' : ''}"><span style="color:#ffb81c">${LEVEL.world} · ${LEVEL.name.toUpperCase()}</span><span id="aM" style="font-family:system-ui;font-weight:800;font-size:13.5px;text-shadow:none"></span></div><button id="aP" style="pointer-events:auto;${pill};font-size:20px;cursor:pointer;color:#fff">II</button></div>
-      <div id="aT" style="position:absolute;left:50%;top:24%;transform:translateX(-50%);font-size:30px;color:#fff3a0;opacity:0;transition:opacity .3s;text-align:center;white-space:nowrap"></div><div id="aB" style="position:absolute;left:50%;bottom:${this.isTouch ? 190 : 64}px;transform:translateX(-50%);width:min(420px,70vw);display:none"><div style="font-size:18px;text-align:center">👑 GÓLEM DE PIEDRA</div><div style="height:14px;border-radius:8px;background:rgba(0,0,0,.5);border:2px solid rgba(255,255,255,.3);overflow:hidden"><div id="aBf" style="height:100%;background:linear-gradient(90deg,#ff3b30,#ffb21f);width:100%"></div></div></div>
+      <div style="position:absolute;right:14px;top:max(12px,env(safe-area-inset-top));display:flex;gap:8px;align-items:flex-start"><div style="${pill};flex-direction:column;align-items:flex-start;gap:0;font-size:15px;max-width:260px;${this.isTouch ? 'position:fixed;left:14px;right:auto;top:calc(max(12px,env(safe-area-inset-top)) + 54px);max-width:72vw' : ''}"><span style="color:#ffb81c">${this.LV.world} · ${this.LV.name.toUpperCase()}</span><span id="aM" style="font-family:system-ui;font-weight:800;font-size:13.5px;text-shadow:none"></span></div><button id="aP" style="pointer-events:auto;${pill};font-size:20px;cursor:pointer;color:#fff">II</button></div>
+      <div id="aT" style="position:absolute;left:50%;top:24%;transform:translateX(-50%);font-size:30px;color:#fff3a0;opacity:0;transition:opacity .3s;text-align:center;white-space:nowrap"></div><div id="aB" style="position:absolute;left:50%;bottom:${this.isTouch ? 190 : 64}px;transform:translateX(-50%);width:min(420px,70vw);display:none"><div style="font-size:18px;text-align:center">👑 ${this.W.boss.toUpperCase()}</div><div style="height:14px;border-radius:8px;background:rgba(0,0,0,.5);border:2px solid rgba(255,255,255,.3);overflow:hidden"><div id="aBf" style="height:100%;background:linear-gradient(90deg,#ff3b30,#ffb21f);width:100%"></div></div></div>
       ${this.isTouch ? `<div id="aJ" style="pointer-events:auto;position:absolute;left:22px;bottom:calc(26px + env(safe-area-inset-bottom));width:140px;height:140px;border-radius:50%;background:rgba(255,255,255,.12);border:3px solid rgba(255,255,255,.3);touch-action:none"><div id="aJk" style="position:absolute;left:45px;top:45px;width:50px;height:50px;border-radius:50%;background:rgba(255,255,255,.55)"></div></div>
       <div style="position:absolute;right:20px;bottom:calc(26px + env(safe-area-inset-bottom));display:flex;gap:14px;align-items:flex-end"><button id="aA" style="pointer-events:auto;width:84px;height:84px;border-radius:50%;border:3px solid rgba(255,255,255,.4);background:rgba(255,90,60,.55);font-size:36px;touch-action:none">👊</button><button id="aJu" style="pointer-events:auto;width:100px;height:100px;border-radius:50%;border:3px solid rgba(255,255,255,.4);background:rgba(40,170,255,.55);font:30px 'Lilita One';color:#fff;touch-action:none">SALTA</button></div>`
         : `<div style="position:absolute;left:50%;bottom:12px;transform:translateX(-50%);font:700 13px system-ui;text-shadow:none;background:rgba(20,12,48,.6);padding:6px 12px;border-radius:12px;opacity:.85">WASD o flechas: moverse · Espacio: saltar (2 veces = doble salto) · J o F: golpear · Arrastra el mouse: girar cámara · Esc: pausa</div>`}`;
@@ -253,11 +260,11 @@ export class Adventure {
   _bossHud(e, show) { const b = this.hud.querySelector('#aB'); if (!b) return; b.style.display = show && !e.dead ? 'block' : 'none'; this.hud.querySelector('#aBf').style.width = (e.hp / e.max * 100) + '%'; }
   _toast(t) { const el = this.hud.querySelector('#aT'); el.textContent = t; el.style.opacity = 1; clearTimeout(this._tt); this._tt = setTimeout(() => el.style.opacity = 0, 2200); }
   _panel(html) { const d = document.createElement('div'); d.style.cssText = 'position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(10,6,30,.45);pointer-events:auto;z-index:30'; d.innerHTML = `<div class="dark" style="width:min(560px,92vw);padding:22px 24px;text-align:center;font-family:system-ui;text-shadow:none">${html}</div>`; this.hud.appendChild(d); return d; }
-  _intro() { this.state = 'intro'; const d = this._panel(`<div class="bung" style="font-size:30px;color:#ffb81c">PRINCESA RUBÍ</div><div style="font-weight:800;font-size:17px;margin:10px 0 6px">¡Qué bueno que llegaste! El Gólem de Piedra y sus monstruos robaron los <b style="color:#b98cff">3 cristales del reino</b>. Sin ellos el portal al siguiente mundo no abre.</div><div style="font-weight:700;font-size:14px;color:#cfd6e6;margin-bottom:14px">Uno lo tiene el Gólem, otro está en un cofre y el último en lo más alto de las islas. Junta gemas, rompe cajas y cuidado con caerte de las islas.</div><button class="btn primary" id="aGo" style="font-size:20px;padding:12px 26px">¡ACEPTO LA MISIÓN!</button>`);
+  _intro() { this.state = 'intro'; const d = this._panel(`<div class="bung" style="font-size:30px;color:#ffb81c">${{ rubi: 'PRINCESA RUBÍ', freya: 'FREYA', jade: 'PRINCESA JADE' }[this.W.npc]}</div><div style="font-weight:800;font-size:17px;margin:10px 0 6px">¡Qué bueno que llegaste! El ${this.W.boss} y sus monstruos robaron los <b style="color:#b98cff">3 cristales del reino</b>. Sin ellos el portal al siguiente mundo no abre.</div><div style="font-weight:700;font-size:14px;color:#cfd6e6;margin-bottom:14px">Uno lo tiene el ${this.W.boss.split(' ')[0]}, otro está en un cofre y el último en lo más alto de las islas. Junta gemas, rompe cajas y cuidado con caerte de las islas.</div><button class="btn primary" id="aGo" style="font-size:20px;padding:12px 26px">¡ACEPTO LA MISIÓN!</button>`);
     d.querySelector('#aGo').onclick = () => { audio.sfx('select'); d.remove(); this.state = 'play'; this.t = 0; }; }
   _pauseUI() { const d = this._panel(`<div class="bung" style="font-size:32px;color:#ffb81c">PAUSA</div><div style="display:flex;flex-direction:column;gap:10px;margin-top:14px"><button class="btn primary" id="aR">CONTINUAR</button><button class="btn" id="aRe">REINICIAR MUNDO</button><button class="btn" id="aX">SALIR AL MENÚ</button></div>`);
     d.querySelector('#aR').onclick = () => { d.remove(); this.state = 'play'; }; d.querySelector('#aRe').onclick = () => { d.remove(); this.onRestart?.(); }; d.querySelector('#aX').onclick = () => { d.remove(); this.onExit?.(); }; }
-  _endUI(win) { const st = this.stars || 0; const d = this._panel(win ? `<div class="bung" style="font-size:36px;color:#ffb81c">¡MUNDO COMPLETADO!</div><div style="font-size:44px;margin:6px 0">${'⭐'.repeat(st)}<span style="opacity:.25">${'⭐'.repeat(3 - st)}</span></div><div style="font-weight:800;font-size:16px;line-height:1.6">💎 Gemas: ${this.gems}/${this.gemTotal}${this.gems >= Math.round(this.gemTotal * 0.8) ? ' ✔' : ' (junta el 80% para otra estrella)'}<br>❤ ${this.lost === 0 ? 'Sin perder vidas ✔' : `Perdiste ${this.lost} ${this.lost === 1 ? 'vida' : 'vidas'} (sin perder ninguna: otra estrella)`}<br>⏱ ${Math.floor(this.t / 60)}:${String(Math.floor(this.t % 60)).padStart(2, '0')}</div><div id="aRw" style="font-weight:900;color:#7ff6a0;margin:10px 0"></div><div style="font-weight:700;color:#cfd6e6;font-size:14px;margin-bottom:12px">El Mundo 2 llega en la próxima entrega 🚧</div><div style="display:flex;gap:10px;justify-content:center"><button class="btn" id="aRe">JUGAR OTRA VEZ</button><button class="btn primary" id="aX">MENÚ</button></div>`
+  _endUI(win) { const st = this.stars || 0; const d = this._panel(win ? `<div class="bung" style="font-size:36px;color:#ffb81c">¡MUNDO COMPLETADO!</div><div style="font-size:44px;margin:6px 0">${'⭐'.repeat(st)}<span style="opacity:.25">${'⭐'.repeat(3 - st)}</span></div><div style="font-weight:800;font-size:16px;line-height:1.6">💎 Gemas: ${this.gems}/${this.gemTotal}${this.gems >= Math.round(this.gemTotal * 0.8) ? ' ✔' : ' (junta el 80% para otra estrella)'}<br>❤ ${this.lost === 0 ? 'Sin perder vidas ✔' : `Perdiste ${this.lost} ${this.lost === 1 ? 'vida' : 'vidas'} (sin perder ninguna: otra estrella)`}<br>⏱ ${Math.floor(this.t / 60)}:${String(Math.floor(this.t % 60)).padStart(2, '0')}</div><div id="aRw" style="font-weight:900;color:#7ff6a0;margin:10px 0"></div><div style="font-weight:700;color:#cfd6e6;font-size:14px;margin-bottom:12px">${this.W.n < WORLDS.length ? `¡Desbloqueaste el Mundo ${this.W.n + 1}: ${WORLDS[this.W.n].name}!` : '¡Completaste todos los mundos!'}</div><div style="display:flex;gap:10px;justify-content:center"><button class="btn" id="aRe">JUGAR OTRA VEZ</button><button class="btn primary" id="aX">MENÚ</button></div>`
       : `<div class="bung" style="font-size:34px;color:#ff6b6b">¡TE QUEDASTE SIN VIDAS!</div><div style="font-weight:800;margin:10px 0 16px">Llevabas ${this.crystals}/3 cristales y ${this.gems} gemas. ¡Inténtalo de nuevo!</div><div style="display:flex;gap:10px;justify-content:center"><button class="btn primary" id="aRe">REINTENTAR</button><button class="btn" id="aX">MENÚ</button></div>`);
     d.querySelector('#aRe').onclick = () => { d.remove(); this.onRestart?.(); }; d.querySelector('#aX').onclick = () => { d.remove(); this.onExit?.(); }; this.endPanel = d; }
   dispose() { removeEventListener('keydown', this._kd); removeEventListener('keyup', this._ku); removeEventListener('pointerdown', this._pd); removeEventListener('pointermove', this._pm); removeEventListener('pointerup', this._pu); this.hud?.remove(); this.scene.traverse(o => { if (o.geometry) o.geometry.dispose(); }); }

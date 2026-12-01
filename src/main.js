@@ -16,7 +16,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { Race, ITEM_INFO } from './game/race.js';
-import { Adventure } from './game/adventure.js';
+import { Adventure, WORLDS } from './game/adventure.js';
 import { gradePass } from './engine/fx.js';
 import * as D from './game/data.js';
 import * as PR from './game/progress.js';
@@ -288,17 +288,27 @@ function checkMessages() {
 setInterval(checkMessages, 20000);
 function syncCloud() { if (!S.pin || !S.name) return; cloud.login(S.name, S.pin).then(r => { if (r.data && (r.data.updated || 0) > (S.updated || 0)) { D.adoptProfile(r.name, r.data, S.pin); if (app.view === 'title') showTitle(); } else if (!r.data || (r.data.updated || 0) < (S.updated || 0)) D.persist(); }).catch(() => {}); }
 // ---------- aventura a pie ----------
-async function startAdventure() {
+function advPicker() {
+  const d = document.createElement('div'); d.className = 'scr modal'; d.style.zIndex = 60; const A = S.adv || {};
+  d.innerHTML = `<div class="dark" style="padding:22px;width:min(620px,94vw);text-align:left"><div class="bung" style="font-size:30px;color:#ffb81c">🗺️ AVENTURA A PIE <span style="font:800 12px system-ui;background:#ffb81c;color:#3a2100;border-radius:8px;padding:2px 7px;vertical-align:middle">BETA</span></div><div style="font-weight:700;color:#cfd6e6;margin:4px 0 14px">Recupera los 3 cristales de cada mundo para abrir el portal al siguiente.</div>
+    <div style="display:flex;flex-direction:column;gap:10px">${WORLDS.map((w, i) => { const open = i === 0 || (A[WORLDS[i - 1].id] || 0) > 0; const st = A[w.id] || 0; const bg = { park: 'linear-gradient(135deg,#2fbf71,#1a7fd6)', snow: 'linear-gradient(135deg,#9fd8ff,#5a6fd6)', autumn: 'linear-gradient(135deg,#ff9f3a,#b3381e)' }[w.theme];
+      return `<button class="btn" data-w="${w.id}" ${open ? '' : 'disabled'} style="display:flex;align-items:center;gap:14px;text-align:left;padding:12px 16px;background:${open ? bg : '#2a2440'};opacity:${open ? 1 : 0.6}"><span style="font:34px 'Lilita One'">${w.n}</span><span style="flex:1"><b style="font:22px 'Lilita One'">${w.name}</b><br><span style="font:700 13px system-ui">${open ? (st ? '⭐'.repeat(st) + '<span style="opacity:.35">' + '⭐'.repeat(3 - st) + '</span>' : '¡Nuevo!') : '🔒 Completa el mundo ' + (i)}</span></span><span style="font-size:26px">${open ? '▶' : ''}</span></button>`; }).join('')}</div>
+    <div style="text-align:right;margin-top:14px"><button class="btn" id="wX">CERRAR</button></div></div>`;
+  ui.appendChild(d); d.querySelector('#wX').onclick = () => d.remove();
+  d.querySelectorAll('[data-w]').forEach(b => b.onclick = () => { if (b.disabled) return; audio.sfx('select'); d.remove(); startAdventure(b.dataset.w); });
+}
+function advLoading(w) { const d = document.createElement('div'); d.className = 'scr'; d.style.cssText += ';display:flex;align-items:center;justify-content:center;background:linear-gradient(160deg,#1a1240,#2a1b5e);z-index:70'; d.innerHTML = `<div style="text-align:center"><div style="font:800 15px system-ui;color:#ffb81c;letter-spacing:.2em">MUNDO ${w.n}</div><div class="bung" style="font-size:44px;color:#fff">${w.name}</div><div style="font:700 15px system-ui;color:#cfd6e6;margin-top:8px">Preparando el valle…</div></div>`; ui.appendChild(d); return d; }
+async function startAdventure(wid = 'w1') {
   if (app.adv) { app.adv.dispose(); app.adv = null; }
-  const track = D.TRACKS.find(t => t.id === 'parque'); ui.innerHTML = ''; const l = trackLoading(track); audio.stopMusic(); renderer.shadowMap.autoUpdate = true;
-  const th = THEMES[track.theme] || {}; const want = [...new Set([...(th.trees || []), 'bush'].flatMap(k => NATURE_FOR[k] || []))];
+  const w = WORLDS.find(x => x.id === wid) || WORLDS[0]; ui.innerHTML = ''; const l = advLoading(w); audio.stopMusic(); renderer.shadowMap.autoUpdate = true;
+  const th = THEMES[w.theme] || {}; const want = [...new Set([...(th.trees || []), 'bush'].flatMap(k => NATURE_FOR[k] || []))];
   const nature = want.length ? await loadModelParts(want).catch(() => null) : null; await new Promise(r => setTimeout(r, 30));
   app.view = 'adv'; app.mode = 'adv';
-  const a = new Adventure(renderer, { charId: D.HERO_CHARS[S.char] ? S.char : 'voltio', ui, isTouch, track, nature, quality }); app.adv = a; try { renderer.compile(a.scene, a.cam); } catch (_) {} l.remove?.(); tele('adv', { kind: 'start', id: 'w1' });
+  const a = new Adventure(renderer, { charId: D.HERO_CHARS[S.char] ? S.char : 'voltio', ui, isTouch, world: w, nature, quality }); app.adv = a; try { renderer.compile(a.scene, a.cam); } catch (_) {} setTimeout(() => l.remove(), 400); tele('adv', { kind: 'start', id: w.id });
   a.onEmote = (e) => emote(e); a.onHaptic = () => haptic(12);
-  a.onExit = () => { if (a.state !== 'win') tele('adv', { kind: 'quit', id: 'w1', secs: Math.round(a.t), gems: a.gems, stars: a.crystals }); a.dispose(); app.adv = null; app.mode = 'menu'; showTitle(); };
-  a.onRestart = () => startAdventure();
-  a.onWin = ({ stars, gems, time }) => { S.adv = S.adv || {}; const first = !S.adv.w1; const reward = gems + (first ? 150 : 25) + (stars > (S.adv.w1 || 0) ? (stars - (S.adv.w1 || 0)) * 50 : 0); S.adv.w1 = Math.max(S.adv.w1 || 0, stars); S.paws += reward; D.persist(); D.addXP(80); tele('adv', { kind: 'win', id: 'w1', secs: Math.round(time), gems, stars }); emote('win');
+  a.onExit = () => { if (a.state !== 'win') tele('adv', { kind: 'quit', id: w.id, secs: Math.round(a.t), gems: a.gems, stars: a.crystals }); a.dispose(); app.adv = null; app.mode = 'menu'; showTitle(); };
+  a.onRestart = () => startAdventure(w.id);
+  a.onWin = ({ stars, gems, time }) => { S.adv = S.adv || {}; const prev = S.adv[w.id] || 0; const first = !prev; const reward = gems + (first ? 150 * w.n : 25) + (stars > prev ? (stars - prev) * 50 : 0); S.adv[w.id] = Math.max(prev, stars); S.paws += reward; D.persist(); D.addXP(80 * w.n); tele('adv', { kind: 'win', id: w.id, secs: Math.round(time), gems, stars }); emote('win');
     setTimeout(() => { const el = a.endPanel?.querySelector('#aRw'); if (el) el.textContent = `+${reward} monedas${first ? ' (¡primera vez!)' : ''}`; }, 30); };
 }
 function showTitle() { app.mission = null;
@@ -321,7 +331,7 @@ function showTitle() { app.mission = null;
       <button class="lb-card c-arc" id="arc" data-sfx><span class="img" style="background-image:url(${th('volcan')})"></span><span class="ico">${ICO.flag}</span><span class="n">Arcade</span><span class="d">${arcDone}/${arcTot} misiones</span></button>
       <button class="lb-card c-onl" id="onl" data-sfx><span class="img" style="background-image:url(${th('nebulosa')})"></span><span class="ico">${ICO.globe}</span><span class="n">Online</span><span class="d">Juega con amigos</span></button>
       <button class="lb-card c-free" id="free" data-sfx><span class="img" style="background-image:url(${th('playa')})"></span><span class="ico">${ICO.trophy}</span><span class="n">Carrera libre</span><span class="d">Elige pista</span></button>
-      <button class="lb-card c-foot" id="foot" data-sfx style="grid-column:1/-1"><span class="ico" style="font-size:30px">🗺️</span><span class="n">Aventura a pie <b style="font:800 12px system-ui;background:#ffb81c;color:#3a2100;border-radius:8px;padding:2px 7px;vertical-align:middle">BETA</b></span><span class="d">Mundo 1 · Islas del Cielo ${(S.adv && S.adv.w1) ? '⭐'.repeat(S.adv.w1) : '· ¡Nuevo!'}</span></button>
+      <button class="lb-card c-foot" id="foot" data-sfx style="grid-column:1/-1"><span class="ico" style="font-size:30px">🗺️</span><span class="n">Aventura a pie <b style="font:800 12px system-ui;background:#ffb81c;color:#3a2100;border-radius:8px;padding:2px 7px;vertical-align:middle">BETA</b></span><span class="d">3 mundos · ${Object.values(S.adv || {}).reduce((a, b) => a + b, 0)}/9 ⭐ · misiones, monstruos y tesoros</span></button>
       <button class="lb-card c-tt" id="tt" data-sfx><span class="img" style="background-image:url(${th('neon')})"></span><span class="ico">${ICO.clock}</span><span class="n">Contrarreloj</span><span class="d">Ranking mundial</span></button>
     </div>
   </div>
@@ -332,7 +342,7 @@ function showTitle() { app.mission = null;
     <button id="ret" data-sfx>${ICO.target}<span>Retos</span>${pend ? `<b class="bd">${pend}</b>` : ''}</button>
     <button id="opt" data-sfx>${ICO.gear}<span>Opciones</span></button>
   </nav>`);
-  on('#adv', () => { audio.sfx('select'); app.tt = false; showMap(); }); on('#arc', () => { audio.sfx('select'); showArcade(); }); on('#free', () => { audio.sfx('select'); app.tt = false; showSelect(() => showTrackPick()); }); on('#foot', () => { audio.sfx('select'); startAdventure(); }); on('#tt', () => { audio.sfx('select'); app.tt = true; showSelect(() => showTrackPick(true)); }); on('#gar', () => { audio.sfx('select'); showGarage(); }); on('#who', () => { audio.sfx('select'); showName(); }); on('#ret', () => { audio.sfx('select'); showChallenges('d'); });
+  on('#adv', () => { audio.sfx('select'); app.tt = false; showMap(); }); on('#arc', () => { audio.sfx('select'); showArcade(); }); on('#free', () => { audio.sfx('select'); app.tt = false; showSelect(() => showTrackPick()); }); on('#foot', () => { audio.sfx('select'); advPicker(); }); on('#tt', () => { audio.sfx('select'); app.tt = true; showSelect(() => showTrackPick(true)); }); on('#gar', () => { audio.sfx('select'); showGarage(); }); on('#who', () => { audio.sfx('select'); showName(); }); on('#ret', () => { audio.sfx('select'); showChallenges('d'); });
   const pick = () => { audio.sfx('select'); app.tt = false; showSelect(() => showTitle()); }; on('#sel', pick); on('#sel2', pick);
   PR.checkAchievements(); if (PR.giftReady()) setTimeout(() => { if (app.view === 'title') showGift(); }, 500); on('#opt', () => { audio.sfx('select'); showOptions(); });
   on('#onl', () => { audio.sfx('select'); app.tt = false; showOnline(); }); wireInstall(); on('#pase', () => { audio.sfx('select'); showPass(); });
