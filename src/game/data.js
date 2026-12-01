@@ -5,11 +5,13 @@ export { CHARS };
 
 import { HERO_ORDER, HERO_PRICE, HERO_CHARS, OUTFITS, HATS, FACES, NECKS, BACKS, setLookProvider } from '../engine/heroes.js';
 export { OUTFITS, HATS, FACES, NECKS, BACKS, HERO_CHARS };
-export const CHAR_ORDER = [...HERO_ORDER, 'kiara', 'michi', 'volt', 'nova', 'bao', 'zorg', 'ronin', 'tibu', 'draco', 'catrina', 'yeti', 'tito', 'bruno', 'octavia', 'fenix', 'lumi'];
+export const CHAR_ORDER = [...HERO_ORDER];
 // Precio en monedas de cada piloto (0 = gratis desde el inicio)
-export const CHAR_PRICE = { ...HERO_PRICE, kiara: 0, michi: 0, volt: 0, nova: 0, bao: 0, zorg: 150, ronin: 200, tibu: 300, draco: 400, catrina: 500, yeti: 600, tito: 800, bruno: 1000, octavia: 1200, fenix: 1500, lumi: 1800 };
+export const CHAR_PRICE = { ...HERO_PRICE };
+// precios de los pilotos animales retirados (se devuelven las monedas a quien los compró)
+const OLD_PRICE = { zorg: 150, ronin: 200, tibu: 300, draco: 400, catrina: 500, yeti: 600, tito: 800, bruno: 1000, octavia: 1200, fenix: 1500, lumi: 1800 };
 // Pilotos que se desbloquean ganando copas
-export const CHAR_UNLOCK = { catrina: { cup: 'hueso', text: 'Gana la Copa Nitro' }, yeti: { cup: 'estambre', text: 'Gana la Copa Rayo' } };
+export const CHAR_UNLOCK = { acero: { cup: 'hueso', text: 'Gana la Copa Nitro' }, freya: { cup: 'estambre', text: 'Gana la Copa Rayo' } };
 
 // Carrocerías: modifican las estadísticas base del piloto
 export const KARTS = [
@@ -154,7 +156,8 @@ function readProfiles() { try { return JSON.parse(localStorage.getItem(PKEY) || 
 function fix(s) {
   s = { ...fresh(), ...s };
   if (s.upgrades) { s.kartUps[s.kart || 'classic'] = { ...ZERO_UP(), ...s.upgrades }; delete s.upgrades; } // saves viejos: mejoras globales → carro actual
-  if (!CHARS[s.char]) s.char = 'kiara'; if (!KARTS.find(k => k.id === s.kart)) s.kart = 'classic';
+  if (!s.migHeroes) { s.migHeroes = 1; const old = (s.ownedChars || []).filter(id => !HERO_CHARS[id]); s.paws = (s.paws || 0) + old.reduce((a, id) => a + (OLD_PRICE[id] || 0), 0); s.ownedChars = (s.ownedChars || []).filter(id => HERO_CHARS[id]); }
+  if (!HERO_CHARS[s.char]) s.char = 'voltio'; if (!KARTS.find(k => k.id === s.kart)) s.kart = 'classic';
   return s;
 }
 export const save = (() => { const ps = readProfiles(); const last = localStorage.getItem(LAST); if (last && ps[last]) return fix(ps[last]); try { const old = localStorage.getItem(OLD_KEY); if (old) return fix(JSON.parse(old)); } catch { /* nada */ } return fresh(); })();
@@ -197,7 +200,7 @@ export const passPct = () => passTier() >= SEASON.tiers ? 1 : (ssn().xp % SEASON
 const COIN_T = { 1: 60, 2: 80, 3: 100, 4: 120, 6: 150, 7: 120, 8: 180, 9: 150, 11: 200, 12: 220, 13: 180, 14: 250, 15: 300, 17: 250, 18: 280, 19: 300, 21: 320, 22: 350, 23: 300, 24: 400, 26: 400, 27: 450, 28: 500, 29: 600 };
 export const PASS = Array.from({ length: SEASON.tiers }, (_, i) => { const t = i + 1; const paint = PAINTS.find(x => x.pass === t), rim = RIMS.find(x => x.pass === t), trail = TRAILS.find(x => x.pass === t);
   if (paint) return { t, kind: 'paint', id: paint.id, name: paint.name }; if (rim) return { t, kind: 'rim', id: rim.id, name: 'Rines ' + rim.name }; if (trail) return { t, kind: 'trail', id: trail.id, name: 'Estela ' + trail.name };
-  if (t === 30) return { t, kind: 'char', id: 'lumi', name: 'Piloto Lumi' }; return { t, kind: 'coins', n: COIN_T[t] || 100, name: (COIN_T[t] || 100) + ' monedas' }; });
+  if (t === 30) return { t, kind: 'char', id: 'ignea', name: 'Piloto Ígnea' }; return { t, kind: 'coins', n: COIN_T[t] || 100, name: (COIN_T[t] || 100) + ' monedas' }; });
 export const passClaimable = () => PASS.filter(r => r.t <= passTier() && !ssn().claimed.includes(r.t)).length;
 export function claimPass(t) { const r = PASS[t - 1]; const S2 = ssn(); if (!r || t > passTier() || S2.claimed.includes(t)) return null; S2.claimed.push(t); if (r.kind === 'coins') save.paws += r.n; if (r.kind === 'char' && !save.ownedChars.includes(r.id)) save.ownedChars.push(r.id); persist(); return r; }
 export function addXP(n) { const b = pilot().lv, bt = passTier(); save.xp = (save.xp || 0) + n; ssn().xp += n; persist(); return { n, lvUp: pilot().lv > b ? pilot().lv : 0, tierUp: passTier() > bt ? passTier() : 0 }; }

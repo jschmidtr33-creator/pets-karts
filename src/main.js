@@ -82,14 +82,14 @@ function snap(key, build, camPos, look, fov = 30) {
 }
 const portrait = (id) => { const h = !!D.HERO_CHARS[id]; return snap('p' + id + lookKey(id), () => { const c = makeCharacter(id); c.rotation.y = 0.25; return c; }, h ? [0.35, 1.12, 2.9] : [0.4, 1.15, 3.6], h ? [0, 0.88, 0] : [0, 0.85, 0]); };
 const itemIcon = (id) => snap('i' + id, () => { const o = ITEM_INFO[id].make(); o.rotation.x += 0.25; o.rotation.y -= 0.5; return o; }, [0, 0.15, 4.0], [0, 0, 0], 32);
-const kartIcon = (body, locked) => snap('k' + body + locked, () => { const k = makeKart(S.char || 'kiara', { body, noDriver: true, silhouette: locked }); k.rotation.y = -0.6; return k; }, [3.5, 3.2, 6.5], [0, 0.8, 0], 34);
+const kartIcon = (body, locked) => snap('k' + body + locked, () => { const k = makeKart(S.char || 'voltio', { body, noDriver: true, silhouette: locked }); k.rotation.y = -0.6; return k; }, [3.5, 3.2, 6.5], [0, 0.8, 0], 34);
 
 // ---------- escenas de menú ----------
 let menuWorld = null, menuScene = null; const menuCam = new THREE.PerspectiveCamera(44, 1, 0.1, 5000);
 function buildMenuScene() {
   menuScene = new THREE.Scene(); const t = D.TRACKS[0]; const curve = new THREE.CatmullRomCurve3(t.pts.map(([x, z]) => new V3(x * 1.25, 0, z * 1.25)), true, 'centripetal');
   menuWorld = buildWorld(menuScene, renderer, { theme: 'park', curve, treeCount: quality === 'baja' || isTouch ? 220 : 420, grass: quality === 'baja' || isTouch ? 1500 : 6000, shadowSize: quality === 'baja' ? 1024 : 2048, banners: [0.035, 0.2, 0.42, 0.7], sunElev: 22, sunAz: 120 });
-  for (const [id, u, lat] of [['kiara', 0.985, -3.2], ['michi', 0.985, 3.2], ['volt', 0.972, -6], ['draco', 0.972, 0], ['zorg', 0.972, 6], ['nova', 0.96, -3.2], ['tibu', 0.96, 3.2]]) { const k = bakeKart(makeKart(id)); placeOnTrack(k, curve, u, lat); menuScene.add(k); }
+  for (const [id, u, lat] of [['rubi', 0.985, -3.2], ['titan', 0.985, 3.2], ['kaze', 0.972, -6], ['brutus', 0.972, 0], ['xeno', 0.972, 6], ['aurora', 0.96, -3.2], ['coral', 0.96, 3.2]]) { const k = bakeKart(makeKart(id)); placeOnTrack(k, curve, u, lat); menuScene.add(k); }
   const f = placeOnTrack(new THREE.Object3D(), curve, 0.004, 0); menuWorld.aimSun(f.p); menuWorld.focus = f;
   const hp = placeOnTrack(new THREE.Object3D(), curve, 0.03, 0); menuWorld.heroAt = hp;
   const ring = new THREE.Mesh(new THREE.RingGeometry(2.9, 3.4, 64), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.2, 0.5, 2.4), toneMapped: false, transparent: true, opacity: 0.8, depthWrite: false })); ring.rotation.x = -Math.PI / 2; ring.position.copy(hp.p).setY(0.06); menuScene.add(ring);
@@ -98,7 +98,7 @@ function buildMenuScene() {
 let menuHero = null, menuHeroKey = '';
 function charShow() { const H = menuWorld.heroAt; const n = +params.get('charshow') || 1; const ids = D.CHAR_ORDER.slice((n - 1) * 6, n * 6); if (params.has('look')) { const L = { mine: true, ...Object.fromEntries(params.get('look').split(',').map(x => x.split(':'))) }; setLookProvider(() => L); } ids.forEach((id, i) => { const c = makeCharacter(id); bakeGroup(c); c.scale.setScalar(2.2); c.position.copy(H.p).addScaledVector(H.n, (i - 2.5) * 2.6).setY(1.2); c.rotation.y = Math.atan2(H.t.x, H.t.z) + 0.25; menuScene.add(c); }); menuHero.visible = false; app.kartShow = true; app.charShow = true; }
 function kartShow() { const H = menuWorld.heroAt; const bodies = params.get('kartshow') === '3' ? D.KARTS.slice(-5).map(k => k.id) : D.KARTS.map(k => k.id); const chars = D.CHAR_ORDER; bodies.forEach((bd, i) => { const m = bakeKart(makeKart(chars[i % chars.length], { body: bd })); const col = i % 4, row = Math.floor(i / 4); m.position.copy(H.p).addScaledVector(H.n, (col - 1.5) * 5.2).addScaledVector(H.t, -row * 7); m.rotation.y = Math.atan2(H.t.x, H.t.z) + 0.6; menuScene.add(m); }); menuHero.visible = false; app.kartShow = true; }
-function setMenuHero() { if (!menuScene || !menuWorld.heroAt) return; const look = D.kartLook(); const key = S.char + '|' + S.kart + '|' + JSON.stringify(look) + lookKey(S.char); if (key === menuHeroKey) return; menuHeroKey = key; if (menuHero) menuScene.remove(menuHero); menuHero = bakeKart(makeKart(S.char || 'kiara', { body: S.kart, ...look })); menuHero.position.copy(menuWorld.heroAt.p); menuHero.rotation.y = Math.atan2(menuWorld.heroAt.t.x, menuWorld.heroAt.t.z); menuHero.scale.setScalar(1.05); menuScene.add(menuHero); }
+function setMenuHero() { if (!menuScene || !menuWorld.heroAt) return; const look = D.kartLook(); const key = S.char + '|' + S.kart + '|' + JSON.stringify(look) + lookKey(S.char); if (key === menuHeroKey) return; menuHeroKey = key; if (menuHero) menuScene.remove(menuHero); menuHero = bakeKart(makeKart(S.char || 'voltio', { body: S.kart, ...look })); menuHero.position.copy(menuWorld.heroAt.p); menuHero.rotation.y = Math.atan2(menuWorld.heroAt.t.x, menuWorld.heroAt.t.z); menuHero.scale.setScalar(1.05); menuScene.add(menuHero); }
 let studio = null;
 function buildStudio() {
   const sc = new THREE.Scene(); sc.environment = studioEnv(renderer); sc.environmentIntensity = 0.45;
@@ -463,7 +463,7 @@ function showMap() {
   on('[data-tr]', (el) => { const t = D.TRACKS.find(x => x.id === el.dataset.tr); if (!t) return; audio.sfx('select'); app.gp = null; app.tt = false; app.mission = null; app.fromMap = true; startRace(t); });
 }
 function showSelect(next) {
-  app.view = 'select'; let sel = D.charUnlocked(S.char) ? S.char : 'kiara'; let body = D.kartUnlocked(D.KARTS.find(k => k.id === S.kart)) ? S.kart : 'classic'; if (body !== S.kart) S.kart = body;
+  app.view = 'select'; let sel = D.charUnlocked(S.char) ? S.char : 'voltio'; let body = D.kartUnlocked(D.KARTS.find(k => k.id === S.kart)) ? S.kart : 'classic'; if (body !== S.kart) S.kart = body;
   if (!studio) studio = buildStudio(); studio.offset = innerWidth > 900 ? [0.25, 0.2] : [0, 0.2]; studio.set(sel, body);
   const render = () => {
     const c = D.CHARS[sel]; const st = D.finalStats(sel, body); const own = D.charUnlocked(sel); const price = D.CHAR_PRICE[sel]; const okTxt = own ? '¡LISTO!' : `${paw('#fff3c4', 20)} COMPRAR ${price.toLocaleString('es')}`; const lab = [['Velocidad', st.vel, '#ff3b30'], ['Aceleración', st.acc, '#ffb81c'], ['Manejo', st.man, '#3ad6ff'], ['Peso', st.peso, '#b388ff']];
@@ -750,12 +750,12 @@ async function boot() {
   const l = bootLoading(); await new Promise(r => setTimeout(r, 60)); buildMenuScene(); l.remove();
   requestAnimationFrame(frame);
   if (params.has('ldtest')) { const t = D.TRACKS.find(x => x.id === params.get('ldtest')); if (t) { trackLoading(t); return; } }
-  if (params.has('auto')) { if (!S.name) S.name = 'Prueba'; app.tt = params.has('tt'); const t = D.TRACKS.find(x => x.id === params.get('auto')) || D.TRACKS[0]; S.char = params.get('char') || 'kiara'; const mi = params.get('mission') && AW.flatMap(w => w.ms).find(m => m.id === params.get('mission')); if (mi) { startMission(mi); return; } startRace(t); return; }
+  if (params.has('auto')) { if (!S.name) S.name = 'Prueba'; app.tt = params.has('tt'); const t = D.TRACKS.find(x => x.id === params.get('auto')) || D.TRACKS[0]; S.char = params.get('char') || 'voltio'; const mi = params.get('mission') && AW.flatMap(w => w.ms).find(m => m.id === params.get('mission')); if (mi) { startMission(mi); return; } startRace(t); return; }
   showBoot();
 }
 // miniaturas para el mapa (se generan con un script al compilar)
 function renderThumb(id) {
-  const t = D.TRACKS.find(x => x.id === id); const scene = new THREE.Scene(); const race = new Race({ renderer, scene, track: t, playerChar: 'kiara', playerKart: 'classic', upgrades: D.upgradesFor('classic'), quality: 'alta' });
+  const t = D.TRACKS.find(x => x.id === id); const scene = new THREE.Scene(); const race = new Race({ renderer, scene, track: t, playerChar: 'voltio', playerKart: 'classic', upgrades: D.upgradesFor('classic'), quality: 'alta' });
   race.state = 'race'; race.raceStart = 0; const pu = 0.08; for (const [i, k] of race.karts.entries()) { const u = pu + (7 - i) * 0.005 * (i % 2 ? 1 : 1.2); const ii = race.td.at(Math.round(u * race.td.N)); k.pos.copy(race.td.p[ii]).addScaledVector(race.td.n[ii], ((i % 3) - 1) * 4); k.heading = race.td.heading(ii); k.idx = ii; }
   race._syncMeshes(0); const p = race.player; const ii = p.idx; const back = race.td.p[race.td.at(ii - Math.round(11 * race.td.perUnit))]; race.camera.position.copy(back).setY(5.5); race.camera.lookAt(race.td.p[race.td.at(ii + Math.round(16 * race.td.perUnit))].clone().setY(1.5)); race.world.aimSun(p.pos);
   draw(scene, race.camera); window.__done = true;
