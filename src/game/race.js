@@ -383,7 +383,7 @@ export class Race {
     for (const p of this.pads) if (Math.abs(p.pos.x - k.pos.x) < 2.6 && Math.abs(p.pos.z - k.pos.z) < 2.6) { if (k.boost < 0.5) { k.boost = 1.0 * s.turbo; if (k.isPlayer) audio.sfx('boost'); } }
     // usar premio
     if (ctrl && inp.itemEdge) this._useItem(k);
-    if (k.roulette > 0) { k.roulette -= dt; if (k.isPlayer && Math.floor(k.roulette * 14) !== Math.floor((k.roulette + dt) * 14)) audio.sfx('tick'); if (k.roulette <= 0 && k.isPlayer) { audio.sfx('got'); this.events.push({ type: 'item', item: k.item }); } }
+    if (k.roulette > 0) { k.roulette -= dt; if (k.isPlayer && Math.floor(k.roulette * 14) !== Math.floor((k.roulette + dt) * 14)) audio.sfx('tick'); if (k.roulette <= 0 && k.isPlayer) { audio.sfx('got'); this._say('got'); this.events.push({ type: 'item', item: k.item }); } }
     // vueltas
     const N = this.td.N; if (k.idx > N * 0.45 && k.idx < N * 0.55) k.passedHalf = true;
     if (prevIdx > N * 0.9 && k.idx < N * 0.1 && k.passedHalf) { k.lap++; k.passedHalf = false; if (k.isPlayer && k.lap > 1) { const tt = this.time - this.raceStart; this.lapTimes.push(tt - this.lapTimes.reduce((a, b) => a + b, 0)); if (this.tt) this.events.push({ type: 'split', lap: k.lap - 1, t: this.lapTimes[this.lapTimes.length - 1] }); } if (k.lap > LAPS && !k.finished) this._finish(k); else if (k.isPlayer && k.lap > 1) { if (k.lap === LAPS) { audio.sfx('final'); audio.setTempo(1.08); this.events.push({ type: 'msg', text: '¡ÚLTIMA VUELTA!' }); } else { audio.sfx('lap'); this.events.push({ type: 'msg', text: `VUELTA ${k.lap}/${LAPS}` }); } } }
@@ -404,7 +404,7 @@ export class Race {
     order.forEach((k, i) => { k.place = i + 1; }); this.order = order;
     const P = this.player; if (this.state === 'race' && P.place === 1 && this._lastPl > 1 && this.time - this.raceStart > 6) this._say('first'); this._lastPl = P.place;
   }
-  _say(kind) { if ((this._sayT || 0) > this.time) return; this._sayT = this.time + 5; const L = { attack: ['¡Toma esto!', '¡Ahí te va!', '¡Sorpresa!', '¡Cuidado adelante!', '¡Directo al blanco!'], hit: ['¡Auch!', '¡Oye, eso dolió!', '¡Me las pagarás!', '¡Uy, no!'], first: ['¡Voy primero!', '¡Nadie me alcanza!', '¡A comer polvo!'], win: ['¡Soy el mejor!', '¡Ganamos!', '¡Victoria!'] }[kind]; this.events.push({ type: 'say', text: L[(rnd() * L.length) | 0] }); }
+  _say(kind) { if ((this._sayT || 0) > this.time) return; this._sayT = this.time + (kind === 'hit' ? 1.2 : 3); const L = { attack: ['¡Toma esto!', '¡Ahí te va!', '¡Sorpresa!', '¡Cuidado adelante!', '¡Directo al blanco!'], hit: ['¡Auch!', '¡Oye, eso dolió!', '¡Me las pagarás!', '¡Uy, no!'], first: ['¡Voy primero!', '¡Nadie me alcanza!', '¡A comer polvo!'], win: ['¡Soy el mejor!', '¡Ganamos!', '¡Victoria!'], got: ['¡Oh!'] }[kind] || ['!']; this.events.push({ type: 'say', kind, text: L[(rnd() * L.length) | 0] }); }
   // ---------- clima ----------
   _initWeather() {
     const th = this.world.th; let h = 2166136261; for (const ch of this.trackDef.id + 'clima') h = Math.imul(h ^ ch.charCodeAt(0), 16777619); h ^= h >>> 13; h = Math.imul(h, 2246822507); h ^= h >>> 16; const r = (h >>> 0) / 4294967296; let w = null;
