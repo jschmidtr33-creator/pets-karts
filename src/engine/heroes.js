@@ -193,8 +193,10 @@ function torso(g, o, mats) {
 }
 function arms(g, o, mats, bare) {
   const bulk = o.bulk || 1; const up = bare || mats.suit, fore = bare || mats.suit; const handM = bare || mats.glove;
+  const root = g;
   for (const sx of [-1, 1]) {
-    const sh = [sx * 0.39 * bulk, 0.64, 0], el = [sx * 0.42 * bulk, 0.4, 0.3], wr = [sx * 0.31, 0.24, 0.64];
+    g = new THREE.Group(); g.userData.arm = sx; root.add(g); (root.userData.arms ||= []).push(g);
+    const sh = [sx * 0.39 * bulk, 0.64, 0]; g.userData.sh = sh; const el = [sx * 0.42 * bulk, 0.4, 0.3], wr = [sx * 0.31, 0.24, 0.64];
     const b = bulk * (o.fem ? 0.85 : 1); const mid1 = [sx * 0.41 * bulk, 0.52, 0.14], mid2 = [sx * 0.37 * bulk, 0.32, 0.47];
     g.add(tubeVar([sh, mid1, el], [0.1 * b, 0.092 * b, 0.07 * b], up)); g.add(tubeVar([el, mid2, wr], [0.07 * b, 0.068 * b, 0.05 * b], fore));
     if (bare && o.wrist) g.add(torus(0.058, 0.018, cloth(o.wrist), [wr[0] * 0.97, 0.25, 0.62], [0.3, sx * -0.3, 0]));
@@ -368,4 +370,6 @@ function accessories(g, head, L, o) {
   if (B === 'angel' || B === 'bat') for (const sx of [-1, 1]) { const w = new THREE.Group(); w.position.set(sx * 0.12, 0.6, -0.22); w.rotation.set(0.2, sx * 0.5, sx * -0.25); const m = B === 'angel' ? phys({ color: 0xffffff, roughness: 0.6, sheen: 1, sheenColor: new THREE.Color(0xffffff) }) : shiny(0x1b1020); for (let f = 0; f < 4; f++) w.add(P(new THREE.Mesh(new THREE.CapsuleGeometry(B === 'angel' ? 0.06 : 0.035, 0.32 - f * 0.05, 4, 10), m), sx * (0.12 + f * 0.09), 0.1 - f * 0.06, 0, 0, 0, sx * (1.0 + f * 0.25))); if (B === 'bat') w.add(P(shapeMesh([[0, 0], [1, 0.5], [0.8, -0.1], [0.6, -0.5], [0.3, -0.2], [0, 0]], m, 0.01, 0.42), 0, 0.05, 0, 0, sx < 0 ? Math.PI : 0, 0)); g.add(w); }
   if (B === 'jet') { const j = metal(0xdfe3ea, 0.2); for (const sx of [-1, 1]) { g.add(P(new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.4, 16), j), sx * 0.11, 0.55, -0.3)); g.add(P(new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.12, 16), shiny(0xd7261e)), sx * 0.11, 0.81, -0.3)); g.add(P(new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.18, 12), glowM(0xff8a1f, 2.6)), sx * 0.11, 0.26, -0.3, Math.PI, 0, 0)); } }
 }
-function finish(g) { g.traverse(o => { if (o.isMesh) o.castShadow = true; }); }
+// recoloca un grupo para que gire sobre su articulación (hombro o cuello)
+function pivot(grp, p) { grp.position.set(...p); for (const c of grp.children) c.position.sub(new V3(...p)); }
+function finish(g) { if (g.userData.head) { pivot(g.userData.head, [0, 0.9, 0]); g.userData.headPivot = g.userData.head; } for (const a of g.userData.arms || []) pivot(a, a.userData.sh); g.traverse(o => { if (o.isMesh) o.castShadow = true; }); }

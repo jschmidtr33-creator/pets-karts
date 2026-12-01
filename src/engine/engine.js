@@ -141,6 +141,18 @@ export function animFace(ch, dt, mood = 0, look = 0) {
     e.rotation.z = u.hurt * sx * (mood === 3 ? 0.3 : -0.32) + u.mood * sx * -0.08;
     e.rotation.y = d.ry + u.lk * 0.22; }
 }
+// Cuerpo vivo: brazos que giran el volante, cabeza que mira la curva, festejo y susto.
+// st: { steer, mood (0 normal, 1 feliz, 2 golpe, 3 triste), cheer (0..1), look }
+export function animPilot(ch, dt, st = {}) {
+  if (!ch) return; animFace(ch, dt, st.mood || 0, st.look ?? -(st.steer || 0)); const u = ch.userData; if (!u.live) return;
+  u.pt = (u.pt || 0) + dt; const t = u.pt, k = Math.min(1, dt * 9); const steer = st.steer || 0, cheer = st.cheer || 0, hit = st.mood === 2 ? 1 : 0;
+  u.ch2 = (u.ch2 || 0) + (cheer - (u.ch2 || 0)) * Math.min(1, dt * 5); u.hit2 = (u.hit2 || 0) + (hit - (u.hit2 || 0)) * Math.min(1, dt * 8);
+  for (const a of u.arms || []) { const sx = a.userData.arm; let rx = -steer * sx * 0.2, rz = 0;
+    rx += u.ch2 * (-1.95 + Math.sin(t * 9 + sx) * 0.18); rz += u.ch2 * sx * (0.35 + (sx > 0 ? Math.sin(t * 11) * 0.3 : 0));
+    rx += u.hit2 * (-0.9 + Math.sin(t * 28 + sx * 2) * 0.35); rz += u.hit2 * sx * 0.4;
+    a.rotation.x += (rx - a.rotation.x) * k; a.rotation.z += (rz - a.rotation.z) * k; }
+  const h = u.headPivot; if (h) { const ry = (st.look ?? -steer) * 0.32 + u.hit2 * Math.sin(t * 22) * 0.25, rx = -u.ch2 * 0.22 + (st.mood === 3 ? 0.25 : 0); h.rotation.y += (ry - h.rotation.y) * k; h.rotation.x += (rx - h.rotation.x) * k; h.rotation.z += (u.ch2 * Math.sin(t * 6) * 0.12 - h.rotation.z) * k; }
+}
 // Kart listo para jugar: ruedas delanteras separadas (para girar) y el resto fusionado.
 export function bakeKart(k, opts = {}) {
   // ruedas (giran), piloto (se anima) y carrocería se fusionan por separado
@@ -150,7 +162,7 @@ export function bakeKart(k, opts = {}) {
   if (rear.length === 2 && Math.abs(rear[0].position.z - rear[1].position.z) < 0.01 && Math.abs(rear[0].position.y - rear[1].position.y) < 0.01) { // un solo eje trasero = menos mallas
     const ax = new THREE.Group(); ax.position.set(0, rear[0].position.y, rear[0].position.z); ax.userData.r = rear[0].userData.r; k.add(ax); for (const w of rear) { w.position.y = 0; w.position.z = 0; ax.add(w); } wheels.splice(0, wheels.length, ...front, ax); rear = [ax]; }
   const sep = [...wheels]; if (k.userData.char && !opts.lite) sep.push(k.userData.char); if (opts.lite) k.userData.char = null;
-  if (k.userData.char && !opts.lite) { const E = []; k.userData.char.traverse(o => { if (o.userData.eye) E.push(o); }); for (const e of E) bakeGroup(e, { shadow: false }); k.userData.char.userData.eyes = E; }
+  if (k.userData.char && !opts.lite) { const E = []; k.userData.char.traverse(o => { if (o.userData.eye) E.push(o); }); for (const e of E) bakeGroup(e, { shadow: false }); const cu = k.userData.char.userData; cu.eyes = E; if (cu.headPivot) bakeGroup(cu.headPivot); for (const a of cu.arms || []) bakeGroup(a); cu.live = true; }
   for (const g of sep) bakeGroup(g);
   for (const w of wheels) w.rotation.order = 'YXZ';
   bakeGroup(k, { skip: (o) => sep.some(w => { let p = o.parent; while (p) { if (p === w) return true; p = p.parent; } return false; }) });
