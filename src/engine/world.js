@@ -159,7 +159,11 @@ export function buildWorld(scene, renderer, opts = {}) {
   const sun = new V3().setFromSphericalCoords(1, THREE.MathUtils.degToRad(90 - (opts.sunElev ?? th.sunElev)), THREE.MathUtils.degToRad(opts.sunAz ?? th.sunAz));
   const mkSky = () => { const s = new Sky(); s.scale.setScalar(6000); const u = s.material.uniforms; u.turbidity.value = th.turb; u.rayleigh.value = th.ray; u.mieCoefficient.value = th.mie; u.mieDirectionalG.value = 0.86; u.sunPosition.value.copy(sun); return s; };
   scene.add(mkSky()); const envScene = new THREE.Scene(); envScene.add(mkSky());
-  const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromScene(envScene).texture; scene.environmentIntensity = th.env;
+  // Con el reflejo del cielo, los metales (dorado, plata, cromo) se ven negros de noche, al atardecer y en algunos celulares:
+  // se usa un estudio de luz neutro que siempre funciona, teñido con el tono del cielo de la pista.
+  const pm = new THREE.PMREMGenerator(renderer);
+  if (!opts.skyEnv) { const room = new RoomEnvironment(); room.add(new THREE.HemisphereLight(new THREE.Color(th.fog).lerp(new THREE.Color(0xffffff), 0.4), 0x6a6458, 3)); scene.environment = pm.fromScene(room, 0.03).texture; scene.environmentIntensity = Math.max(0.55, th.env * 0.85); }
+  else { scene.environment = pm.fromScene(envScene).texture; scene.environmentIntensity = th.env; }
   scene.fog = new THREE.Fog(th.fog, 320, 1700);
   scene.add(new THREE.HemisphereLight(th.hemi[0], th.hemi[1], th.hemi[2] * 0.75));
   const ldir = th.night ? new V3().setFromSphericalCoords(1, THREE.MathUtils.degToRad(48), THREE.MathUtils.degToRad(140)) : sun;
