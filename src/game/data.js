@@ -3,7 +3,8 @@ import EXTRA from './tracks-extra.json';
 import { CHARS } from '../engine/pets.js';
 export { CHARS };
 
-import { HERO_ORDER, HERO_PRICE } from '../engine/heroes.js';
+import { HERO_ORDER, HERO_PRICE, HERO_CHARS, OUTFITS, HATS, FACES, NECKS, BACKS, setLookProvider } from '../engine/heroes.js';
+export { OUTFITS, HATS, FACES, NECKS, BACKS, HERO_CHARS };
 export const CHAR_ORDER = [...HERO_ORDER, 'kiara', 'michi', 'volt', 'nova', 'bao', 'zorg', 'ronin', 'tibu', 'draco', 'catrina', 'yeti', 'tito', 'bruno', 'octavia', 'fenix', 'lumi'];
 // Precio en monedas de cada piloto (0 = gratis desde el inicio)
 export const CHAR_PRICE = { ...HERO_PRICE, kiara: 0, michi: 0, volt: 0, nova: 0, bao: 0, zorg: 150, ronin: 200, tibu: 300, draco: 400, catrina: 500, yeti: 600, tito: 800, bruno: 1000, octavia: 1200, fenix: 1500, lumi: 1800 };
@@ -78,15 +79,18 @@ export const TRAILS = [
   { id: 'oro', name: 'Oro', col: [6, 4.4, 0.8], price: 200 },
   { id: 'arcoiris', name: 'Arcoíris', rainbow: true, price: 400 }
 ];
-const CUSTOM_LIST = { paint: PAINTS, rim: RIMS, trail: TRAILS };
-const CUSTOM_DEF = { paint: 'orig', rim: 'cromo', trail: 'fuego' };
+const CUSTOM_LIST = { paint: PAINTS, rim: RIMS, trail: TRAILS, outfit: OUTFITS, hat: HATS, face: FACES, neck: NECKS, back: BACKS };
+const CUSTOM_DEF = { paint: 'orig', rim: 'cromo', trail: 'fuego', outfit: 'orig', hat: 'none', face: 'none', neck: 'none', back: 'none' };
 const cust = () => (save.custom ||= { owned: { paint: [], rim: [], trail: [] }, paint: 'orig', rim: 'cromo', trail: 'fuego' });
-export const customOwned = (kind, id) => { const it = CUSTOM_LIST[kind].find(x => x.id === id); if (it?.boss) return !!(save.bossWins || {})[it.boss]; if (it?.pass) return (save.season?.claimed || []).includes(it.pass); return it?.price === 0 || cust().owned[kind].includes(id); };
+export const customOwned = (kind, id) => { const it = CUSTOM_LIST[kind].find(x => x.id === id); if (it?.boss) return !!(save.bossWins || {})[it.boss]; if (it?.pass) return (save.season?.claimed || []).includes(it.pass); return it?.price === 0 || (cust().owned[kind] ||= []).includes(id); };
 export function winBoss(type, cup) { const w = (save.bossWins ||= {}); const first = !w[type]; w[type] = (w[type] || 0) + 1; (save.bossCups ||= {})[cup] = true; persist(); return first; }
 export const customSel = (kind) => CUSTOM_LIST[kind].find(x => x.id === cust()[kind]) || CUSTOM_LIST[kind].find(x => x.id === CUSTOM_DEF[kind]);
-export function buyCustom(kind, id) { const it = CUSTOM_LIST[kind].find(x => x.id === id); if (!it || it.boss || it.pass || customOwned(kind, id) || save.paws < it.price) return false; save.paws -= it.price; cust().owned[kind].push(id); cust()[kind] = id; persist(); return true; }
+export function buyCustom(kind, id) { const it = CUSTOM_LIST[kind].find(x => x.id === id); if (!it || it.boss || it.pass || customOwned(kind, id) || save.paws < it.price) return false; save.paws -= it.price; (cust().owned[kind] ||= []).push(id); cust()[kind] = id; persist(); return true; }
 export function equipCustom(kind, id) { if (!customOwned(kind, id)) return false; cust()[kind] = id; persist(); return true; }
 // lo que recibe makeKart para el carro del jugador
+// ropa y accesorios del piloto (solo pilotos humanoides; se guardan por piloto)
+export const pilotLook = () => ({ mine: true, outfit: customSel('outfit').id, hat: customSel('hat').id, face: customSel('face').id, neck: customSel('neck').id, back: customSel('back').id });
+setLookProvider((id) => id === save.char && HERO_CHARS[id] ? pilotLook() : {});
 export const kartLook = () => { const p = customSel('paint'), r = customSel('rim'); return { paint: p.body != null ? p : null, rim: r.color != null || r.neon ? r : null }; };
 export const upgradeCost = (lvl) => 40 + lvl * 40;
 

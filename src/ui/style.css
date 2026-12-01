@@ -133,6 +133,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;paddin
   .gfoot{flex-direction:column-reverse;align-items:stretch!important}
   .gfoot .kartrow{width:100%}
   .gfoot>.btn{align-self:flex-start}
+  .gpanel{margin-top:min(30vh,250px)}
 }
 /* HUD en pantallas bajas (celular horizontal) */
 @media (max-height:520px){
