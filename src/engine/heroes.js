@@ -22,6 +22,40 @@ function limb(a, b, r, mat, r2 = r) {
   const m = new THREE.Mesh(r2 === r ? new THREE.CapsuleGeometry(r, len, 6, 14) : new THREE.CylinderGeometry(r2, r, len, 14), mat);
   m.position.copy(A).add(B).multiplyScalar(0.5); m.quaternion.setFromUnitVectors(new V3(0, 1, 0), B.clone().sub(A).normalize()); return m;
 }
+// extremidad continua (sin uniones visibles): tubo por curva con radio variable
+function tubeVar(pts, radii, mat, seg = 22, rad = 16) {
+  const curve = new THREE.CatmullRomCurve3(pts.map(p => new V3(...p))); const geo = new THREE.TubeGeometry(curve, seg, 1, rad, false);
+  const rAt = (t) => { const f = t * (radii.length - 1), i = Math.min(radii.length - 2, Math.floor(f)), u = f - i, k = u * u * (3 - 2 * u); return radii[i] * (1 - k) + radii[i + 1] * k; };
+  const pos = geo.attributes.position, c = new V3(), v = new V3();
+  for (let i = 0; i <= seg; i++) { curve.getPointAt(i / seg, c); const rr = rAt(i / seg); for (let j = 0; j <= rad; j++) { const idx = i * (rad + 1) + j; v.fromBufferAttribute(pos, idx).sub(c).multiplyScalar(rr).add(c); pos.setXYZ(idx, v.x, v.y, v.z); } }
+  geo.computeVertexNormals(); const g = new THREE.Group(); g.add(new THREE.Mesh(geo, mat));
+  g.add(sph(radii[0], mat, pts[0], null, 18)); g.add(sph(radii[radii.length - 1], mat, pts[pts.length - 1], null, 18)); return g;
+}
+// torso torneado: cintura, pecho y hombros en una sola pieza
+const TORSO = {};
+function torsoGeo(fem) { const k = fem ? 'f' : 'm'; if (TORSO[k]) return TORSO[k]; const P2 = fem ? [[0.001, 0], [0.2, 0.02], [0.215, 0.12], [0.17, 0.3], [0.2, 0.44], [0.24, 0.55], [0.25, 0.63], [0.22, 0.71], [0.13, 0.77], [0.08, 0.8], [0.001, 0.81]] : [[0.001, 0], [0.2, 0.02], [0.215, 0.12], [0.195, 0.28], [0.225, 0.42], [0.265, 0.55], [0.28, 0.64], [0.245, 0.72], [0.14, 0.78], [0.09, 0.8], [0.001, 0.81]];
+  const geo = new THREE.LatheGeometry(P2.map(([x, y]) => new THREE.Vector2(x, y)), 32); const pos = geo.attributes.position;
+  for (let i = 0; i < pos.count; i++) { const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i); let zz = z * 0.74; if (z > 0 && y > 0.4 && y < 0.7) zz += (fem ? 0.05 : 0.025) * Math.sin((y - 0.4) / 0.3 * Math.PI) * Math.max(0, 1 - Math.abs(x) / 0.25); if (z < 0 && y > 0.45) zz *= 0.92; pos.setXYZ(i, x * (fem ? 1.18 : 1.3), y, zz); }
+  geo.computeVertexNormals(); return TORSO[k] = geo; }
+// cabeza esculpida: mentón, pómulos, arco de la ceja y cuencas de los ojos
+const HEADS = {};
+function headGeo(jaw = 1, fem = false) { const k = jaw + (fem ? 'f' : 'm'); if (HEADS[k]) return HEADS[k]; const geo = new THREE.SphereGeometry(0.25, 56, 40), pos = geo.attributes.position;
+  const taper = Math.max(0.12, Math.min(0.42, 0.34 - (jaw - 1) * 1.1 + (fem ? 0.06 : 0)));
+  const g2 = (a, b, w) => Math.exp(-(((a - b) / w) ** 2));
+  for (let i = 0; i < pos.count; i++) { let x = pos.getX(i) / 0.25, y = pos.getY(i) / 0.25, z = pos.getZ(i) / 0.25; const nx = x, ny = y, nz = z;
+    if (ny < -0.05) { const t = Math.min(1, (-ny - 0.05) / 0.95); x *= 1 - taper * t * t; z *= 1 - 0.12 * t; if (nz > 0.2) z += 0.1 * t * nz; }
+    y *= ny < 0 ? 1.12 : 1.04;
+    if (nz < 0) z *= 0.94;
+    if (nz > 0.55) z -= 0.05 * (nz - 0.55);
+    z += (fem ? 0.02 : 0.045) * g2(ny, 0.2, 0.08) * Math.max(0, nz - 0.65) * 3 * Math.max(0, 1 - Math.abs(nx) / 0.6);
+    x += 0.035 * Math.sign(nx) * g2(ny, -0.08, 0.12) * g2(Math.abs(nx), 0.72, 0.15) * Math.max(0, nz);
+    for (const sx of [-1, 1]) z -= 0.05 * g2(nx, sx * 0.36, 0.13) * g2(ny, 0.02, 0.1) * Math.max(0, nz);
+    pos.setXYZ(i, x * 0.25, y * 0.25, z * 0.25); }
+  geo.computeVertexNormals(); return HEADS[k] = geo; }
+function hand(g, sx, mat, pos) { const h = new THREE.Group(); h.position.set(...pos); h.rotation.set(0.15, -sx * 0.35, 0);
+  h.add(sph(0.058, mat, [0, 0, 0], [0.95, 0.6, 1.1], 18));
+  for (let k = 0; k < 4; k++) { const x = (k - 1.5) * 0.026 * sx * -1, L = [0.9, 1, 0.97, 0.82][k]; h.add(tubeVar([[x, 0.005, 0.045], [x * 1.05, 0.012, 0.085 * L + 0.02], [x * 1.05, -0.03, 0.1 * L + 0.025], [x, -0.06, 0.08 * L + 0.02]], [0.017, 0.016, 0.015, 0.013], mat, 8, 8)); }
+  h.add(tubeVar([[-sx * 0.04, -0.005, 0.0], [-sx * 0.07, -0.01, 0.04], [-sx * 0.06, -0.03, 0.08]], [0.02, 0.018, 0.015], mat, 6, 8)); g.add(h); }
 function shapeMesh(pts, mat, depth = 0.03, s = 1) { const sh = new THREE.Shape(); pts.forEach(([x, y], i) => i ? sh.lineTo(x * s, y * s) : sh.moveTo(x * s, y * s)); return new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth, bevelEnabled: true, bevelSize: 0.006, bevelThickness: 0.006, bevelSegments: 2 }), mat); }
 const star = (n = 5, R = 1, r = 0.42) => Array.from({ length: n * 2 + 1 }, (_, i) => { const a = i / (n * 2) * Math.PI * 2 + Math.PI / 2, q = i % 2 ? r : R; return [Math.cos(a) * q, Math.sin(a) * q]; });
 const EMBLEMS = {
@@ -120,10 +154,11 @@ function torus(R, r, mat, pos, rot) { const m = new THREE.Mesh(new THREE.TorusGe
 function face(g, o) {
   const sk = skin(o.skin); const jaw = o.jaw || 1;
   g.add(limb([0, 0.82, -0.01], [0, 0.98, 0.0], 0.085 * (o.bulk || 1), sk));
-  g.add(sph(0.25, sk, [0, 1.14, 0], [0.92, 1.05, 0.98]));
-  g.add(sph(0.19, sk, [0, 1.02, 0.045], [0.95 * jaw, 0.82, 0.95])); // mandíbula
-  g.add(sph(0.035, sk, [0, 1.07, 0.245], [0.8, 1.1, 0.9])); // nariz
-  for (const sx of [-1, 1]) g.add(sph(0.045, sk, [sx * 0.235, 1.12, 0.0], [0.5, 1, 0.8])); // orejas
+  const hd = new THREE.Mesh(headGeo(jaw, o.fem), sk); hd.position.set(0, 1.14, 0); hd.scale.set(0.92, 1, 0.98); g.add(hd);
+  // nariz: puente, punta y aletas
+  g.add(limb([0, 1.15, 0.222], [0, 1.08, 0.252], o.fem ? 0.014 : 0.018, sk)); g.add(sph(o.fem ? 0.024 : 0.03, sk, [0, 1.075, 0.25], [1, 0.85, 0.9])); for (const sx of [-1, 1]) g.add(sph(0.017, sk, [sx * 0.022, 1.066, 0.236]));
+  // orejas con forma
+  for (const sx of [-1, 1]) { const e = new THREE.Mesh(new THREE.TorusGeometry(0.034, 0.013, 8, 14, Math.PI * 1.5), sk); P(e, sx * 0.228, 1.12, 0.0, 0, sx * Math.PI / 2, -Math.PI * 0.25); e.scale.set(1, 1.35, 1); g.add(e); g.add(sph(0.026, sk, [sx * 0.222, 1.12, 0.0], [0.5, 1.2, 0.9])); }
   if (o.alien) { g.add(sph(0.27, sk, [0, 1.25, -0.04], [0.98, 1.12, 1.02])); for (const sx of [-1, 1]) { const e = new THREE.Group(); e.position.set(sx * 0.1, 1.15, 0.2); e.rotation.set(0, sx * 0.3, -sx * 0.45); e.userData.eye = { s: 1, ry: sx * 0.3 }; e.add(sph(0.07, shiny(0x07060c, { roughness: 0.03 }), [0, 0, 0], [1.45, 0.82, 0.5], 20)); e.add(sph(0.016, MT.hi, [0.03, 0.02, 0.035], null, 8)); g.add(e); g.add(limb([sx * 0.1, 1.42, -0.02], [sx * 0.2, 1.62, 0.02], 0.012, shiny(o.skin))); g.add(sph(0.035, glowM(0xb98cff, 2.4), [sx * 0.2, 1.63, 0.02])); }
     const mm = new THREE.Mesh(new THREE.TorusGeometry(0.03, 0.007, 5, 12, Math.PI * 0.7), MT.black); P(mm, 0, 1.0, 0.2, 0, 0, Math.PI * 1.15); g.add(mm); return; }
   for (const sx of [-1, 1]) eye(g, sx, o);
@@ -131,7 +166,7 @@ function face(g, o) {
   for (const sx of [-1, 1]) brow(g, sx, o.brows || 0x2a1a10, o.fem ? 0.08 : (o.shades ? 0 : 0.16), o.fem ? 0.011 : 0.016);
   // boca: sonrisa confiada asimétrica
   const lip = o.lips ? shiny(o.lips, { roughness: 0.35 }) : phys({ color: new THREE.Color(o.skin).multiplyScalar(0.62), roughness: 0.6 });
-  const m = new THREE.Mesh(new THREE.TorusGeometry(0.055, o.lips ? 0.013 : 0.009, 6, 16, Math.PI * 0.75), lip); P(m, 0.008, 1.0, 0.212, 0, 0, Math.PI * 1.13); m.scale.set(1, 0.45, 1); g.add(m);
+  g.add(sph(0.03, o.lips ? lip : sk, [0, 0.985, 0.212], [1.4, 0.45, 0.5])); const m = new THREE.Mesh(new THREE.TorusGeometry(0.055, o.lips ? 0.013 : 0.009, 6, 16, Math.PI * 0.75), lip); P(m, 0.008, 1.0, 0.212, 0, 0, Math.PI * 1.13); m.scale.set(1, 0.45, 1); g.add(m);
   if (o.fem) { for (const sx of [-1, 1]) g.add(sph(0.04, phys({ color: 0xff8fa8, roughness: 0.7, transparent: false }), [sx * 0.15, 1.05, 0.17], [1.2, 0.6, 0.4])); }
   if (o.earrings) for (const sx of [-1, 1]) g.add(sph(0.022, shiny(o.earrings), [sx * 0.24, 1.06, 0.01]));
   if (o.beard) { const b = hairM(o.beard); g.add(sph(0.2, b, [0, 0.99, 0.05], [1.0 * jaw, 0.75, 0.95])); g.add(P(new THREE.Mesh(new THREE.TorusGeometry(0.06, 0.02, 6, 14, Math.PI), b), 0, 1.035, 0.225, 0, 0, Math.PI)); g.add(sph(0.05, lip, [0, 1.0, 0.24], [1.1, 0.35, 0.5])); }
@@ -148,9 +183,7 @@ function face(g, o) {
 function torso(g, o, mats) {
   const bulk = o.bulk || 1; const { suit, acc } = mats;
   // pecho en V y cintura
-  g.add(sph(0.27, suit, [0, 0.58, -0.01], [1.38 * bulk, 0.92, 0.82]));
-  g.add(sph(0.24, suit, [0, 0.36, 0], [1.12 * bulk, 1.0, 0.8]));
-  g.add(sph(0.23, suit, [0, 0.13, 0.02], [1.1, 0.7, 0.85]));
+  const tb = new THREE.Mesh(torsoGeo(o.fem), suit); tb.scale.set(bulk, 1, bulk * 0.98); tb.position.set(0, 0.0, 0.0); g.add(tb);
   // hombros (deltoides)
   for (const sx of [-1, 1]) g.add(sph(0.13 * bulk, o.armor ? mats.armor : suit, [sx * 0.37 * bulk, 0.68, -0.01], [1.1, 0.95, 1]));
   // cinturón
@@ -159,13 +192,14 @@ function torso(g, o, mats) {
   if (o.emblem) { const [k, c] = o.emblem; const em = shapeMesh(EMBLEMS[k], k === 'flame' || k === 'snow' ? glowM(c, 1.6) : shiny(c, { metalness: 0.6, roughness: 0.2 }), 0.025, 0.085); P(em, 0, 0.58, 0.215, -0.32, 0, 0); g.add(em); }
 }
 function arms(g, o, mats, bare) {
-  const bulk = o.bulk || 1; const up = bare || mats.suit, fore = bare || mats.suit; const hand = bare || mats.glove;
+  const bulk = o.bulk || 1; const up = bare || mats.suit, fore = bare || mats.suit; const handM = bare || mats.glove;
   for (const sx of [-1, 1]) {
     const sh = [sx * 0.39 * bulk, 0.64, 0], el = [sx * 0.42 * bulk, 0.4, 0.3], wr = [sx * 0.31, 0.24, 0.64];
-    g.add(limb(sh, el, 0.078 * bulk, up, 0.1 * bulk)); g.add(sph(0.095 * bulk, up, [sh[0] * 1.02, 0.54, 0.12], [0.9, 1, 1.15])); g.add(sph(0.075 * bulk, up, el)); g.add(limb(el, wr, 0.072 * bulk, fore, 0.062 * bulk));
-    if (bare && o.wrist) g.add(torus(0.07, 0.022, cloth(o.wrist), [wr[0] * 0.97, 0.26, 0.6], [0.3, sx * -0.3, 0]));
-    else g.add(torus(0.075, 0.022, mats.acc, [wr[0] * 0.98, 0.255, 0.6], [0.3, sx * -0.3, 0]));
-    g.add(sph(0.085, hand, [sx * 0.3, 0.21, 0.72], [1, 0.85, 1.15])); g.add(sph(0.038, hand, [sx * 0.23, 0.26, 0.73], [0.9, 1.3, 1]));
+    const b = bulk * (o.fem ? 0.85 : 1); const mid1 = [sx * 0.41 * bulk, 0.52, 0.14], mid2 = [sx * 0.37 * bulk, 0.32, 0.47];
+    g.add(tubeVar([sh, mid1, el], [0.1 * b, 0.092 * b, 0.07 * b], up)); g.add(tubeVar([el, mid2, wr], [0.07 * b, 0.068 * b, 0.05 * b], fore));
+    if (bare && o.wrist) g.add(torus(0.058, 0.018, cloth(o.wrist), [wr[0] * 0.97, 0.25, 0.62], [0.3, sx * -0.3, 0]));
+    else g.add(torus(0.058, 0.016, mats.acc, [wr[0] * 0.98, 0.25, 0.62], [0.3, sx * -0.3, 0]));
+    hand(g, sx, handM, [sx * 0.3, 0.23, 0.69]);
   }
 }
 
@@ -174,7 +208,7 @@ export function makeHero(id) {
   const mats = { suit: OF && OF.metal ? metal(OF.col, 0.25) : cloth(o.suit ?? o.gown ?? 0x333333), acc: shiny(o.acc ?? 0xffc94a), glove: shiny(o.acc ?? 0x222222, { roughness: 0.4 }), armor: metal(typeof o.armor === 'number' ? o.armor : 0xffc94a, 0.3) };
   // piernas sentadas (casi ocultas en el kart)
   const legM = o.robot || o.knight ? metal(o.suit, 0.3) : cloth(o.gown ? o.gown : (o.vest ? 0x22242c : o.suit));
-  for (const sx of [-1, 1]) { g.add(limb([sx * 0.15, 0.04, 0.04], [sx * 0.17, 0.1, 0.55], 0.1 * bulk, legM)); g.add(limb([sx * 0.17, 0.1, 0.55], [sx * 0.17, -0.25, 0.72], 0.08, o.boots ? shiny(o.boots) : legM)); }
+  for (const sx of [-1, 1]) { g.add(tubeVar([[sx * 0.14, 0.06, 0.02], [sx * 0.16, 0.08, 0.3], [sx * 0.17, 0.1, 0.55]], [0.12 * bulk, 0.105 * bulk, 0.085], legM)); g.add(tubeVar([[sx * 0.17, 0.1, 0.55], [sx * 0.17, -0.08, 0.64], [sx * 0.17, -0.25, 0.72]], [0.085, 0.075, 0.065], o.boots ? shiny(o.boots) : legM)); }
 
   if (o.robot) {
     const body = metal(o.suit, o.robot === 'nexus' ? 0.15 : 0.3), accM = o.robot === 'nexus' ? glowM(o.acc, 1.8) : shiny(o.acc), dark = MT.dark;
@@ -229,8 +263,8 @@ export function makeHero(id) {
   const skM = skin(o.skin || 0xe0b090);
   if (o.gown) {
     const gown = mats.suit, gold = MT.gold, lace = shiny(o.acc, { metalness: 0.7, roughness: 0.25 });
-    g.add(sph(0.2, skM, [0, 0.66, 0.02], [1.15, 0.6, 0.75])); // escote
-    g.add(sph(0.255, gown, [0, 0.5, 0], [1.2, 0.85, 0.8])); g.add(sph(0.22, gown, [0, 0.33, 0], [0.98, 1.0, 0.78])); g.add(sph(0.3, gown, [0, 0.08, 0.04], [1.25, 0.7, 1.05]));
+    { const tb = new THREE.Mesh(torsoGeo(true), skM); g.add(tb); const bd = new THREE.Mesh(torsoGeo(true), gown); bd.scale.set(1.04, 0.885, 1.06); g.add(bd); } // escote
+    g.add(sph(0.3, gown, [0, 0.08, 0.04], [1.25, 0.7, 1.05]));
     const neck = torus(0.2, 0.018, lace, [0, 0.66, 0.01], [Math.PI / 2 - 0.25, 0, 0]); neck.scale.set(1.35, 0.95, 1); g.add(neck);
     g.add(P(new THREE.Mesh(new THREE.TorusGeometry(0.21, 0.025, 8, 24), lace), 0, 0.24, 0.02, Math.PI / 2, 0, 0));
     g.add(P(shapeMesh(EMBLEMS.diamond, shiny(o.gem || o.pin || 0xff1f4f, { roughness: 0.05 }), 0.02, 0.05), 0, 0.55, 0.205, -0.2, 0, 0));
@@ -241,7 +275,7 @@ export function makeHero(id) {
     if (!o.pearls) g.add(P(new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.012, 6, 20), gold), 0, 0.72, 0.1, Math.PI / 2 - 0.5, 0, 0)); // collar
   } else if (o.shirtless) {
     const vest = cloth(o.vest, { roughness: 0.35, clearcoat: 0.6 });
-    g.add(sph(0.27, skM, [0, 0.58, -0.01], [1.4 * bulk, 0.92, 0.82])); g.add(sph(0.24, skM, [0, 0.36, 0], [1.1 * bulk, 1, 0.8]));
+    { const tb = new THREE.Mesh(torsoGeo(false), skM); tb.scale.set(bulk * 1.04, 1, bulk); g.add(tb); for (const sx of [-1, 1]) g.add(sph(0.11, skM, [sx * 0.12 * bulk, 0.56, 0.12], [1.15, 0.75, 0.55])); for (let k = 0; k < 3; k++) for (const sx of [-1, 1]) g.add(sph(0.045, skM, [sx * 0.05, 0.42 - k * 0.08, 0.16], [1, 0.8, 0.5])); }
     for (const sx of [-1, 1]) { g.add(sph(0.26, vest, [sx * 0.2, 0.5, -0.02], [0.75, 1.3, 0.9])); }
     g.add(sph(0.23, cloth(0x2a2c36), [0, 0.13, 0.02], [1.15, 0.7, 0.85]));
     g.add(torus(0.26, 0.035, shiny(0x2a1a10), [0, 0.2, 0.02], [Math.PI / 2, 0, 0])); g.add(P(new THREE.Mesh(new RoundedBoxGeometry(0.13, 0.09, 0.03, 2, 0.012), MT.silver), 0, 0.2, 0.25));
