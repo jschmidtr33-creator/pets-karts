@@ -205,12 +205,13 @@ function arms(g, o, mats, bare) {
   }
 }
 
-export function makeHero(id) {
+export function makeHero(id, opts = {}) {
   const L = lookOf(id); const OF = OUTFITS.find(x => x.id === L.outfit); let o = S[id]; if (OF && OF.col != null) { o = { ...o }; if (o.gown) o.gown = OF.col; else if (o.shirtless) o.vest = OF.col; else o.suit = OF.col; if (o.ninja) o.ninja = OF.col; } const g = new THREE.Group(); const bulk = o.bulk || 1;
   const mats = { suit: OF && OF.metal ? metal(OF.col, 0.25) : cloth(o.suit ?? o.gown ?? 0x333333), acc: shiny(o.acc ?? 0xffc94a), glove: shiny(o.acc ?? 0x222222, { roughness: 0.4 }), armor: metal(typeof o.armor === 'number' ? o.armor : 0xffc94a, 0.3) };
   // piernas sentadas (casi ocultas en el kart)
   const legM = o.robot || o.knight ? metal(o.suit, 0.3) : cloth(o.gown ? o.gown : (o.vest ? 0x22242c : o.suit));
-  for (const sx of [-1, 1]) { g.add(tubeVar([[sx * 0.14, 0.06, 0.02], [sx * 0.16, 0.08, 0.3], [sx * 0.17, 0.1, 0.55]], [0.12 * bulk, 0.105 * bulk, 0.085], legM)); g.add(tubeVar([[sx * 0.17, 0.1, 0.55], [sx * 0.17, -0.08, 0.64], [sx * 0.17, -0.25, 0.72]], [0.085, 0.075, 0.065], o.boots ? shiny(o.boots) : legM)); }
+  if (opts.pose) legsStanding(g, o, legM, bulk, opts.pose, opts.phase || 0);
+  else for (const sx of [-1, 1]) { g.add(tubeVar([[sx * 0.14, 0.06, 0.02], [sx * 0.16, 0.08, 0.3], [sx * 0.17, 0.1, 0.55]], [0.12 * bulk, 0.105 * bulk, 0.085], legM)); g.add(tubeVar([[sx * 0.17, 0.1, 0.55], [sx * 0.17, -0.08, 0.64], [sx * 0.17, -0.25, 0.72]], [0.085, 0.075, 0.065], o.boots ? shiny(o.boots) : legM)); }
 
   if (o.robot) {
     const body = metal(o.suit, o.robot === 'nexus' ? 0.15 : 0.3), accM = o.robot === 'nexus' ? glowM(o.acc, 1.8) : shiny(o.acc), dark = MT.dark;
@@ -369,6 +370,29 @@ function accessories(g, head, L, o) {
   if (B === 'katana' && !o.katana) { const k = new THREE.Group(); k.position.set(0, 0.55, -0.24); k.rotation.z = 0.7; k.add(new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.9, 0.025), MT.black)); k.add(P(new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.24, 10), cloth(0xd7261e)), 0, 0.57, 0)); g.add(k); }
   if (B === 'angel' || B === 'bat') for (const sx of [-1, 1]) { const w = new THREE.Group(); w.position.set(sx * 0.12, 0.6, -0.22); w.rotation.set(0.2, sx * 0.5, sx * -0.25); const m = B === 'angel' ? phys({ color: 0xffffff, roughness: 0.6, sheen: 1, sheenColor: new THREE.Color(0xffffff) }) : shiny(0x1b1020); for (let f = 0; f < 4; f++) w.add(P(new THREE.Mesh(new THREE.CapsuleGeometry(B === 'angel' ? 0.06 : 0.035, 0.32 - f * 0.05, 4, 10), m), sx * (0.12 + f * 0.09), 0.1 - f * 0.06, 0, 0, 0, sx * (1.0 + f * 0.25))); if (B === 'bat') w.add(P(shapeMesh([[0, 0], [1, 0.5], [0.8, -0.1], [0.6, -0.5], [0.3, -0.2], [0, 0]], m, 0.01, 0.42), 0, 0.05, 0, 0, sx < 0 ? Math.PI : 0, 0)); g.add(w); }
   if (B === 'jet') { const j = metal(0xdfe3ea, 0.2); for (const sx of [-1, 1]) { g.add(P(new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.4, 16), j), sx * 0.11, 0.55, -0.3)); g.add(P(new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.12, 16), shiny(0xd7261e)), sx * 0.11, 0.81, -0.3)); g.add(P(new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.18, 12), glowM(0xff8a1f, 2.6)), sx * 0.11, 0.26, -0.3, Math.PI, 0, 0)); } }
+}
+// piernas de pie / corriendo (modo a pie). pose: 'stand' | 'run' | 'jump'
+// piernas articuladas (cadera y rodilla) para el modo aventura: se animan al caminar, correr y saltar
+function legsRig(g, o, legM, bulk) {
+  const shoe = o.boots ? shiny(o.boots) : o.robot || o.knight ? metal(o.suit, 0.3) : shiny(0xf2f4f8, { roughness: 0.35 }), sole = shiny(o.acc ?? 0xd7261e), shin = o.boots ? shiny(o.boots) : legM;
+  g.userData.legs = [];
+  for (const sx of [-1, 1]) { const hip = new THREE.Group(); hip.position.set(sx * 0.13 * bulk, 0.04, 0); g.add(hip);
+    hip.add(tubeVar([[0, 0, 0], [sx * 0.005, -0.2, 0.025], [sx * 0.01, -0.42, 0.03]], [0.12 * bulk, 0.1 * bulk, 0.08], legM));
+    const knee = new THREE.Group(); knee.position.set(sx * 0.01, -0.42, 0.03); hip.add(knee);
+    knee.add(tubeVar([[0, 0, 0], [0, -0.2, -0.015], [0, -0.42, -0.03]], [0.08, 0.07, 0.055], shin));
+    knee.add(P(new THREE.Mesh(new RoundedBoxGeometry(0.14, 0.1, 0.27, 3, 0.04), shoe), 0, -0.46, 0.03)); knee.add(P(new THREE.Mesh(new RoundedBoxGeometry(0.15, 0.035, 0.29, 2, 0.015), sole), 0, -0.51, 0.03));
+    g.userData.legs.push({ hip, knee, sx }); }
+  if (o.gown) { const sk = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.5, 0.62, 28, 1, true), cloth(o.gown, { side: THREE.DoubleSide })); sk.position.set(0, -0.22, 0.02); sk.userData.keep = true; g.add(sk); g.add(P(new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.025, 6, 32), shiny(o.acc)), 0, -0.53, 0.02, Math.PI / 2, 0, 0)); }
+}
+function legsStanding(g, o, legM, bulk, pose, ph) {
+  if (pose === 'rig') return legsRig(g, o, legM, bulk);
+  const shoe = o.boots ? shiny(o.boots) : o.robot || o.knight ? metal(o.suit, 0.3) : shiny(0xf2f4f8, { roughness: 0.35 }), sole = shiny(o.acc ?? 0xd7261e);
+  for (const sx of [-1, 1]) { const fw = pose === 'run' ? Math.sin(ph + (sx > 0 ? 0 : Math.PI)) : 0, jump = pose === 'jump';
+    const hip = [sx * 0.13 * bulk, 0.04, 0], knee = jump ? [sx * 0.15, -0.3, sx > 0 ? 0.32 : 0.12] : [sx * 0.14, -0.42 + Math.max(0, fw) * 0.08, 0.08 + fw * 0.26], ank = jump ? [sx * 0.15, -0.62, sx > 0 ? 0.05 : -0.22] : [sx * 0.14, fw < 0 ? -0.66 - fw * 0.1 : -0.84 + fw * 0.06, fw < 0 ? -0.1 + fw * 0.42 : 0.06 + fw * 0.2];
+    g.add(tubeVar([hip, [(hip[0] + knee[0]) / 2, (hip[1] + knee[1]) / 2, (hip[2] + knee[2]) / 2 + 0.02], knee], [0.12 * bulk, 0.1 * bulk, 0.08], legM));
+    g.add(tubeVar([knee, [(knee[0] + ank[0]) / 2, (knee[1] + ank[1]) / 2, (knee[2] + ank[2]) / 2 - 0.02], ank], [0.08, 0.07, 0.055], o.boots ? shiny(o.boots) : legM));
+    const sh = new THREE.Group(); sh.position.set(...ank); sh.rotation.x = fw < 0 ? -0.9 * -fw : jump ? 0.4 : 0; sh.add(P(new THREE.Mesh(new RoundedBoxGeometry(0.14, 0.1, 0.27, 3, 0.04), shoe), 0, -0.04, 0.06)); sh.add(P(new THREE.Mesh(new RoundedBoxGeometry(0.15, 0.035, 0.29, 2, 0.015), sole), 0, -0.09, 0.06)); g.add(sh); }
+  if (o.gown) { const sk = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.5, 0.62, 28, 1, true), cloth(o.gown, { side: THREE.DoubleSide })); sk.position.set(0, -0.22, 0.02); sk.userData.keep = true; g.add(sk); g.add(P(new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.025, 6, 32), shiny(o.acc)), 0, -0.53, 0.02, Math.PI / 2, 0, 0)); }
 }
 // recoloca un grupo para que gire sobre su articulación (hombro o cuello)
 function pivot(grp, p) { grp.position.set(...p); for (const c of grp.children) c.position.sub(new V3(...p)); }

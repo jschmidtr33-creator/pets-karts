@@ -118,8 +118,8 @@ function collar(g, mat, y, R = 0.36, spikes = false, tag = null) {
 }
 function scarf(g, mat, y, R = 0.36) { const c = torus(R, 0.08, mat); P(c, 0, y, 0, Math.PI / 2, 0, 0); g.add(c); const knot = sph(0.1, mat, [0.18, y - 0.05, R * 0.85]); g.add(knot); const tail = caps(0.06, 0.25, mat); P(tail, 0.24, y - 0.22, R * 0.8, 0.2, 0, 0.35); tail.scale.z = 0.5; g.add(tail); }
 
-export function makeCharacter(id) {
-  if (HERO_CHARS[id]) return makeHero(id);
+export function makeCharacter(id, opts) {
+  if (HERO_CHARS[id]) return makeHero(id, opts);
   const g = new THREE.Group(); const head = new THREE.Group(); head.position.y = 0.98; g.add(head);
   let furMain = fur(0xffffff), shirt = 0xffffff, bodyFur = null;
   const add = (m) => { head.add(m); return m; };

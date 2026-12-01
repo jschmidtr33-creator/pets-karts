@@ -12,8 +12,8 @@ export function setupTele(app) {
   const evOut = fs.createWriteStream(evFile, { flags: 'a' }), repOut = fs.createWriteStream(repFile, { flags: 'a' });
   const clip = (v, n = 60) => typeof v === 'string' ? v.slice(0, n) : typeof v === 'number' && isFinite(v) ? Math.round(v * 100) / 100 : typeof v === 'boolean' ? v : v == null ? null : undefined;
   const clean = (o, keys) => { const r = {}; for (const k of keys) { const v = clip(o[k], k === 'gpu' ? 80 : 60); if (v !== undefined) r[k] = v; } return r; };
-  const KEYS = ['type', 'tname', 'at', 'dev', 'w', 'h', 'dpr', 'mem', 'cores', 'gpu', 'dur', 'track', 'cup', 'mode', 'place', 'n', 'secs', 'char', 'kart', 'fps', 'slow', 'quality', 'kind', 'id', 'price', 'stars', 'mission'];
-  const TYPES = new Set(['session', 'ping', 'race', 'quit', 'buy', 'mission']);
+  const KEYS = ['type', 'tname', 'at', 'dev', 'w', 'h', 'dpr', 'mem', 'cores', 'gpu', 'dur', 'track', 'cup', 'mode', 'place', 'n', 'secs', 'char', 'kart', 'fps', 'slow', 'quality', 'kind', 'id', 'price', 'stars', 'mission', 'gems'];
+  const TYPES = new Set(['session', 'ping', 'race', 'quit', 'buy', 'mission', 'adv']);
   const rate = new Map(); setInterval(() => rate.clear(), 60000);
   const ip = (req) => String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
 
