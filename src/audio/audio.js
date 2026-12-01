@@ -2,25 +2,30 @@
 const mtof = (m) => 440 * Math.pow(2, (m - 69) / 12);
 const SCALES = { major: [0, 2, 4, 5, 7, 9, 11], minor: [0, 2, 3, 5, 7, 8, 10], dorian: [0, 2, 3, 5, 7, 9, 10] };
 
-// Estilo videojuego de karts: alegre, en tono mayor, con bajo funky, metales en contratiempo y melodías pegajosas.
+// Música con carácter de juego de acción: guitarras con distorsión, metales épicos, arpegios synthwave,
+// subidas antes del estribillo y baterías con más pegada. Composiciones originales.
 const SONGS = {
-  menu:    { bpm: 118, root: 53, scale: 'major', prog: [0, 5, 3, 4], bass: 'slap', drums: 'funk', lead: 'chip', chords: 'stab', swing: 0.12, sevenths: true },
-  park:    { bpm: 160, root: 48, scale: 'major', prog: [0, 5, 3, 4], bass: 'slap', drums: 'kart', lead: 'chip', chords: 'stab' },
-  beach:   { bpm: 138, root: 50, scale: 'major', prog: [0, 3, 4, 0], bass: 'calypso', drums: 'latin', lead: 'steel', chords: 'pluck', swing: 0.08 },
-  snow:    { bpm: 150, root: 46, scale: 'major', prog: [0, 3, 1, 4], bass: 'slap', drums: 'kart', lead: 'bell', chords: 'stab', sevenths: true },
-  night:   { bpm: 150, root: 45, scale: 'dorian', prog: [0, 3, 0, 4], bass: 'slap', drums: 'funk', lead: 'synth', chords: 'disco', sevenths: true },
-  volcano: { bpm: 168, root: 52, scale: 'dorian', prog: [0, 6, 5, 4], bass: 'rock', drums: 'rock', lead: 'chip', chords: 'stab' },
-  rainbow: { bpm: 156, root: 48, scale: 'major', prog: [0, 4, 5, 3], bass: 'slap', drums: 'kart', lead: 'chip', chords: 'stab' },
-  space:   { bpm: 124, root: 49, scale: 'major', prog: [0, 3, 1, 4], bass: 'disco', drums: 'disco', lead: 'synth', chords: 'disco', sevenths: true },
-  monsters: { bpm: 164, root: 47, scale: 'minor', prog: [0, 5, 3, 4], bass: 'rock', drums: 'rock', lead: 'chip', chords: 'stab' },
-  boss:    { bpm: 178, root: 45, scale: 'minor', prog: [0, 5, 6, 4], bass: 'rock', drums: 'rock', lead: 'synth', chords: 'stab' },
-  orbit:   { bpm: 132, root: 47, scale: 'dorian', prog: [0, 3, 6, 4], bass: 'disco', drums: 'disco', lead: 'chip', chords: 'disco', sevenths: true }
+  menu:    { bpm: 112, root: 50, scale: 'minor', prog: [0, 5, 2, 6], bass: 'slap', drums: 'anthem', lead: 'synth', chords: 'saw', brass: true, sub: true, riser: true },
+  park:    { bpm: 162, root: 48, scale: 'major', prog: [0, 5, 3, 4], bass: 'rock', drums: 'kart', lead: 'chip', chords: 'stab', guitar: 'mute', riser: true },
+  beach:   { bpm: 100, root: 50, scale: 'minor', prog: [0, 5, 2, 6], bass: 'calypso', drums: 'dembow', lead: 'steel', chords: 'pluck', sub: true },
+  snow:    { bpm: 140, root: 46, scale: 'minor', prog: [0, 5, 6, 4], bass: 'slap', drums: 'anthem', lead: 'bell', chords: 'saw', brass: true, riser: true },
+  night:   { bpm: 118, root: 45, scale: 'minor', prog: [0, 5, 2, 6], bass: 'disco', drums: 'disco', lead: 'synth', chords: 'saw', arp: true, sub: true },
+  volcano: { bpm: 176, root: 40, scale: 'minor', prog: [0, 5, 6, 4], bass: 'rock', drums: 'metal', lead: 'synth', chords: 'none', guitar: 'chug', riser: true },
+  rainbow: { bpm: 128, root: 48, scale: 'major', prog: [0, 4, 5, 3], bass: 'disco', drums: 'edm', lead: 'chip', chords: 'saw', arp: true, riser: true, sub: true },
+  space:   { bpm: 120, root: 49, scale: 'dorian', prog: [0, 3, 1, 4], bass: 'disco', drums: 'disco', lead: 'synth', chords: 'saw', arp: true, sub: true },
+  monsters: { bpm: 168, root: 42, scale: 'minor', prog: [0, 5, 3, 4], bass: 'rock', drums: 'metal', lead: 'chip', chords: 'none', guitar: 'chug', brass: true },
+  boss:    { bpm: 182, root: 40, scale: 'minor', prog: [0, 5, 6, 4], bass: 'rock', drums: 'metal', lead: 'synth', chords: 'none', guitar: 'chug', brass: true, riser: true },
+  orbit:   { bpm: 124, root: 47, scale: 'dorian', prog: [0, 3, 6, 4], bass: 'disco', drums: 'edm', lead: 'synth', chords: 'saw', arp: true, sub: true }
 };
 const DRUMS = {
   funk:  { k: 'x.....x...x.....', s: '....x..x....x...', h: 'x.xxx.xxx.xxx.xx', hv: 0.32, clap: '....x.......x...' },
   kart:  { k: 'x.....x.x.....x.', s: '....x.......x...', h: 'x.x.x.x.x.x.x.x.', hv: 0.38, clap: '............x...' },
   latin: { k: 'x..x..x.x..x..x.', s: '...x..x....x..x.', h: 'xxx.xxx.xxx.xxx.', hv: 0.3, clap: '' },
   rock:  { k: 'x.x...x.x.x.....', s: '....x.......x...', h: 'x.x.x.x.x.x.x.x.', hv: 0.4, clap: '' },
+  anthem: { k: 'x.....x.x.......', s: '....x.......x...', h: 'x.x.x.x.x.x.x.x.', hv: 0.3, clap: '....x.......x...' },
+  dembow: { k: 'x...x...x...x...', s: '...x..x....x..x.', h: 'x.x.x.x.x.x.x.x.', hv: 0.28, clap: '' },
+  edm:   { k: 'x...x...x...x...', s: '....x.......x...', h: '..x...x...x...x.', hv: 0.5, clap: '....x.......x...' },
+  metal: { k: 'x.xxx.x.x.xxx.x.', s: '....x.......x...', h: 'x.x.x.x.x.x.x.x.', hv: 0.34, clap: '' },
   disco: { k: 'x...x...x...x...', s: '....x.......x...', h: '..x...x...x...x.', hv: 0.45, clap: '....x.......x...' }
 };
 const RHYTHMS = ['x.x.x..x..x.x...', 'x..x..x.x.x.....', 'x.xx..x...x.x...', '..x.x..xx.x.....', 'x...x.x..xx.x...', 'x.x...x.x..x.x..'];
@@ -91,13 +96,15 @@ export class GameAudio {
   }
   _drum(kind, t, vol) {
     const d = this.musicBus;
-    if (kind === 'k') { this._tone('sine', 150, t, 0.35, vol * 1.5, d, { slide: 45, slideT: 0.12 }); this._noise(t, 0.015, vol * 0.35, d, 'lowpass', 3000); }
-    else if (kind === 's') { this._noise(t, 0.2, vol * 0.75, d, 'bandpass', 1800, 0.6); this._tone('triangle', 220, t, 0.12, vol * 0.6, d, { slide: 160 }); this._noise(t, 0.12, vol * 0.2, this.verbIn, 'highpass', 3000); }
+    if (kind === 'k') { this._tone('sine', 170, t, 0.38, vol * 1.6, d, { slide: 42, slideT: 0.1 }); this._tone('triangle', 900, t, 0.02, vol * 0.4, d, { slide: 120 }); this._noise(t, 0.012, vol * 0.4, d, 'lowpass', 4000); }
+    else if (kind === 's') { this._noise(t, 0.24, vol * 0.85, d, 'bandpass', 1900, 0.55); this._tone('sine', 185, t, 0.09, vol * 0.5, d, { slide: 140 }); this._tone('triangle', 220, t, 0.12, vol * 0.6, d, { slide: 160 }); this._noise(t, 0.12, vol * 0.2, this.verbIn, 'highpass', 3000); }
     else if (kind === 'h') this._noise(t, 0.04, vol * 0.2, d, 'highpass', 7500);
     else if (kind === 'crash') this._noise(t, 1.4, vol * 0.35, d, 'highpass', 5000, 0.5);
     else if (kind === 'tom') this._tone('sine', vol, t, 0.25, 0.7, d, { slide: vol * 0.6 });
     else if (kind === 'clap') { for (let k = 0; k < 3; k++) this._noise(t + k * 0.011, 0.05 + k * 0.03, vol * 0.4, d, 'bandpass', 1300, 0.9); }
   }
+  _power(m, t, len, vol) { const c = this.ctx; for (const [iv, dt] of [[0, -6], [7, 5], [12, 0]]) { const o = c.createOscillator(), g = c.createGain(), f = c.createBiquadFilter(); o.type = 'sawtooth'; o.frequency.value = mtof(m + iv); o.detune.value = dt; f.type = 'lowpass'; f.frequency.value = len < 0.2 ? 1400 : 3200; o.connect(f); f.connect(g); g.connect(this.dist); this._env(g, t, 0.004, vol, len, len > 0.2 ? vol * 0.4 : 0); o.start(t); o.stop(t + len + 0.1); } }
+  _brass(notes, t, len, vol) { const c = this.ctx; for (const n of notes) for (const dt of [-8, 8]) { const o = c.createOscillator(), g = c.createGain(), f = c.createBiquadFilter(); o.type = 'sawtooth'; o.frequency.value = mtof(n); o.detune.value = dt; f.type = 'lowpass'; f.Q.value = 1.5; f.frequency.setValueAtTime(500, t); f.frequency.linearRampToValueAtTime(3200, t + 0.06); f.frequency.exponentialRampToValueAtTime(1100, t + len); o.connect(f); f.connect(g); g.connect(this.musicBus); g.connect(this.verbIn); this._env(g, t, 0.03, vol, len, vol * 0.5); o.start(t); o.stop(t + len + 0.1); } }
   // ---------- secuenciador ----------
   playMusic(name) {
     if (!this.ctx) return; if (this.music && this.music.name === name) return; this.stopMusic();
@@ -126,6 +133,12 @@ export class GameAudio {
       if (def.chords === 'stab' && (s16 === 2 || s16 === 6 || s16 === 10 || s16 === 14)) this._chord('stab', tri, t, stepDur, s16 === 6 || s16 === 14 ? 1 : 0.7);
       if (def.chords === 'pluck' && s16 % 4 === 2) this._chord('pluck', tri.map(n => n + 12), t, stepDur);
       if (def.chords === 'disco' && s16 % 2 === 0) this._chord('disco', tri, t, stepDur, s16 % 4 === 2 ? 1 : 0.5);
+      if (def.chords === 'saw' && (s16 === 0 || s16 === 8)) for (const n of tri) for (const dt of [-12, 0, 12]) this._tone('sawtooth', mtof(n), t, stepDur * 7.5, 0.017, this.musicBus, { detune: dt, lp: 2200, verb: true, a: 0.04, sus: 0.008 });
+      if (def.guitar && bar % 8 !== 7) { const pr = root + 24; if (def.guitar === 'chug') { if (s16 % 2 === 0 || (s16 % 4 === 3 && bar % 2)) this._power(pr, t, s16 % 8 === 0 ? stepDur * 3 : stepDur * 0.7, s16 % 8 === 0 ? 0.11 : 0.07); } else if (s16 % 2 === 0) this._power(pr, t, s16 === 0 || s16 === 8 ? stepDur * 3.5 : stepDur * 0.8, s16 === 0 || s16 === 8 ? 0.09 : 0.05); }
+      if (def.brass && ((s16 === 0 && bar % 2 === 0) || (s16 === 10 && bar % 2 === 1))) this._brass(tri.map(n => n + 12), t, s16 === 0 ? stepDur * 6 : stepDur * 3, 0.03);
+      if (def.arp) { const an = tri.concat(tri.map(n => n + 12)); this._tone('square', mtof(an[[0, 1, 2, 3, 4, 3, 2, 1][s16 % 8] % an.length] + 12), t, stepDur * 0.8, 0.028, this.musicBus, { lp: 2600, verb: true }); }
+      if (def.sub && dr.k[s16] === 'x') this._tone('sine', mtof(root + 12), t, stepDur * 2.5, 0.22, this.musicBus, { slide: mtof(root + 12) * 0.98 });
+      if (def.riser && bar % 8 === 7 && s16 === 0) this._noise(t, stepDur * 16, 0.12, this.musicBus, 'bandpass', 300, 1.2, { sweep: 7000, a: stepDur * 12 });
       // brillo: arpegio de marimba cada dos tiempos
       if (s16 % 4 === 3 && bar % 2 === 1) this._tone('sine', mtof(song.deg(ch + [0, 2, 4, 7][(s16 >> 2) % 4]) + 12), t, 0.15, 0.06, this.musicBus);
       // melodía
