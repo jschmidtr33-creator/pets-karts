@@ -203,19 +203,19 @@ export class GameAudio {
   // voces de las mascotas
   // Voces con emoción para los pilotos: vocales sintetizadas (formantes) con la entonación de cada gesto.
   // emo: hurt (¡ay!), happy (¡yuju!), laugh (¡jajaja!), got (¡oh!), attack (¡ja!), win (¡sí!)
-  emote(kind, size = 1, emo = 'happy') {
+  emote(kind, size = 1, emo = 'happy', vol = 1) {
     if (!this.ctx) return; const c = this.ctx, d = this.sfxBus, t0 = c.currentTime + 0.01;
-    if (kind === 'robot') { const seq = { hurt: [12, 7, 0, -5], happy: [0, 4, 7, 12], laugh: [7, 0, 7, 0, 7], got: [0, 12], attack: [12, 12, 0], win: [0, 4, 7, 12, 16] }[emo] || [0, 7]; seq.forEach((n, k) => this._tone('square', 420 * size * Math.pow(2, n / 12), t0 + k * 0.07, 0.06, 0.09, d, { lp: 2600 })); return; }
-    if (kind === 'growl') { const f = emo === 'hurt' ? [240, 110] : emo === 'laugh' ? [150, 120] : [120, 170]; const n = emo === 'laugh' ? 3 : 1; for (let k = 0; k < n; k++) { const o = c.createOscillator(), g = c.createGain(), lp = c.createBiquadFilter(); o.type = 'sawtooth'; o.frequency.setValueAtTime(f[0] / size, t0 + k * 0.16); o.frequency.exponentialRampToValueAtTime(f[1] / size, t0 + k * 0.16 + 0.3); lp.type = 'lowpass'; lp.frequency.value = 700; o.connect(lp); lp.connect(g); g.connect(d); this._env(g, t0 + k * 0.16, 0.02, 0.4, 0.3); o.start(t0 + k * 0.16); o.stop(t0 + k * 0.16 + 0.4); this._noise(t0 + k * 0.16, 0.3, 0.12, d, 'lowpass', 500, 2); } return; }
+    if (kind === 'robot') { const seq = { hurt: [12, 7, 0, -5], happy: [0, 4, 7, 12], laugh: [7, 0, 7, 0, 7], got: [0, 12], attack: [12, 12, 0], win: [0, 4, 7, 12, 16] }[emo] || [0, 7]; seq.forEach((n, k) => this._tone('square', 420 * size * Math.pow(2, n / 12), t0 + k * 0.08, 0.07, 0.2 * vol, d, { lp: 2600 })); return; }
+    if (kind === 'growl') { const f = emo === 'hurt' ? [240, 110] : emo === 'laugh' ? [150, 120] : [120, 170]; const n = emo === 'laugh' ? 3 : 1; for (let k = 0; k < n; k++) { const o = c.createOscillator(), g = c.createGain(), lp = c.createBiquadFilter(); o.type = 'sawtooth'; o.frequency.setValueAtTime(f[0] / size, t0 + k * 0.16); o.frequency.exponentialRampToValueAtTime(f[1] / size, t0 + k * 0.16 + 0.3); lp.type = 'lowpass'; lp.frequency.value = 700; o.connect(lp); lp.connect(g); g.connect(d); this._env(g, t0 + k * 0.16, 0.02, 0.8 * vol, 0.3); o.start(t0 + k * 0.16); o.stop(t0 + k * 0.16 + 0.4); this._noise(t0 + k * 0.16, 0.3, 0.12, d, 'lowpass', 500, 2); } return; }
     const V = { a: [800, 1250], e: [520, 1850], i: [320, 2300], o: [520, 900], u: [360, 820] };
     const f0 = (kind === 'alien' ? 330 : 165) * size;
     // [vocal, inicio, duración, tono desde, tono hasta, aire]
-    const S = { hurt: [['a', 0, 0.16, 1.7, 1.25, 0], ['i', 0.14, 0.14, 1.25, 0.85, 0]], happy: [['u', 0, 0.12, 1.0, 1.3, 0.2], ['u', 0.15, 0.22, 1.35, 1.75, 0]], laugh: [0, 1, 2].map(k => ['a', k * 0.13, 0.09, 1.45 - k * 0.12, 1.3 - k * 0.12, 0.6]), got: [['o', 0, 0.22, 1.0, 1.45, 0]], attack: [['a', 0, 0.14, 1.5, 1.2, 0.4]], win: [['i', 0, 0.3, 1.2, 1.6, 0]] }[emo] || [['a', 0, 0.15, 1, 1.2, 0]];
+    const S = { hurt: [['a', 0, 0.22, 1.7, 1.3, 0.4], ['i', 0.2, 0.2, 1.3, 0.85, 0]], happy: [['u', 0, 0.12, 1.0, 1.3, 0.2], ['u', 0.15, 0.22, 1.35, 1.75, 0]], laugh: [0, 1, 2].map(k => ['a', k * 0.13, 0.09, 1.45 - k * 0.12, 1.3 - k * 0.12, 0.6]), got: [['o', 0, 0.22, 1.0, 1.45, 0]], attack: [['a', 0, 0.14, 1.5, 1.2, 0.4]], win: [['i', 0, 0.3, 1.2, 1.6, 0]] }[emo] || [['a', 0, 0.15, 1, 1.2, 0]];
     for (const [v, st, dur, p0, p1, air] of S) { const t = t0 + st, o = c.createOscillator(), o2 = c.createOscillator(), mix = c.createGain(), g = c.createGain(); o.type = 'sawtooth'; o2.type = 'triangle'; o.frequency.setValueAtTime(f0 * p0, t); o.frequency.exponentialRampToValueAtTime(f0 * p1, t + dur); o2.frequency.setValueAtTime(f0 * p0, t); o2.frequency.exponentialRampToValueAtTime(f0 * p1, t + dur);
       const vib = c.createOscillator(), vg = c.createGain(); vib.frequency.value = 6; vg.gain.value = f0 * 0.03; vib.connect(vg); vg.connect(o.frequency); vib.start(t); vib.stop(t + dur + 0.1);
       o.connect(mix); o2.connect(mix); for (const [ff, q, gg] of [[V[v][0], 6, 1], [V[v][1], 8, 0.55], [2800, 6, 0.18]]) { const bp = c.createBiquadFilter(), bg = c.createGain(); bp.type = 'bandpass'; bp.frequency.value = ff * (kind === 'alien' ? 1.3 : 1) * (size > 1.2 ? 1.12 : 1); bp.Q.value = q; bg.gain.value = gg; mix.connect(bp); bp.connect(bg); bg.connect(g); }
-      g.connect(d); this._env(g, t, 0.02, 0.9, dur, 0); o.start(t); o2.start(t); o.stop(t + dur + 0.1); o2.stop(t + dur + 0.1);
-      if (air) this._noise(t - 0.03, 0.05, 0.12 * air, d, 'bandpass', 1500, 1); }
+      g.connect(d); g.connect(this.verbIn); this._env(g, t, 0.015, 2.1 * (vol ?? 1), dur, 0); o.start(t); o2.start(t); o.stop(t + dur + 0.1); o2.stop(t + dur + 0.1);
+      if (air) this._noise(Math.max(c.currentTime, t - 0.03), 0.06, 0.3 * air * (vol ?? 1), d, 'bandpass', 1500, 1); }
   }
   voice(kind, size = 1, delay = 0) {
     if (!this.ctx) return; const t = this.ctx.currentTime + 0.01 + delay, d = this.sfxBus, c = this.ctx;

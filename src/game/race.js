@@ -740,7 +740,7 @@ export class Race {
   _hit(k, kind) {
     if (k.shield > 0) { k.shield = 0; audio.sfx('shield'); return false; }
     if (k.golden > 0 || k.ghost > 0 || k.bullet > 0 || k.star > 0) return false;
-    k.hitT = 0.8; if (k.isPlayer) { this.events.push({ type: 'vib', p: [70, 30, 50] }); this._say('hit'); }
+    k.hitT = 0.8; if (k.isPlayer) { this.events.push({ type: 'vib', p: [70, 30, 50] }); this._say('hit'); } else if (this.player && !k.remote && k.pos.distanceTo(this.player.pos) < 45 && (this._rvT || 0) < this.time) { this._rvT = this.time + 0.8; this.events.push({ type: 'rivalSay', id: k.id, emo: 'hurt', vol: Math.max(0.35, 1 - k.pos.distanceTo(this.player.pos) / 50) }); }
     if (kind === 'spin') { k.spin = 1.1; k.speed *= 0.35; k.drift = 0; k.coins = Math.max(0, k.coins - 3); }
     else if (kind === 'mud') { k.slow = 1.6; k.spin = 0.5; k.speed *= 0.5; k.drift = 0; }
     else if (kind === 'slip') { k.slide = 1.4; k.drift = 0; }
