@@ -143,18 +143,24 @@ export function makeRamps(scene, curve, ramps) {
 
 // ---------- agua con olas animadas, reflejo del cielo y destellos del sol ----------
 export const WATER_T = { value: 0 };
-export function waterMaterial({ color = 0x1690b8, opacity = 0.92, sky = 0x9fd6f0, scale = 1 } = {}) {
-  const m = new THREE.MeshStandardMaterial({ color, roughness: 0.06, metalness: 0.15, transparent: true, opacity, depthWrite: false });
-  m.onBeforeCompile = (sh) => { sh.uniforms.uT = WATER_T; sh.uniforms.uSky = { value: new THREE.Color(sky) }; sh.uniforms.uSc = { value: scale };
-    sh.vertexShader = 'varying vec3 vWPos;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
-    sh.fragmentShader = 'uniform float uT; uniform vec3 uSky; uniform float uSc; varying vec3 vWPos;\n' + sh.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+export function waterMaterial({ color = 0x1690b8, opacity = 0.92, sky = 0x9fd6f0, scale = 1, ring = 0 } = {}) {
+  const m = new THREE.MeshStandardMaterial({ color, roughness: 0.12, metalness: 0.1, transparent: true, opacity, depthWrite: false, envMapIntensity: 0.55 });
+  m.onBeforeCompile = (sh) => { sh.uniforms.uT = WATER_T; sh.uniforms.uSky = { value: new THREE.Color(sky) }; sh.uniforms.uSc = { value: scale }; sh.uniforms.uRing = { value: ring };
+    sh.vertexShader = 'varying vec3 vWPos; varying vec3 vLoc;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvWPos = (modelMatrix * vec4(transformed, 1.0)).xyz; vLoc = transformed;');
+    sh.fragmentShader = 'uniform float uT; uniform vec3 uSky; uniform float uSc; uniform float uRing; varying vec3 vWPos; varying vec3 vLoc;\n' + sh.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
       vec2 wp = vWPos.xz * uSc; float t = uT; vec2 gw = vec2(0.0);
       gw += vec2(cos(wp.x * 0.08 + t * 1.1), cos(wp.y * 0.06 + t * 0.9)) * 0.32;
       gw += vec2(cos(wp.x * 0.21 - wp.y * 0.13 + t * 1.7), cos(wp.y * 0.19 + wp.x * 0.11 + t * 1.4)) * 0.17;
       gw += vec2(cos(wp.x * 0.57 + wp.y * 0.41 + t * 2.6), cos(wp.y * 0.49 - wp.x * 0.33 + t * 2.2)) * 0.08;
-      vec3 nW = normalize(vec3(-gw.x, 1.0, -gw.y)); normal = normalize((viewMatrix * vec4(nW, 0.0)).xyz);`).replace('#include <opaque_fragment>', `float fr = pow(1.0 - max(dot(normal, normalize(vViewPosition)), 0.0), 3.0); outgoingLight = mix(outgoingLight, uSky, fr * 0.65);
+      vec3 nW = normalize(vec3(-gw.x, 1.0, -gw.y)); normal = normalize((viewMatrix * vec4(nW, 0.0)).xyz);`).replace('#include <opaque_fragment>', `float fr = pow(1.0 - max(dot(normal, normalize(vViewPosition)), 0.0), 3.0); outgoingLight *= vec3(0.62, 0.78, 0.9); outgoingLight = mix(outgoingLight, uSky * 0.9, fr * 0.42);
+      // ondas de luz (cáusticas) que se mueven, destellos del sol y espuma en la orilla
+      vec2 cw = vWPos.xz * uSc * 0.35; float ca = sin(cw.x * 1.7 + sin(cw.y * 1.3 + t * 0.9) * 1.6 + t * 1.2) * sin(cw.y * 1.9 + sin(cw.x * 1.1 - t * 0.7) * 1.4 - t);
+      outgoingLight += vec3(0.55, 0.8, 0.9) * smoothstep(0.55, 0.95, ca) * 0.12 * (1.0 - fr);
+      float sp = sin(vWPos.x * uSc * 2.3 + t * 3.1) * sin(vWPos.z * uSc * 2.9 - t * 2.7) * sin((vWPos.x + vWPos.z) * uSc * 1.7 + t * 1.9);
+      outgoingLight += vec3(1.6, 1.5, 1.3) * smoothstep(0.82, 0.98, sp) * (0.35 + fr * 0.8);
+      if (uRing > 0.0) { float rr = length(vLoc.xy) / uRing; outgoingLight = mix(outgoingLight * vec3(0.45, 0.62, 0.8), outgoingLight * 1.12 + vec3(0.02, 0.08, 0.06), smoothstep(0.35, 0.95, rr)); float fo = smoothstep(0.82, 0.98, rr) * (0.6 + 0.4 * sin(atan(vLoc.y, vLoc.x) * 18.0 + t * 2.0)); fo += smoothstep(0.9, 0.97, fract(rr * 3.0 - t * 0.25)) * smoothstep(0.55, 0.85, rr) * 0.35; outgoingLight = mix(outgoingLight, vec3(1.0), clamp(fo, 0.0, 0.9)); }
       #include <opaque_fragment>`); };
-  m.customProgramCacheKey = () => 'agua' + scale; return m;
+  m.customProgramCacheKey = () => 'agua' + scale + '_' + ring; return m;
 }
 function shoreFoam(m) { m.onBeforeCompile = (sh) => { sh.uniforms.uT = WATER_T; sh.vertexShader = 'varying vec3 vWP2;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvWP2 = (modelMatrix * vec4(transformed, 1.0)).xyz;');
   sh.fragmentShader = 'uniform float uT; varying vec3 vWP2;\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
