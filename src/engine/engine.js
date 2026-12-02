@@ -127,7 +127,11 @@ export function bakeGroup(group, opts = {}) {
   return out;
 }
 const _rim = (m, col = 0xffffff, k = 0.35) => { m.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n  { float fr = pow(1.0 - clamp(dot(normalize(vNormal), normalize(vViewPosition)), 0.0, 1.0), 3.0); totalEmissiveRadiance += mix(vec3(${new THREE.Color(col).r.toFixed(3)}, ${new THREE.Color(col).g.toFixed(3)}, ${new THREE.Color(col).b.toFixed(3)}), diffuseColor.rgb * 1.4, 0.55) * fr * ${k.toFixed(2)}; }`); }; m.customProgramCacheKey = () => 'rim' + k; return m; };
-const _bakeMats = { paint: _rim(new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.32, metalness: 0.2, clearcoat: 1, clearcoatRoughness: 0.06 }), 0xfff2d8, 0.26), matte: _rim(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, metalness: 0.02 }), 0xfff2d8, 0.2), metal: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.18, metalness: 1 }), gloss: new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.06, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.02 }), fur: _rim(new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.58, metalness: 0, sheen: 1, sheenRoughness: 0.42, sheenColor: new THREE.Color(0xffffff), clearcoat: 0.12, clearcoatRoughness: 0.5 }), 0xfff4e6, 0.3), glow: new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }) };
+// pintura con escamas metálicas: destellos finos que titilan al mover la cámara, bajo un barniz brillante
+const _flake = (m) => { const prev = m.onBeforeCompile; m.onBeforeCompile = (sh, r) => { prev && prev(sh, r); sh.vertexShader = 'varying vec3 vFlP;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vFlP = position;');
+  sh.fragmentShader = 'varying vec3 vFlP;\nfloat flH(vec3 p){ return fract(sin(dot(floor(p), vec3(12.9898, 78.233, 37.719))) * 43758.5453); }\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+   { vec3 fp = vFlP * 140.0; float h = flH(fp); float h2 = flH(fp + 17.3); vec3 fn = normalize(vec3(h - 0.5, h2 - 0.5, 1.0)); float sp = pow(max(dot(fn, normalize(vViewPosition + vec3(h2 * 3.0))), 0.0), 40.0); totalEmissiveRadiance += diffuseColor.rgb * 0.35 * step(0.82, h) * sp + vec3(0.9) * step(0.985, h) * sp * 0.6; }`); }; m.customProgramCacheKey = () => 'flake'; return m; };
+const _bakeMats = { paint: _flake(_rim(new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.28, metalness: 0.35, clearcoat: 1, clearcoatRoughness: 0.04 }), 0xfff2d8, 0.26)), matte: _rim(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, metalness: 0.02 }), 0xfff2d8, 0.2), metal: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.18, metalness: 1 }), gloss: new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.06, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.02 }), fur: _rim(new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.58, metalness: 0, sheen: 1, sheenRoughness: 0.42, sheenColor: new THREE.Color(0xffffff), clearcoat: 0.12, clearcoatRoughness: 0.5 }), 0xfff4e6, 0.3), glow: new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }) };
 // Ojos vivos: parpadeo aleatorio, mirada hacia la curva y gestos (1 = feliz, 2 = golpeado, 3 = triste).
 export function animFace(ch, dt, mood = 0, look = 0) {
   const E = ch && ch.userData.eyes; if (!E || !E.length) return; const u = ch.userData;
@@ -136,7 +140,12 @@ export function animFace(ch, dt, mood = 0, look = 0) {
   u.mood = (u.mood || 0) + ((mood === 1 ? 1 : 0) - (u.mood || 0)) * Math.min(1, dt * 10);
   u.hurt = (u.hurt || 0) + ((mood === 2 || mood === 3 ? 1 : 0) - (u.hurt || 0)) * Math.min(1, dt * 10);
   u.lk = (u.lk || 0) + (look - (u.lk || 0)) * Math.min(1, dt * 6);
+  u.br = (u.br || 0) + dt; const breath = Math.sin(u.br * 2.2);
   for (const e of E) { const d = e.userData.eye, sx = Math.sign(e.position.x) || 1;
+    // cejas: arriba si está feliz, en V si está bravo (golpe), caídas si está triste
+    if (d.brow) { const bs = d.brow; e.position.y = (e.userData.y0 ??= e.position.y) + u.mood * 0.018 - (mood === 2 ? u.hurt * 0.012 : 0) + breath * 0.001; e.rotation.z = (mood === 2 ? -bs * 0.45 : mood === 3 ? bs * 0.4 : 0) * u.hurt + u.mood * bs * 0.12; continue; }
+    if (d.mouth) { const open = mood === 2 || mood === 3 ? u.hurt : 0; e.scale.set(1 + u.mood * 0.45, Math.max(0.001, (1 + u.mood * 0.9) * (1 - open)), 1); e.rotation.z = mood === 3 ? Math.PI * u.hurt : 0; if (mood === 3) e.scale.y = Math.max(0.001, 1); continue; }
+    if (d.mouthO) { const open = mood === 2 ? u.hurt : 0; e.scale.setScalar(Math.max(0.001, open * (0.9 + Math.sin(u.br * 18) * 0.08))); continue; }
     e.scale.set(d.s * (1 + u.mood * 0.06), d.s * Math.min(sy, 1 - u.mood * 0.55 - u.hurt * 0.35), d.s);
     e.rotation.z = u.hurt * sx * (mood === 3 ? 0.3 : -0.32) + u.mood * sx * -0.08;
     e.rotation.y = d.ry + u.lk * 0.22; }
@@ -144,7 +153,7 @@ export function animFace(ch, dt, mood = 0, look = 0) {
 // Cuerpo vivo: brazos que giran el volante, cabeza que mira la curva, festejo y susto.
 // st: { steer, mood (0 normal, 1 feliz, 2 golpe, 3 triste), cheer (0..1), look }
 export function animPilot(ch, dt, st = {}) {
-  if (!ch) return; animFace(ch, dt, st.mood || 0, st.look ?? -(st.steer || 0)); const u = ch.userData; if (!u.live) return;
+  if (!ch) return; animFace(ch, dt, st.mood || 0, st.look ?? -(st.steer || 0)); const u = ch.userData; if (!u.live) return; { const b = Math.sin((u.br || 0) * 2.2); for (const a2 of u.arms || []) a2.position.y = (a2.userData.py0 ??= a2.position.y) + b * 0.006; if (u.headPivot) u.headPivot.position.y = (u.headPivot.userData.py0 ??= u.headPivot.position.y) + b * 0.008; }
   u.pt = (u.pt || 0) + dt; const t = u.pt, k = Math.min(1, dt * 9); const steer = st.steer || 0, cheer = st.cheer || 0, hit = st.mood === 2 ? 1 : 0;
   u.ch2 = (u.ch2 || 0) + (cheer - (u.ch2 || 0)) * Math.min(1, dt * 5); u.hit2 = (u.hit2 || 0) + (hit - (u.hit2 || 0)) * Math.min(1, dt * 8);
   for (const a of u.arms || []) { const sx = a.userData.arm; let rx = -steer * sx * 0.2, rz = 0;

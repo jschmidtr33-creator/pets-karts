@@ -130,7 +130,7 @@ function eye(g, sx, o) {
   if (o.fem) { const l = limb([sx * 0.045, 0.02, 0.01], [sx * 0.075, 0.04, 0.0], 0.006, MT.black); e.add(l); }
   g.add(e);
 }
-function brow(g, sx, col, ang = 0.12, th = 0.014) { g.add(P(new THREE.Mesh(new THREE.CapsuleGeometry(th, 0.07, 4, 8), hairM(col)), sx * 0.09, 1.19, 0.222, 0, sx * 0.2, Math.PI / 2 + sx * ang)); }
+function brow(g, sx, col, ang = 0.12, th = 0.014) { const b = new THREE.Group(); b.position.set(sx * 0.09, 1.19, 0.222); b.rotation.set(0, sx * 0.2, 0); b.userData.eye = { brow: sx, s: 1, ry: sx * 0.2, z0: 0 }; b.add(P(new THREE.Mesh(new THREE.CapsuleGeometry(th, 0.07, 4, 8), hairM(col)), 0, 0, 0, 0, 0, Math.PI / 2 + sx * ang)); g.add(b); }
 
 function hair(g, kind, col) {
   const h = hairM(col);
@@ -166,7 +166,9 @@ function face(g, o) {
   for (const sx of [-1, 1]) brow(g, sx, o.brows || 0x2a1a10, o.fem ? 0.08 : (o.shades ? 0 : 0.16), o.fem ? 0.011 : 0.016);
   // boca: sonrisa confiada asimétrica
   const lip = o.lips ? shiny(o.lips, { roughness: 0.35 }) : phys({ color: new THREE.Color(o.skin).multiplyScalar(0.62), roughness: 0.6 });
-  g.add(sph(0.03, o.lips ? lip : sk, [0, 0.985, 0.212], [1.4, 0.45, 0.5])); const m = new THREE.Mesh(new THREE.TorusGeometry(0.055, o.lips ? 0.013 : 0.009, 6, 16, Math.PI * 0.75), lip); P(m, 0.008, 1.0, 0.212, 0, 0, Math.PI * 1.13); m.scale.set(1, 0.45, 1); g.add(m);
+  g.add(sph(0.03, o.lips ? lip : sk, [0, 0.985, 0.212], [1.4, 0.45, 0.5])); // boca con gestos: sonrisa (normal), sonrisa grande (feliz) y boca abierta con dientes (golpe / sorpresa)
+  const mg = new THREE.Group(); mg.position.set(0.008, 1.0, 0.212); mg.userData.eye = { mouth: 1, s: 1, ry: 0 }; const m = new THREE.Mesh(new THREE.TorusGeometry(0.055, o.lips ? 0.013 : 0.009, 6, 16, Math.PI * 0.75), lip); m.rotation.z = Math.PI * 1.13; m.scale.set(1, 0.45, 1); mg.add(m); g.add(mg);
+  const mo = new THREE.Group(); mo.position.set(0.004, 0.992, 0.208); mo.userData.eye = { mouthO: 1, s: 1, ry: 0 }; mo.add(sph(0.034, phys({ color: 0x4a1420, roughness: 0.6 }), [0, 0, 0], [1.25, 1, 0.45], 16)); mo.add(sph(0.026, MT.white, [0, 0.019, 0.006], [1.35, 0.32, 0.45], 12)); mo.add(sph(0.018, phys({ color: 0xe8687a, roughness: 0.5 }), [0, -0.016, 0.006], [1.3, 0.5, 0.45], 10)); mo.scale.setScalar(0.001); g.add(mo);
   if (o.fem) { for (const sx of [-1, 1]) g.add(sph(0.04, phys({ color: 0xff8fa8, roughness: 0.7, transparent: false }), [sx * 0.15, 1.05, 0.17], [1.2, 0.6, 0.4])); }
   if (o.earrings) for (const sx of [-1, 1]) g.add(sph(0.022, shiny(o.earrings), [sx * 0.24, 1.06, 0.01]));
   if (o.beard) { const b = hairM(o.beard); g.add(sph(0.2, b, [0, 0.99, 0.05], [1.0 * jaw, 0.75, 0.95])); g.add(P(new THREE.Mesh(new THREE.TorusGeometry(0.06, 0.02, 6, 14, Math.PI), b), 0, 1.035, 0.225, 0, 0, Math.PI)); g.add(sph(0.05, lip, [0, 1.0, 0.24], [1.1, 0.35, 0.5])); }
