@@ -167,6 +167,7 @@ function shoreFoam(m) { m.onBeforeCompile = (sh) => { sh.uniforms.uT = WATER_T; 
     float dy = vWP2.y + 2.5; diffuseColor.rgb *= mix(0.68, 1.0, smoothstep(-0.3, 1.4, dy));
     float fl = 0.25 + 0.22 * sin(uT * 1.2 + vWP2.x * 0.05); float foam = smoothstep(0.45, 0.0, abs(dy - fl)); foam *= 0.55 + 0.45 * sin(vWP2.x * 0.35 + vWP2.z * 0.2 + uT * 2.3);
     diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0), clamp(foam, 0.0, 1.0) * 0.9);`); }; m.customProgramCacheKey = () => 'espuma'; }
+const LITE = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches; // celulares: versión liviana para no agotar la memoria
 export function buildWorld(scene, renderer, opts = {}) {
   if ((THEMES[opts.theme] || {}).space) return buildSpace(scene, renderer, opts);
   // atardecer: sol bajo y dorado, cielo naranja, sombras largas (algunas pistas verdes)
@@ -190,12 +191,12 @@ export function buildWorld(scene, renderer, opts = {}) {
   // ---- pista ----
   const N = 1000; const L = curve.getLength();
   const ribbon = (a, b, y, vLen, mat) => makeRibbon(scene, curve, a, b, y, vLen, mat, opts.gaps);
-  const asphalt = canvasTex(1024, 1024, (g, w, h) => {
+  const asphalt = canvasTex(LITE ? 512 : 1024, LITE ? 512 : 1024, (g, w, h) => {
     // asfalto realista: base oscura, variación suave en manchas grandes, grano fino y desgaste por donde pasan las llantas
     g.fillStyle = th.snow ? '#5d626e' : '#45444c'; g.fillRect(0, 0, w, h);
     for (let i = 0; i < 60; i++) { const x = Math.random() * w, y = Math.random() * h, r = 60 + Math.random() * 180; const gr = g.createRadialGradient(x, y, 0, x, y, r); const lt = Math.random() < 0.5; gr.addColorStop(0, lt ? 'rgba(120,118,128,0.10)' : 'rgba(20,18,24,0.12)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2); }
     for (const cx of [0.3, 0.7]) { const gr = g.createLinearGradient(w * (cx - 0.13), 0, w * (cx + 0.13), 0); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(0.5, 'rgba(8,6,12,0.22)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, h); }
-    for (let i = 0; i < 260000; i++) { const v = 40 + Math.random() * 70 | 0; g.fillStyle = `rgba(${v},${v - 2},${v + 6},${0.10 + Math.random() * 0.22})`; g.fillRect(Math.random() * w, Math.random() * h, 1, 1); }
+    for (let i = 0; i < (LITE ? 65000 : 260000); i++) { const v = 40 + Math.random() * 70 | 0; g.fillStyle = `rgba(${v},${v - 2},${v + 6},${0.10 + Math.random() * 0.22})`; g.fillRect(Math.random() * w, Math.random() * h, 1, 1); }
     for (let i = 0; i < 9000; i++) { const v = 120 + Math.random() * 60 | 0; g.fillStyle = `rgba(${v},${v},${v + 6},${0.12 + Math.random() * 0.2})`; const s2 = 1 + Math.random() * 1.2; g.fillRect(Math.random() * w, Math.random() * h, s2, s2); }
     for (let i = 0; i < 26; i++) { const x = w * (Math.random() < 0.5 ? 0.3 : 0.7) + (Math.random() - 0.5) * 60; g.strokeStyle = `rgba(10,8,14,${0.08 + Math.random() * 0.1})`; g.lineWidth = 6 + Math.random() * 10; g.beginPath(); g.moveTo(x, Math.random() * h); g.lineTo(x + (Math.random() - 0.5) * 30, Math.random() * h); g.stroke(); }
     g.strokeStyle = 'rgba(25,22,30,0.30)'; g.lineWidth = 1.5; for (let i = 0; i < 10; i++) { g.beginPath(); let x = Math.random() * w, y = Math.random() * h; g.moveTo(x, y); for (let k = 0; k < 6; k++) { x += (Math.random() - 0.5) * 40; y += Math.random() * 30; g.lineTo(x, y); } g.stroke(); }
@@ -296,7 +297,7 @@ export function buildWorld(scene, renderer, opts = {}) {
   else scatter(scene, rock(0xf4f8ff), rockMat, bushes.map(b => ({ ...b, s: b.s * 1.4, sy: 0.5 })));
 
   // ---- franja de vegetación densa junto a la pista (helechos, plantas de hoja ancha, rocas con musgo) ----
-  const AUT = /autumn/.test(opts.theme || '') || (th.trees || []).includes('autumn'); if (!th.lavaPools && !th.night && opts.belt !== false) { const ferns = [], leafs = [], mrocks = [], N = opts.belt ?? (opts.grass != null && opts.grass < 4000 ? 2600 : 6500);
+  const AUT = /autumn/.test(opts.theme || '') || (th.trees || []).includes('autumn'); if (!th.lavaPools && !th.night && opts.belt !== false) { const ferns = [], leafs = [], mrocks = [], N = opts.belt ?? (LITE ? 900 : opts.grass != null && opts.grass < 4000 ? 2600 : 6500);
     const lush = !th.snow && !th.lava && !th.ocean; const rockMoss = th.snow ? 0xf4f8ff : AUT ? 0x9a8a3a : th.ocean ? 0xd8c890 : 0x5f9a3a;
     for (let i = 0; i < N; i++) { const BU = opts.bandU; const u = BU ? BU[0] + rnd() * (BU[1] - BU[0]) : rnd(); const side = rnd() < 0.5 ? -1 : 1; const off = (PATH ? PW + 6 : ROAD_W / 2 + 6.2) + Math.pow(rnd(), 2.2) * 14; const { p, n } = placeOnTrack(new THREE.Object3D(), curve, u, 0); const pos = p.clone().addScaledVector(n, side * off); const d = dist(pos.x, pos.z); if (d < (PATH ? PW + 1.6 : ROAD_W / 2 + 5.4)) continue; const h = hAt(pos.x, pos.z, d); if (th.ocean && h < -0.3) continue;
       const k = rnd(); if (lush && k < 0.5) ferns.push({ x: pos.x, y: h, z: pos.z, s: (1.4 + rnd() * 1.4) * (PATH ? 0.6 : 1), ry: rnd() * 6 }); else if (lush && k < 0.72) leafs.push({ x: pos.x, y: h, z: pos.z, s: (1.6 + rnd() * 1.6) * (PATH ? 0.55 : 1), ry: rnd() * 6 }); else if (k < (lush ? 0.86 : 0.35)) mrocks.push({ x: pos.x, y: h - 0.15, z: pos.z, s: 0.6 + rnd() * 1.6, ry: rnd() * 6 }); else if (k < 0.92 && !lush && !th.snow && !th.lava) ferns.push({ x: pos.x, y: h, z: pos.z, s: 0.8 + rnd() * 0.8, ry: rnd() * 6 }); }
@@ -308,7 +309,7 @@ export function buildWorld(scene, renderer, opts = {}) {
 
   scene.userData.sunset = !!(opts.sunset && th !== th0);
   // ---- rayos de sol entre los árboles (luz volumétrica falsa: planos aditivos inclinados hacia el sol) ----
-  if (!th.night && !th.lava && !th.lavaPools && opts.rays !== false && (opts.sunElev ?? th.sunElev) > 3) { const rayTex = canvasTex(64, 256, (g, w, h) => { const gy = g.createLinearGradient(0, 0, 0, h); gy.addColorStop(0, 'rgba(255,255,255,0)'); gy.addColorStop(0.25, 'rgba(255,255,255,0.9)'); gy.addColorStop(0.7, 'rgba(255,255,255,0.5)'); gy.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gy; g.fillRect(0, 0, w, h); g.globalCompositeOperation = 'destination-in'; const gx = g.createLinearGradient(0, 0, w, 0); gx.addColorStop(0, 'rgba(0,0,0,0)'); gx.addColorStop(0.5, 'rgba(0,0,0,1)'); gx.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gx; g.fillRect(0, 0, w, h); });
+  if (!LITE && !th.night && !th.lava && !th.lavaPools && opts.rays !== false && (opts.sunElev ?? th.sunElev) > 3) { const rayTex = canvasTex(64, 256, (g, w, h) => { const gy = g.createLinearGradient(0, 0, 0, h); gy.addColorStop(0, 'rgba(255,255,255,0)'); gy.addColorStop(0.25, 'rgba(255,255,255,0.9)'); gy.addColorStop(0.7, 'rgba(255,255,255,0.5)'); gy.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gy; g.fillRect(0, 0, w, h); g.globalCompositeOperation = 'destination-in'; const gx = g.createLinearGradient(0, 0, w, 0); gx.addColorStop(0, 'rgba(0,0,0,0)'); gx.addColorStop(0.5, 'rgba(0,0,0,1)'); gx.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gx; g.fillRect(0, 0, w, h); });
     const warm = new THREE.Color(th.sun).lerp(new THREE.Color(0xffffff), opts.sunset ? 0.15 : 0.45); const rm = new THREE.MeshBasicMaterial({ map: rayTex, color: warm, transparent: true, opacity: opts.sunset ? 0.3 : 0.2, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
     const parts = []; const nR = opts.raysN ?? (opts.grass != null && opts.grass < 4000 ? 28 : 60); const up = new V3(0, 1, 0); const dir = ldir.clone().normalize(); const q = new THREE.Quaternion().setFromUnitVectors(up, dir);
     for (let i = 0; i < nR; i++) { const BU = opts.bandU; const u = BU ? BU[0] + rnd() * (BU[1] - BU[0]) : rnd(); const side = rnd() < 0.5 ? -1 : 1; const off = (PATH ? PW + 6 : ROAD_W / 2 + 9) + rnd() * 22; const { p, n } = placeOnTrack(new THREE.Object3D(), curve, u, 0); const pos = p.clone().addScaledVector(n, side * off); const d = dist(pos.x, pos.z); const h = hAt(pos.x, pos.z, d); const L = 22 + rnd() * 18, W = 3 + rnd() * 5;
@@ -318,11 +319,11 @@ export function buildWorld(scene, renderer, opts = {}) {
   // ---- nubes pintadas ----
   let cloudG = null;
   if (!th.night) { const tint = opts.sunset ? [255, 196, 150] : th.ocean ? [255, 214, 186] : th.lava ? [200, 150, 140] : [255, 255, 255]; const shade = opts.sunset ? [214, 140, 150] : th.ocean ? [236, 186, 170] : th.lava ? [170, 120, 110] : [222, 230, 244];
-    const cloudTex = [0, 1, 2].map(v => canvasTex(1024, 512, (g, W, H) => { const R = (a, b) => a + Math.random() * (b - a);
+    const cloudTex = [0, 1, 2].map(v => canvasTex(LITE ? 512 : 1024, LITE ? 256 : 512, (g, W, H) => { const R = (a, b) => a + Math.random() * (b - a);
       // cúmulo suave: capas de bocanadas difusas, base plana y sombreada, cima iluminada
       const puff = (x, y, r, col, a) => { const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, `rgba(${col},${a})`); gr.addColorStop(0.55, `rgba(${col},${a * 0.6})`); gr.addColorStop(1, `rgba(${col},0)`); g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2); };
-      const base = H * 0.7; for (let k = 0; k < 70; k++) { const t = Math.random(), x = W * (0.12 + t * 0.76), env = Math.sin(t * Math.PI); const y = base - Math.random() * H * 0.42 * env, r = R(40, 120) * (0.45 + env * 0.7); puff(x, Math.min(y, base - r * 0.35), r, shade, 0.55); }
-      for (let k = 0; k < 90; k++) { const t = Math.random(), x = W * (0.14 + t * 0.72), env = Math.sin(t * Math.PI); const y = base - H * 0.08 - Math.random() * H * 0.45 * env, r = R(30, 95) * (0.4 + env * 0.7); puff(x, Math.min(y, base - r * 0.5), r, tint, 0.5); }
+      const base = H * 0.7; for (let k = 0; k < 70; k++) { const t = Math.random(), x = W * (0.12 + t * 0.76), env = Math.sin(t * Math.PI); const y = base - Math.random() * H * 0.42 * env, r = R(40, 120) * W / 1024 * (0.45 + env * 0.7); puff(x, Math.min(y, base - r * 0.35), r, shade, 0.55); }
+      for (let k = 0; k < 90; k++) { const t = Math.random(), x = W * (0.14 + t * 0.72), env = Math.sin(t * Math.PI); const y = base - H * 0.08 - Math.random() * H * 0.45 * env, r = R(30, 95) * W / 1024 * (0.4 + env * 0.7); puff(x, Math.min(y, base - r * 0.5), r, tint, 0.5); }
       g.globalCompositeOperation = 'destination-in'; const fade = g.createLinearGradient(0, base - 10, 0, base + 40); fade.addColorStop(0, 'rgba(0,0,0,1)'); fade.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = fade; g.fillRect(0, 0, W, H); g.globalCompositeOperation = 'source-over'; }));
     cloudG = new THREE.Group(); scene.add(cloudG); for (let i = 0; i < 46; i++) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: cloudTex[i % 3], transparent: true, depthWrite: false, fog: false, opacity: 0.92 })); const a = rnd() * Math.PI * 2, R = 1000 + rnd() * 1200; sp.position.set(Math.cos(a) * R, 520 + rnd() * 380, Math.sin(a) * R); const s = 420 + rnd() * 460; sp.scale.set(s, s * 0.5, 1); cloudG.add(sp); }
     // capa baja de nubes cerca del horizonte para dar profundidad
