@@ -56,7 +56,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;paddin
 .cupc{width:180px;flex:none;padding:14px;display:flex;flex-direction:column;justify-content:center;gap:4px;cursor:pointer}
 .trk{position:relative;flex:1 1 180px;max-width:330px;min-height:130px;border-radius:12px;overflow:hidden;border:3px solid #fff;box-shadow:0 8px 20px rgba(0,0,0,.35);cursor:pointer}
 .trk img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-.trk.locked{border-color:rgba(255,255,255,.2);cursor:not-allowed}.trk.locked img{filter:grayscale(1) brightness(.35) blur(2px)}
+.trk.locked{border-color:rgba(255,255,255,.2);cursor:not-allowed}.trk.locked img{opacity:.3}
 .trk .cap{position:absolute;left:0;right:0;bottom:0;padding:8px 14px;background:linear-gradient(0deg,rgba(6,8,12,.92),rgba(6,8,12,0));display:flex;justify-content:space-between;align-items:flex-end;gap:8px}
 /* HUD */
 #hud{position:absolute;inset:0;pointer-events:none}
@@ -359,3 +359,8 @@ button,.btn{-webkit-appearance:none;appearance:none;-webkit-tap-highlight-color:
 .ld-wheel{position:relative;width:74px;height:74px;border-radius:50%;background:radial-gradient(circle,#dfe3ea 0 18%,#2a2a35 19% 24%,#9aa0ac 25% 52%,#18181c 53% 100%);box-shadow:0 0 0 4px #120a2a,0 8px 0 #120a2a;animation:ldSpin .7s linear infinite}
 .ld-wheel::before{content:'';position:absolute;inset:16px;border-radius:50%;background:repeating-conic-gradient(#dfe3ea 0 12deg,transparent 12deg 72deg)}
 @media (max-height:500px){.ld-top{display:none}.ld-img{height:110px}.ld-tip{display:none}}
+
+/* pistas bloqueadas: sin imagen ni filtros (en celular los filtros por tarjeta agotan la memoria al hacer scroll) */
+.trk-lock{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:34px;background:linear-gradient(135deg,#2a2150,#14102c);opacity:.9}
+.trk.locked{filter:none}
+@media (pointer:coarse){.trk,.card{box-shadow:0 0 0 2px var(--ink),0 6px 0 var(--ink);transition:none}.trk img,.card img{transition:none}}
