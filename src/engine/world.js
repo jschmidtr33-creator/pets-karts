@@ -169,7 +169,8 @@ function shoreFoam(m) { m.onBeforeCompile = (sh) => { sh.uniforms.uT = WATER_T; 
     diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0), clamp(foam, 0.0, 1.0) * 0.9);`); }; m.customProgramCacheKey = () => 'espuma'; }
 export function buildWorld(scene, renderer, opts = {}) {
   if ((THEMES[opts.theme] || {}).space) return buildSpace(scene, renderer, opts);
-  const th = THEMES[opts.theme || 'park']; const curve = opts.curve || trackCurve();
+  // atardecer: sol bajo y dorado, cielo naranja, sombras largas (algunas pistas verdes)
+  const th0 = THEMES[opts.theme || 'park']; const th = opts.sunset && !th0.night && !th0.snow && !th0.lava ? { ...th0, sunElev: 8, sunAz: (th0.sunAz + 40) % 360, turb: 6.5, ray: 2.8, mie: 0.012, fog: 0xf0c6a0, hemi: [0xffd2a8, 0x6a5030, th0.hemi[2] * 0.9], sun: 0xffa860, sunI: th0.sunI * 1.05, env: th0.env * 0.9 } : th0; const curve = opts.curve || trackCurve();
   const sun = new V3().setFromSphericalCoords(1, THREE.MathUtils.degToRad(90 - (opts.sunElev ?? th.sunElev)), THREE.MathUtils.degToRad(opts.sunAz ?? th.sunAz));
   const mkSky = () => { const s = new Sky(); s.scale.setScalar(6000); const u = s.material.uniforms; u.turbidity.value = th.turb; u.rayleigh.value = th.ray; u.mieCoefficient.value = th.mie; u.mieDirectionalG.value = 0.86; u.sunPosition.value.copy(sun); return s; };
   scene.add(mkSky()); const envScene = new THREE.Scene(); envScene.add(mkSky());
@@ -305,9 +306,18 @@ export function buildWorld(scene, renderer, opts = {}) {
     if (leafs.length) scatter(scene, bigLeaf(AUT ? 0xb85a1e : 0x3aa046, AUT ? 0x6a3a14 : 0x2a6a2a), vm, leafs, { cast: true });
     if (mrocks.length) scatter(scene, mossRock(th.snow ? 0x8a93a3 : th.lava ? 0x2e2522 : 0x8a847a, th.lava ? 0x5a2a1a : rockMoss), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92 }), mrocks); }
 
+  scene.userData.sunset = !!(opts.sunset && th !== th0);
+  // ---- rayos de sol entre los árboles (luz volumétrica falsa: planos aditivos inclinados hacia el sol) ----
+  if (!th.night && !th.lava && !th.lavaPools && opts.rays !== false && (opts.sunElev ?? th.sunElev) > 3) { const rayTex = canvasTex(64, 256, (g, w, h) => { const gy = g.createLinearGradient(0, 0, 0, h); gy.addColorStop(0, 'rgba(255,255,255,0)'); gy.addColorStop(0.25, 'rgba(255,255,255,0.9)'); gy.addColorStop(0.7, 'rgba(255,255,255,0.5)'); gy.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gy; g.fillRect(0, 0, w, h); g.globalCompositeOperation = 'destination-in'; const gx = g.createLinearGradient(0, 0, w, 0); gx.addColorStop(0, 'rgba(0,0,0,0)'); gx.addColorStop(0.5, 'rgba(0,0,0,1)'); gx.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gx; g.fillRect(0, 0, w, h); });
+    const warm = new THREE.Color(th.sun).lerp(new THREE.Color(0xffffff), opts.sunset ? 0.15 : 0.45); const rm = new THREE.MeshBasicMaterial({ map: rayTex, color: warm, transparent: true, opacity: opts.sunset ? 0.3 : 0.2, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
+    const parts = []; const nR = opts.raysN ?? (opts.grass != null && opts.grass < 4000 ? 28 : 60); const up = new V3(0, 1, 0); const dir = ldir.clone().normalize(); const q = new THREE.Quaternion().setFromUnitVectors(up, dir);
+    for (let i = 0; i < nR; i++) { const BU = opts.bandU; const u = BU ? BU[0] + rnd() * (BU[1] - BU[0]) : rnd(); const side = rnd() < 0.5 ? -1 : 1; const off = (PATH ? PW + 6 : ROAD_W / 2 + 9) + rnd() * 22; const { p, n } = placeOnTrack(new THREE.Object3D(), curve, u, 0); const pos = p.clone().addScaledVector(n, side * off); const d = dist(pos.x, pos.z); const h = hAt(pos.x, pos.z, d); const L = 22 + rnd() * 18, W = 3 + rnd() * 5;
+      for (const rot of [0, Math.PI / 2]) { const g = new THREE.PlaneGeometry(W, L); g.translate(0, L / 2, 0); g.rotateY(rot + rnd() * 0.4); g.applyQuaternion(q); g.translate(pos.x, h, pos.z); parts.push(g); } }
+    if (parts.length) { const rays = new THREE.Mesh(mergeGeometries(parts), rm); rays.renderOrder = 4; rays.frustumCulled = false; scene.add(rays); } }
+
   // ---- nubes pintadas ----
   let cloudG = null;
-  if (!th.night) { const tint = th.ocean ? [255, 214, 186] : th.lava ? [200, 150, 140] : [255, 255, 255]; const shade = th.ocean ? [236, 186, 170] : th.lava ? [170, 120, 110] : [222, 230, 244];
+  if (!th.night) { const tint = opts.sunset ? [255, 196, 150] : th.ocean ? [255, 214, 186] : th.lava ? [200, 150, 140] : [255, 255, 255]; const shade = opts.sunset ? [214, 140, 150] : th.ocean ? [236, 186, 170] : th.lava ? [170, 120, 110] : [222, 230, 244];
     const cloudTex = [0, 1, 2].map(v => canvasTex(1024, 512, (g, W, H) => { const R = (a, b) => a + Math.random() * (b - a);
       // cúmulo suave: capas de bocanadas difusas, base plana y sombreada, cima iluminada
       const puff = (x, y, r, col, a) => { const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, `rgba(${col},${a})`); gr.addColorStop(0.55, `rgba(${col},${a * 0.6})`); gr.addColorStop(1, `rgba(${col},0)`); g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2); };

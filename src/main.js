@@ -56,11 +56,11 @@ renderer.setPixelRatio(pixelRatio());
 document.getElementById('stage').appendChild(renderer.domElement);
 let composer, renderPass, bloomPass, aoPass = null, gradeFx = null;
 // Etalonaje de color tipo cine (contraste, saturación, viñeta, tono cálido) y efecto de velocidad con turbo
-const GradeShader = { uniforms: { tDiffuse: { value: null }, uSpeed: { value: 0 }, uAspect: { value: 1 }, uTaps: { value: 6 } }, vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-  fragmentShader: `uniform sampler2D tDiffuse; uniform float uSpeed; uniform float uAspect; uniform float uTaps; varying vec2 vUv;
+const GradeShader = { uniforms: { tDiffuse: { value: null }, uSpeed: { value: 0 }, uAspect: { value: 1 }, uTaps: { value: 6 }, uWarm: { value: 0 } }, vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+  fragmentShader: `uniform sampler2D tDiffuse; uniform float uSpeed; uniform float uAspect; uniform float uTaps; uniform float uWarm; varying vec2 vUv;
   void main(){ vec2 c = vUv - 0.5; float r = length(c * vec2(uAspect, 1.0)); vec3 col = texture2D(tDiffuse, vUv).rgb;
     if (uSpeed > 0.01) { float k = uSpeed * smoothstep(0.18, 0.75, r) * 0.055; vec3 acc = col; for (int i = 1; i < 7; i++) { if (float(i) > uTaps) break; acc += texture2D(tDiffuse, vUv - c * k * float(i) / 6.0).rgb; } col = acc / (min(uTaps, 6.0) + 1.0); }
-    float l = dot(col, vec3(0.2126, 0.7152, 0.0722)); col = mix(vec3(l), col, 1.12); col = (col - 0.5) * 1.07 + 0.5; col *= vec3(1.02, 1.0, 0.975);
+    float l = dot(col, vec3(0.2126, 0.7152, 0.0722)); col = mix(vec3(l), col, 1.12); col = (col - 0.5) * 1.07 + 0.5; col *= vec3(1.02, 1.0, 0.975); col = mix(col, col * vec3(1.12, 0.96, 0.8) + vec3(0.04, 0.0, -0.01), uWarm); col = mix(col, col + vec3(0.18, 0.06, -0.02) * (1.0 - vUv.y), uWarm * 0.4);
     col += vec3(0.02, 0.012, -0.01) * smoothstep(0.6, 1.0, l);
     float v = smoothstep(1.05, 0.38, r); col *= mix(0.78, 1.0, v); col += uSpeed * 0.07 * smoothstep(0.45, 0.9, r) * vec3(0.6, 0.85, 1.0);
     gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0); }` };
@@ -75,7 +75,7 @@ function makeComposer() {
 makeComposer();
 function setQuality(q) { quality = q; applyPR(); }
 const fpsEl = params.has('fps') ? Object.assign(document.body.appendChild(document.createElement('div')), { style: 'position:fixed;left:50%;top:6px;transform:translateX(-50%);z-index:99;background:rgba(0,0,0,.6);color:#9ff2a0;font:800 13px monospace;padding:3px 8px;border-radius:8px;pointer-events:none' }) : null;
-function draw(scene, cam) { syncSize(); cam.aspect = lastW / lastH; cam.updateProjectionMatrix(); if (gradeFx) { gradeFx.uniforms.uAspect.value = lastW / Math.max(1, lastH); gradeFx.uniforms.uSpeed.value = app.speedFx || 0; } bloomPass.enabled = quality === 'alta' && !noBloom; renderPass.scene = scene; renderPass.camera = cam; if (aoPass) { aoPass.enabled = quality === 'alta'; aoPass.scene = scene; aoPass.camera = cam; } composer.render(); }
+function draw(scene, cam) { syncSize(); cam.aspect = lastW / lastH; cam.updateProjectionMatrix(); if (gradeFx) { gradeFx.uniforms.uAspect.value = lastW / Math.max(1, lastH); gradeFx.uniforms.uSpeed.value = app.speedFx || 0; gradeFx.uniforms.uWarm.value = scene.userData.sunset ? 1 : 0; } bloomPass.enabled = quality === 'alta' && !noBloom; renderPass.scene = scene; renderPass.camera = cam; if (aoPass) { aoPass.enabled = quality === 'alta'; aoPass.scene = scene; aoPass.camera = cam; } composer.render(); }
 function applyPR() { syncSize(true); }
 let lastW = 0, lastH = 0;
 const viewSize = () => { const vv = window.visualViewport; return [Math.round(vv ? vv.width : innerWidth), Math.round(vv ? vv.height : innerHeight)]; };
