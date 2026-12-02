@@ -12,7 +12,7 @@ const V3 = THREE.Vector3; const rnd = Math.random;
 const std = (c, r = 0.6, m = 0) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m });
 const glowM = (c, k = 2.2) => new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(k), toneMapped: false });
 const at = (m, x, y, z) => { m.position.set(x, y, z); return m; };
-const GRAV = 34, JUMP = 14, SPEED = 15;
+const GRAV = 30, JUMP = 11.5, SPEED = 9.5;
 
 // ---------- mundos ----------
 // Cada mundo es un valle nuevo con un sendero recto (no es una pista de karts), construido con el mismo motor
@@ -132,10 +132,10 @@ export class Adventure {
     const guard = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.08, 0.1), std(0xffc94a, 0.2, 1)); guard.position.z = 0.08; g.add(guard); const hilt = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.28, 8), std(0x2a1b5e, 0.5)); hilt.rotation.x = Math.PI / 2; hilt.position.z = -0.08; g.add(hilt); g.rotation.x = -0.35; arm.add(g); this.swordG = g; }
   rigBake(c) { const u = c.userData; const E = []; c.traverse(o => { if (o.userData.eye) E.push(o); }); for (const e of E) bakeGroup(e, { shadow: false }); u.eyes = E; if (u.headPivot) bakeGroup(u.headPivot); for (const a of u.arms || []) bakeGroup(a); for (const l of u.legs || []) { bakeGroup(l.knee); bakeGroup(l.hip); } bakeGroup(c); }
   _animate(dt) {
-    const P = this.pl, c = P.c, u = c.userData; const sp = Math.hypot(P.vel.x, P.vel.z) / SPEED; P.walkT += dt * (4 + sp * 9); const k = Math.min(1, dt * 14), air = !P.onGround;
-    for (const l of u.legs || []) { const ph = P.walkT + (l.sx > 0 ? 0 : Math.PI); let hx = -Math.sin(ph) * 0.85 * sp, kx = Math.max(0, Math.sin(ph + 1.2)) * 1.25 * sp; if (air) { hx = P.vy > 0 ? (l.sx > 0 ? -1.1 : -0.3) : -0.5; kx = P.vy > 0 ? (l.sx > 0 ? 1.4 : 0.6) : 0.5; } l.hip.rotation.x += (hx - l.hip.rotation.x) * k; l.knee.rotation.x += (kx - l.knee.rotation.x) * k; }
-    for (const a of u.arms || []) { const sx = a.userData.arm; const ph = P.walkT + (sx > 0 ? Math.PI : 0); let rx = 0.95 + Math.sin(ph) * 0.75 * sp, rz = 0; if (air) { rx = -0.6; rz = sx * 0.55; } if (P.punch > 0 && sx > 0) { const f = 1 - P.punch / 0.3; rx = -1.9 + f * 2.4; rz = (P.slashDir || 1) * (0.9 - f * 1.6); } if (P.punch > 0 && sx < 0) { rx = 0.6; rz = -0.4; } if (P.shootPose > 0 && sx < 0) { rx = -0.25; rz = 0; } a.rotation.x += (rx - a.rotation.x) * Math.min(1, dt * (P.punch > 0 ? 30 : 14)); a.rotation.z += (rz - a.rotation.z) * k; }
-    P.shootPose = Math.max(0, (P.shootPose || 0) - dt); c.rotation.x = 0.12 * sp + (P.punch > 0 ? 0.1 : 0); c.rotation.y = P.punch > 0 && P.combo === 3 ? (1 - P.punch / 0.42) * Math.PI * 2 : 0; c.position.y = 0.93 + (P.onGround ? Math.abs(Math.sin(P.walkT)) * 0.07 * sp + Math.sin(this.t * 2) * 0.01 : 0);
+    const P = this.pl, c = P.c, u = c.userData; const sp = Math.hypot(P.vel.x, P.vel.z) / SPEED; P.walkT += dt * (sp > 0.05 ? 3 + sp * 8 : 0); P.sp2 = (P.sp2 || 0) + (Math.min(1, sp) - (P.sp2 || 0)) * Math.min(1, dt * 8); const k = Math.min(1, dt * 14), air = !P.onGround;
+    for (const l of u.legs || []) { const ph = P.walkT + (l.sx > 0 ? 0 : Math.PI); let hx = -Math.sin(ph) * 0.55 * P.sp2, kx = Math.max(0, Math.sin(ph + 1.2)) * 0.8 * P.sp2; if (air) { hx = P.vy > 0 ? (l.sx > 0 ? -1.1 : -0.3) : -0.5; kx = P.vy > 0 ? (l.sx > 0 ? 1.4 : 0.6) : 0.5; } l.hip.rotation.x += (hx - l.hip.rotation.x) * k; l.knee.rotation.x += (kx - l.knee.rotation.x) * k; }
+    for (const a of u.arms || []) { const sx = a.userData.arm; const ph = P.walkT + (sx > 0 ? Math.PI : 0); let rx = 1.05 + Math.sin(ph) * 0.4 * P.sp2, rz = sx * 0.08; if (air) { rx = 0.3; rz = sx * 0.35; } if (P.punch > 0 && sx > 0) { const f = 1 - P.punch / 0.3; rx = -1.9 + f * 2.4; rz = (P.slashDir || 1) * (0.9 - f * 1.6); } if (P.punch > 0 && sx < 0) { rx = 0.6; rz = -0.4; } if (P.shootPose > 0 && sx < 0) { rx = -0.25; rz = 0; } a.rotation.x += (rx - a.rotation.x) * Math.min(1, dt * (P.punch > 0 ? 30 : 14)); a.rotation.z += (rz - a.rotation.z) * k; }
+    P.shootPose = Math.max(0, (P.shootPose || 0) - dt); c.rotation.x = 0.07 * P.sp2 + (P.punch > 0 ? 0.1 : 0); c.rotation.y = P.punch > 0 && P.combo === 3 ? Math.sin((1 - P.punch / 0.42) * Math.PI) * 0.6 : 0; c.position.y = 0.93 + (P.onGround ? Math.abs(Math.sin(P.walkT)) * 0.03 * P.sp2 + Math.sin(this.t * 2) * 0.01 : 0);
     if (u.headPivot) u.headPivot.rotation.y = 0; animFace(c, dt, P.inv > 1 ? 2 : this.state === 'win' ? 1 : 0, 0);
     c.visible = !(P.inv > 0 && Math.floor(P.inv * 12) % 2 === 0);
   }
@@ -156,7 +156,7 @@ export class Adventure {
   _nearestEnemy(range, fwdOnly) { const P = this.pl; let best = null, bd = range; const f = new V3(Math.sin(P.face), 0, Math.cos(P.face)); for (const e of this.enemies) { if (e.dead) continue; const d = e.m.position.clone().sub(P.pos).setY(0); const l = d.length(); if (l < bd && Math.abs(e.m.position.y - P.pos.y) < 4 && (!fwdOnly || d.normalize().dot(f) > -0.2 || l < 4)) { bd = l; best = e; } } return best; }
   _punch() { if (this.state !== 'play' || this.pl.punch > 0.12) return; const P = this.pl;
     // auto-apuntado: gira y se lanza hacia el monstruo más cercano
-    const tgt = this._nearestEnemy(8, false); if (tgt) { const d = tgt.m.position.clone().sub(P.pos).setY(0); const l = d.length(); P.face = Math.atan2(d.x, d.z); if (l > 2.4) P.vel.addScaledVector(d.normalize(), Math.min(22, (l - 1.8) * 6)); }
+    const tgt = this._nearestEnemy(8, false); if (tgt) { const d = tgt.m.position.clone().sub(P.pos).setY(0); const l = d.length(); P.face = Math.atan2(d.x, d.z); if (l > 2.6 && l < 5) P.vel.addScaledVector(d.normalize(), Math.min(5, (l - 2.2) * 2.5)); }
     P.combo = (P.combo || 0) + 1; if (P.combo > 3) P.combo = 1; P.comboT = 0.7; const spin = P.combo === 3; P.punch = spin ? 0.42 : 0.3; P.slashDir = P.combo === 2 ? -1 : 1;
     audio.sfx(spin ? 'laser' : 'throw'); const f = new V3(Math.sin(P.face), 0, Math.cos(P.face)); const hitP = P.pos.clone().addScaledVector(f, 1.6).setY(P.pos.y + 1.2);
     this._arc(P, spin);
@@ -164,7 +164,7 @@ export class Adventure {
     for (const e of this.enemies) { if (e.dead) continue; const d = e.m.position.clone().setY(0).sub(P.pos.clone().setY(0)); if (d.length() < R + e.r && (spin || d.normalize().dot(f) > -0.15) && Math.abs(e.m.position.y - P.pos.y) < 2.6) { this._hurtEnemy(e, spin ? 3 : 2, d.lengthSq() > 0 ? d.clone().normalize() : f); any = true; } }
     for (const c of this.crates) { if (c.hp <= 0) continue; if (c.m.position.distanceTo(hitP) < (spin ? 3.6 : 2.6)) { this._breakCrate(c); any = true; } }
     const ch = this.chest; if (!ch.open && ch.m.position.distanceTo(hitP) < 3) { this._openChest(); any = true; }
-    if (any) { this.shake = spin ? 0.3 : 0.2; this.hitStop = 0.05; this.onHaptic?.(); }
+    if (any) { this.shake = spin ? 0.12 : 0.07; this.hitStop = 0.03; this.onHaptic?.(); }
   }
   _shoot() { if (this.state !== 'play' || (this.pl.shotCd || 0) > 0) return; const P = this.pl; P.shotCd = 0.28; const tgt = this._nearestEnemy(28, true);
     const from = P.pos.clone().setY(P.pos.y + 1.3).addScaledVector(new V3(Math.sin(P.face), 0, Math.cos(P.face)), 0.8); let dir; if (tgt) { dir = tgt.m.position.clone().setY(tgt.m.position.y + 1).sub(from).normalize(); P.face = Math.atan2(dir.x, dir.z); } else dir = new V3(Math.sin(P.face), 0, Math.cos(P.face));
@@ -188,7 +188,7 @@ export class Adventure {
   _dropGem(p) { const m = this._coinMesh(); m.scale.setScalar(0.8); m.position.copy(p); this.scene.add(m); this.gemL.push({ m, x: p.x, y: p.y, z: p.z, ph: rnd() * 6, bonus: true }); }
   _breakCrate(c) { c.hp = 0; this.scene.remove(c.m); audio.sfx('bump'); this._burst(c.m.position.clone(), 0xc8843e, 10, 0.22); for (let i = 0; i < 3; i++) this._dropGem(c.m.position.clone().add(new V3((rnd() - 0.5) * 2, 0.4, (rnd() - 0.5) * 2))); }
   _openChest() { const ch = this.chest; ch.open = true; audio.sfx('chest'); ch.lid.rotation.x = -1.6; this._burst(ch.m.position.clone().setY(ch.y + 1.6), 0xffd23f, 18); const m = this._crystal(); m.position.set(ch.x, ch.y + 2.6, ch.z); this.scene.add(m); this.crystalL.push({ m, x: ch.x, y: ch.y + 2.6, z: ch.z, free: true }); this._toast('¡Abriste el cofre!'); }
-  _damage(from) { const P = this.pl; if (P.inv > 0 || this.state !== 'play') return; this.hearts--; this.lost++; P.inv = 1.6; audio.sfx('hit'); const d = P.pos.clone().sub(from).setY(0).normalize(); P.vel.addScaledVector(d, 12); P.vy = 6; P.onGround = false; this.shake = 0.35; this._hudUpdate(); this.onEmote?.('hurt'); if (this.hearts <= 0) this._gameOver(); }
+  _damage(from) { const P = this.pl; if (P.inv > 0 || this.state !== 'play') return; this.hearts--; this.lost++; P.inv = 1.6; audio.sfx('hit'); const d = P.pos.clone().sub(from).setY(0).normalize(); P.vel.addScaledVector(d, 6); P.vy = 4; P.onGround = false; this.shake = 0.35; this._hudUpdate(); this.onEmote?.('hurt'); if (this.hearts <= 0) this._gameOver(); }
   _fall(noLose) { const P = this.pl; if (noLose) { this.hearts++; this.lost--; } this.hearts--; this.lost++; audio.sfx('wrong'); this._hudUpdate(); if (this.hearts <= 0) return this._gameOver(); const [x, y, z] = this.cps[this.cp]; P.pos.set(x, y + 0.5, z); P.vel.set(0, 0, 0); P.vy = 0; P.inv = 1.6; this.camYaw = P.face; }
   _gameOver() { this.state = 'over'; audio.sfx('wrong'); this._endUI(false); }
   _win() { this.state = 'win'; audio.sfx('finish'); const allGems = this.gems >= Math.round(this.gemTotal * 0.8); const stars = 1 + (allGems ? 1 : 0) + (this.lost === 0 ? 1 : 0); this.stars = stars; this._endUI(true); this.onWin?.({ stars, gems: this.gems, time: this.t }); }
@@ -258,8 +258,9 @@ export class Adventure {
     // dirección relativa a la cámara
     let ix = (K.d || K.arrowright ? 1 : 0) - (K.a || K.arrowleft ? 1 : 0) + this.joy.x, iz = (K.w || K.arrowup ? 1 : 0) - (K.s || K.arrowdown ? 1 : 0) + this.joy.y; const il = Math.hypot(ix, iz); if (il > 1) { ix /= il; iz /= il; }
     const fwd = new V3(Math.sin(this.camYaw), 0, Math.cos(this.camYaw)), right = new V3(-fwd.z, 0, fwd.x); const want = new V3().addScaledVector(fwd, iz).addScaledVector(right, ix);
-    const acc = P.onGround ? 22 : 12; if (!(P.launchT > 0)) { P.vel.x += (want.x * SPEED - P.vel.x) * Math.min(1, dt * acc); P.vel.z += (want.z * SPEED - P.vel.z) * Math.min(1, dt * acc); }
-    if (want.lengthSq() > 0.01) { const tf = Math.atan2(want.x, want.z); let d = tf - P.face; d = Math.atan2(Math.sin(d), Math.cos(d)); P.face += d * Math.min(1, dt * 12); }
+    // aceleración y frenado suaves (sin arrancones ni paradas en seco)
+    const moving = want.lengthSq() > 0.01; const acc = P.onGround ? (moving ? 9 : 12) : 4; if (!(P.launchT > 0)) { P.vel.x += (want.x * SPEED - P.vel.x) * Math.min(1, dt * acc); P.vel.z += (want.z * SPEED - P.vel.z) * Math.min(1, dt * acc); }
+    if (want.lengthSq() > 0.01) { const tf = Math.atan2(want.x, want.z); let d = tf - P.face; d = Math.atan2(Math.sin(d), Math.cos(d)); P.faceV = (P.faceV || 0) + (d * 14 - (P.faceV || 0)) * Math.min(1, dt * 10); P.face += P.faceV * dt; }
     P.g.rotation.y = P.face;
     // plataforma que mueve al jugador
     const on = P.onGround ? this._platAt(P.pos.x, P.pos.z, P.pos.y) : null; if (on && on.mv) { P.pos.x += (on.vx || 0) * dt * (on.mv.ax === 'x' ? 1 : 0); }
@@ -320,12 +321,12 @@ export class Adventure {
     const P = this.pl; this.camManual = Math.max(0, (this.camManual || 0) - dt);
     // la cámara se acomoda detrás del personaje cuando avanza
     // el sendero es recto: la cámara vuelve sola a mirar hacia adelante por el camino
-    if (this.camManual <= 0 && this.state === 'play') { let d = 0 - this.camYaw; d = Math.atan2(Math.sin(d), Math.cos(d)); this.camYaw += d * Math.min(1, dt * 1.2); }
+    if (this.camManual <= 0 && this.state === 'play') { let d = 0 - this.camYaw; d = Math.atan2(Math.sin(d), Math.cos(d)); this.camYaw += d * Math.min(1, dt * 0.5); }
     if (this.state === 'intro') this.camYaw = 0.35;
     const dist = this.isTouch ? 11 : 10, h = 6.2; const tgt = P.pos.clone().add(new V3(-Math.sin(this.camYaw) * dist, h, -Math.cos(this.camYaw) * dist));
-    if (!this._camInit) { this.cam.position.copy(tgt); this._camInit = true; } this.cam.position.lerp(tgt, Math.min(1, dt * 6)); { const gy = this._terrain(this.cam.position.x, this.cam.position.z) + 1.6; if (this.cam.position.y < gy) this.cam.position.y = gy; }
+    if (!this._camInit) { this.cam.position.copy(tgt); this._camInit = true; } this.cam.position.lerp(tgt, Math.min(1, dt * 3.5)); { const gy = this._terrain(this.cam.position.x, this.cam.position.z) + 1.6; if (this.cam.position.y < gy) this.cam.position.y = gy; }
     this.shake = Math.max(0, (this.shake || 0) - dt); const sh = this.shake * 0.6; const look = P.pos.clone().setY(P.pos.y + 1.4).add(new V3(Math.sin(this.camYaw) * 5, 0, Math.cos(this.camYaw) * 5)).add(new V3((rnd() - 0.5) * sh, (rnd() - 0.5) * sh, 0));
-    this.cam.lookAt(look);
+    if (!this._lk) this._lk = look.clone(); this._lk.lerp(look, Math.min(1, dt * 6)); this.cam.lookAt(this._lk);
     // los árboles que tapan al personaje se vuelven transparentes
     const a = this.cam.position, b = P.pos.clone().setY(P.pos.y + 1.5), ab = b.clone().sub(a), L2 = ab.lengthSq();
     for (const t of this.trees) { const c = new V3(t.x, t.y + 3, t.z); const k = Math.max(0, Math.min(1, c.clone().sub(a).dot(ab) / L2)); const d = c.distanceTo(a.clone().addScaledVector(ab, k)); const want = d < 3.2 && k < 0.95 ? 0.18 : 1; if (Math.abs(want - t.op) > 0.01) { t.op += (want - t.op) * Math.min(1, dt * 8); t.g.traverse(o => { if (o.isMesh) { o.material.opacity = t.op; o.material.depthWrite = t.op > 0.9; } }); } }
@@ -341,7 +342,7 @@ export class Adventure {
       <div style="position:absolute;right:20px;bottom:calc(26px + env(safe-area-inset-bottom));display:flex;gap:14px;align-items:flex-end"><div style="display:flex;flex-direction:column;gap:12px;align-items:center"><button id="aS" style="pointer-events:auto;width:70px;height:70px;border-radius:50%;border:3px solid rgba(255,255,255,.4);background:rgba(140,90,255,.6);font-size:30px;touch-action:none">🔫</button><button id="aA" style="pointer-events:auto;width:88px;height:88px;border-radius:50%;border:3px solid rgba(255,255,255,.4);background:rgba(255,90,60,.6);font-size:38px;touch-action:none">⚔️</button></div><button id="aJu" style="pointer-events:auto;width:100px;height:100px;border-radius:50%;border:3px solid rgba(255,255,255,.4);background:rgba(40,170,255,.55);font:30px 'Lilita One';color:#fff;touch-action:none">SALTA</button></div>`
         : `<div style="position:absolute;left:50%;bottom:12px;transform:translateX(-50%);font:700 13px system-ui;text-shadow:none;background:rgba(20,12,48,.6);padding:6px 12px;border-radius:12px;opacity:.85">WASD/flechas: moverse · Espacio: saltar (2 = doble salto) · Clic o J: espada · Clic derecho o K: disparar · Esc: pausa</div>`}`;
     h.querySelector('#aP').onclick = () => this._pause();
-    if (this.isTouch) { const J = h.querySelector('#aJ'), Jk = h.querySelector('#aJk'); let id = null; const mv = (e) => { const r = J.getBoundingClientRect(); let x = (e.clientX - r.left - 70) / 55, y = (e.clientY - r.top - 70) / 55; const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } this.joy.x = x; this.joy.y = -y; Jk.style.left = 45 + x * 45 + 'px'; Jk.style.top = 45 + y * 45 + 'px'; };
+    if (this.isTouch) { const J = h.querySelector('#aJ'), Jk = h.querySelector('#aJk'); let id = null; const mv = (e) => { const r = J.getBoundingClientRect(); let x = (e.clientX - r.left - 70) / 55, y = (e.clientY - r.top - 70) / 55; const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } const L2 = Math.hypot(x, y), dz = L2 < 0.18 ? 0 : Math.pow((L2 - 0.18) / 0.82, 1.4) / Math.max(L2, 1e-3); this.joy.x = x * dz; this.joy.y = -y * dz; Jk.style.left = 45 + x * 45 + 'px'; Jk.style.top = 45 + y * 45 + 'px'; };
       J.addEventListener('pointerdown', (e) => { id = e.pointerId; J.setPointerCapture(id); mv(e); }); J.addEventListener('pointermove', (e) => { if (e.pointerId === id) mv(e); }); const up = (e) => { if (e.pointerId !== id) return; id = null; this.joy.x = this.joy.y = 0; Jk.style.left = Jk.style.top = '45px'; }; J.addEventListener('pointerup', up); J.addEventListener('pointercancel', up);
       h.querySelector('#aJu').addEventListener('pointerdown', (e) => { e.preventDefault(); this._jump(); this.onHaptic?.(); }); h.querySelector('#aA').addEventListener('pointerdown', (e) => { e.preventDefault(); this._punch(); this.onHaptic?.(); }); h.querySelector('#aS').addEventListener('pointerdown', (e) => { e.preventDefault(); this._shoot(); this.onHaptic?.(); }); }
     this._hudUpdate(); this._intro();
