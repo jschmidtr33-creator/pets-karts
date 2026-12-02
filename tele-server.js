@@ -3,7 +3,7 @@ import path from 'node:path';
 import fs from 'node:fs';
 import crypto from 'node:crypto';
 
-export function setupTele(app) {
+export function setupTele(app, opts = {}) {
   const dir = process.env.DATA_DIR || (fs.existsSync('/data') ? '/data' : path.join(process.cwd(), 'data'));
   fs.mkdirSync(dir, { recursive: true });
   const evFile = path.join(dir, 'telemetria.jsonl'), repFile = path.join(dir, 'reportes.jsonl');
@@ -34,11 +34,12 @@ export function setupTele(app) {
 
   const okKey = (k) => { const K = process.env.ADMIN_KEY || ''; if (!K || !k) return false; const a = Buffer.from(String(k)), b = Buffer.from(K); return a.length === b.length && crypto.timingSafeEqual(a, b); };
   app.get('/admin/export', (req, res) => { if (!okKey(req.query.k)) return res.status(403).send('Clave incorrecta'); res.json({ events, reports }); });
-  app.get('/admin', (req, res) => {
+  app.get('/admin', async (req, res) => {
     res.setHeader('Cache-Control', 'no-store'); res.setHeader('X-Robots-Tag', 'noindex');
     if (!process.env.ADMIN_KEY) return res.send(page('Panel desactivado', '<p>Para activarlo agrega la variable <b>ADMIN_KEY</b> en Railway (Variables) y vuelve a abrir esta página con <code>/admin?k=TU_CLAVE</code>.</p>'));
     if (!okKey(req.query.k)) return res.status(403).send(page('Clave incorrecta', '<form><input name="k" type="password" placeholder="Clave" autofocus> <button>Entrar</button></form>'));
-    res.send(page('Rush & Run · Panel', dashboard(events, reports, String(req.query.k))));
+    let players = []; try { players = opts.listPlayers ? await opts.listPlayers() : []; } catch (_) { players = []; }
+    res.send(page('Rush & Run · Panel', dashboard(events, reports, String(req.query.k), players)));
   });
 }
 
@@ -48,7 +49,7 @@ const f1 = (v, d = 1) => v == null ? '—' : (+v).toFixed(d);
 const pct = (a, b) => b ? Math.round(a / b * 100) + '%' : '—';
 function table(head, rows) { return `<table><tr>${head.map(h => `<th>${h}</th>`).join('')}</tr>${rows.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join('')}</tr>`).join('') || `<tr><td colspan="${head.length}" class="mut">Sin datos todavía</td></tr>`}</table>`; }
 
-function dashboard(E, R, k) {
+function dashboard(E, R, k, PL = []) {
   const day = (ts) => new Date(ts - 5 * 3600e3).toISOString().slice(0, 10); // hora de Colombia
   const pids = new Set(E.map(e => e.pid)), sids = new Set(E.map(e => e.sid));
   const durBySid = {}; for (const e of E) if (e.type === 'ping') durBySid[e.sid] = Math.max(durBySid[e.sid] || 0, e.dur || 0);
@@ -81,6 +82,7 @@ function dashboard(E, R, k) {
   const sessDur = avg(Object.values(durBySid));
   return `<h1>Rush &amp; Run · Panel de pruebas</h1><p class="mut">Datos anónimos. Actualiza la página para ver lo último. <a href="/admin/export?k=${encodeURIComponent(k)}">Descargar todo (JSON)</a></p>
   <div class="cards"><div class="card"><b>${pids.size}</b>jugadores</div><div class="card"><b>${sids.size}</b>sesiones</div><div class="card"><b>${f1(sessDur / 60)}</b>min por sesión</div><div class="card"><b>${races.length}</b>carreras terminadas</div><div class="card"><b>${pct(quits.length, races.length + quits.length)}</b>abandonos</div><div class="card"><b>${R.length}</b>reportes</div></div>
+  <h2>👤 Jugadores registrados (${PL.length})</h2>${table(['Nombre', 'Última vez', 'Nivel', 'Monedas', 'Estrellas', 'Piloto', 'Aventura'], PL.map(p => { const d = p.data || {}; const st = Object.values(d.stars || {}).reduce((a, b) => a + (+b || 0), 0); let lvl = 1, x = d.xp || 0; while (x >= 100 + (lvl - 1) * 30) { x -= 100 + (lvl - 1) * 30; lvl++; } return [`<b>${esc(p.name)}</b>`, p.updated ? new Date(p.updated).toLocaleString('es-CO', { timeZone: 'America/Bogota' }) : '<span class="mut">antes del registro de fechas</span>', lvl, d.paws ?? '—', st, esc(d.char || '—'), d.adv ? Object.entries(d.adv).map(([w, v]) => w + ':' + '⭐'.repeat(v)).join(' ') : '—']; }))}
   <h2>🐞 Reportes de jugadores</h2>${repHtml}
   <h2>📅 Actividad (últimos 14 días)</h2>${table(['Día', 'Jugadores', 'Carreras'], dayRows)}
   <h2>🏁 Pistas (ordenadas por abandono)</h2>${table(['Pista', 'Terminadas', 'Abandonadas', 'Abandono', 'Lugar prom. / corredores', 'Duración', 'FPS'], trackRows)}

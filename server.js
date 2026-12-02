@@ -32,7 +32,8 @@ async function initDb() {
       getRecord: async (track, key) => (await pool.query('SELECT time FROM records WHERE track=$1 AND key=$2', [track, key])).rows[0] || null,
       putRecord: (r) => pool.query(`INSERT INTO records (track, key, name, time, ch, kart) VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT (track, key) DO UPDATE SET name=$3, time=$4, ch=$5, kart=$6, updated=now()`, [r.track, r.key, r.name, r.time, r.ch, r.kart]),
       top: async (track, n) => (await pool.query('SELECT name, time, ch, kart FROM records WHERE track=$1 ORDER BY time ASC LIMIT $2', [track, n])).rows,
-      bests: async () => (await pool.query('SELECT DISTINCT ON (track) track, name, time FROM records ORDER BY track, time ASC')).rows
+      bests: async () => (await pool.query('SELECT DISTINCT ON (track) track, name, time FROM records ORDER BY track, time ASC')).rows,
+      list: async () => (await pool.query('SELECT name, data, updated FROM players ORDER BY updated DESC NULLS LAST')).rows.map(r => ({ name: r.name, data: r.data, updated: r.updated ? +new Date(r.updated) : null }))
     };
   } else {
     const dir = process.env.DATA_DIR || (fs.existsSync('/data') ? '/data' : path.join(__dirname, 'data'));
@@ -42,12 +43,13 @@ async function initDb() {
     db = {
       kind: 'archivo ' + file,
       getPlayer: async (key) => mem.players[key] || null,
-      createPlayer: async (key, name, pin) => { mem.players[key] = { name, pin, data: null }; flush(); },
-      saveData: async (key, data) => { mem.players[key].data = data; flush(); },
+      createPlayer: async (key, name, pin) => { mem.players[key] = { name, pin, data: null, created: Date.now(), updated: Date.now() }; flush(); },
+      saveData: async (key, data) => { mem.players[key].data = data; mem.players[key].updated = Date.now(); flush(); },
       getRecord: async (track, key) => mem.records[track]?.[key] || null,
       putRecord: async (r) => { (mem.records[r.track] ||= {})[r.key] = { name: r.name, time: r.time, ch: r.ch, kart: r.kart }; flush(); },
       top: async (track, n) => Object.values(mem.records[track] || {}).sort((a, b) => a.time - b.time).slice(0, n),
-      bests: async () => Object.entries(mem.records).map(([track, m]) => { const b = Object.values(m).sort((a, c) => a.time - c.time)[0]; return b && { track, name: b.name, time: b.time }; }).filter(Boolean)
+      bests: async () => Object.entries(mem.records).map(([track, m]) => { const b = Object.values(m).sort((a, c) => a.time - c.time)[0]; return b && { track, name: b.name, time: b.time }; }).filter(Boolean),
+      list: async () => Object.values(mem.players).map(p => ({ name: p.name, data: p.data, updated: p.updated || null })).sort((a, b) => (b.updated || 0) - (a.updated || 0))
     };
   }
   console.log('Almacenamiento:', db.kind);
@@ -87,7 +89,7 @@ app.get('/api/bests', wrap(async (_req, res) => res.json(await db.bests())));
 
 app.use(express.static(dist, { maxAge: '7d', index: false, setHeaders: (res, file) => { if (file.endsWith('.html') || file.endsWith('sw.js') || file.endsWith('.webmanifest')) res.setHeader('Cache-Control', 'no-cache'); if (file.endsWith('.webmanifest')) res.setHeader('Content-Type', 'application/manifest+json'); } }));
 app.get('/api/estado', (_req, res) => res.json({ guardado: process.env.DATABASE_URL ? 'base de datos Postgres (permanente)' : fs.existsSync('/data') ? 'volumen /data (permanente)' : 'archivo dentro del servidor (se borra en cada actualización)' }));
-setupTele(app);
+setupTele(app, { listPlayers: () => db.list() });
 app.get('*', (_req, res) => { res.setHeader('Cache-Control', 'no-cache'); res.sendFile(path.join(dist, 'index.html')); });
 
 // ---------- salas online ----------
